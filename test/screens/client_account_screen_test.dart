@@ -223,6 +223,17 @@ void main() {
         expect(find.text('FINE LINE'), findsOneWidget);
         expect(find.text('BLACKWORK'), findsOneWidget);
 
+        // Quick activity cards (Saved Flash & Sessions) are removed from Account
+        expect(find.text('Saved Flash'), findsNothing);
+        expect(find.text('8 pieces saved'), findsNothing);
+        expect(find.text('Sessions'), findsNothing);
+        expect(find.text('2 upcoming'), findsNothing);
+
+        // Artist Studio Mode is hidden when user has no artist profile
+        expect(find.text('ARTIST STUDIO MODE'), findsNothing);
+        expect(find.byKey(const Key('become_an_artist_button')), findsNothing);
+        expect(find.byKey(const Key('switch_to_artist_mode_button')), findsNothing);
+
         // Check settings sections
         expect(find.text('PERSONAL INFORMATION'), findsOneWidget);
         expect(find.text('NOTIFICATIONS & ALERTS'), findsOneWidget);

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../features/messages/domain/models/message_thread.dart';
 import '../../models/nav_destination_item.dart';
+import '../../services/booking_sync_service.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_theme.dart';
 
@@ -38,6 +39,9 @@ class FlashBottomNavBar extends StatelessWidget {
   /// Custom background color for the glass surface. Defaults to subtle translucent onyx tint.
   final Color? backgroundColor;
 
+  /// Optional active user UID override for strict dual-role unread badge filtering.
+  final String? currentUid;
+
   const FlashBottomNavBar({
     super.key,
     required this.currentIndex,
@@ -49,6 +53,7 @@ class FlashBottomNavBar extends StatelessWidget {
     this.blurSigma = AppTheme.glassBlurSigma,
     this.height = AppTheme.navBarHeight,
     this.backgroundColor,
+    this.currentUid,
   }) : assert(
           items != null || role != null,
           'Either items or role must be provided to FlashBottomNavBar.',
@@ -64,6 +69,7 @@ class FlashBottomNavBar extends StatelessWidget {
     String? role,
     bool enableHaptics = true,
     Color? backgroundColor,
+    String? currentUid,
     double horizontalMargin = AppTheme.navBarHorizontalMargin,
     double bottomMargin = AppTheme.navBarBottomMargin,
   }) {
@@ -82,6 +88,7 @@ class FlashBottomNavBar extends StatelessWidget {
             role: role,
             enableHaptics: enableHaptics,
             backgroundColor: backgroundColor,
+            currentUid: currentUid,
           ),
         );
       },
@@ -223,6 +230,7 @@ class FlashBottomNavBar extends StatelessWidget {
                                           key: item.key ?? Key('nav_item_$index'),
                                           item: item,
                                           isSelected: isSelected,
+                                          currentUid: currentUid,
                                           onTap: () {
                                             if (enableHaptics) {
                                               HapticFeedback.selectionClick();
@@ -258,12 +266,14 @@ class FlashBottomNavBar extends StatelessWidget {
 class _FlashNavDestinationButton extends StatelessWidget {
   final NavDestinationItem item;
   final bool isSelected;
+  final String? currentUid;
   final VoidCallback onTap;
 
   const _FlashNavDestinationButton({
     super.key,
     required this.item,
     required this.isSelected,
+    this.currentUid,
     required this.onTap,
   });
 
@@ -280,8 +290,14 @@ class _FlashNavDestinationButton extends StatelessWidget {
         item.icon == Icons.chat_bubble_outline_rounded ||
         item.icon == Icons.chat_bubble_outline;
 
-    final hasUnreadMessages =
-        MessageThread.activeThreads.isNotEmpty && MessageThread.totalUnreadCount() > 0;
+    final isArtistRoute = item.route == '/artist/messages';
+    final effectiveUid = (currentUid != null && currentUid!.trim().isNotEmpty)
+        ? currentUid!.trim()
+        : BookingSyncService.resolveCurrentUid('');
+    final hasUnreadMessages = MessageThread.activeThreads.isNotEmpty &&
+        (isArtistRoute
+            ? MessageThread.totalUnreadCountForArtist(effectiveUid) > 0
+            : MessageThread.totalUnreadCountForClient(effectiveUid) > 0);
 
     // When there are no messages, there should not be a notification dot on the messages icon
     final showBadge = item.badgeCount != null && item.badgeCount! > 0;

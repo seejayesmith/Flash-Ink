@@ -31,6 +31,7 @@ class BookingCloudHydrator {
   static String? _activeChatsUid;
   static FirebaseFirestore? _activeChatsFirestore;
   static int _chatsSnapshotEpoch = 0;
+  static int _sessionEpoch = 0;
 
   static List<BookingRequest> _parsePendingCustomRequests(
     QuerySnapshot<Map<String, dynamic>> snap,
@@ -51,6 +52,7 @@ class BookingCloudHydrator {
     try {
       final msgSnap = await doc.reference.collection('messages').get();
       if (msgSnap.docs.isNotEmpty) {
+        final hadInlineMessages = thread.messages.isNotEmpty;
         final subMsgs = msgSnap.docs
             .map((mDoc) => ChatMessage.fromMap(mDoc.data(), mDoc.id))
             .toList();
@@ -60,6 +62,28 @@ class BookingCloudHydrator {
           final shouldRefreshPreview =
               latest.timestamp.isAfter(thread.lastMessageTime) ||
                   thread.lastMessage.trim().isEmpty;
+
+          // If this was a legacy doc with only `unreadCount` (no per-role counters)
+          // and empty inline messages, re-attribute unread strictly to the recipient
+          // now that we loaded the subcollection messages.
+          final rawData = doc.data();
+          final hasPerRoleCounters = rawData.containsKey('clientUnreadCount') ||
+              rawData.containsKey('artistUnreadCount');
+          int? fixedClientUnread;
+          int? fixedArtistUnread;
+          if (!hasPerRoleCounters && !hadInlineMessages) {
+            final legacyUnread = thread.clientUnreadCount;
+            if (legacyUnread > 0) {
+              if (latest.isFromArtist) {
+                fixedClientUnread = legacyUnread;
+                fixedArtistUnread = 0;
+              } else {
+                fixedClientUnread = 0;
+                fixedArtistUnread = legacyUnread;
+              }
+            }
+          }
+
           return thread.copyWith(
             messages: mergedMsgs,
             lastMessage: shouldRefreshPreview
@@ -68,6 +92,8 @@ class BookingCloudHydrator {
             lastMessageTime: shouldRefreshPreview
                 ? latest.timestamp
                 : thread.lastMessageTime,
+            clientUnreadCount: fixedClientUnread,
+            artistUnreadCount: fixedArtistUnread,
           );
         }
         return thread.copyWith(messages: mergedMsgs);
@@ -90,6 +116,48 @@ class BookingCloudHydrator {
     return trimmed.isNotEmpty && !trimmed.startsWith('local://');
   }
 
+  static bool _messagesListDiffers(List<ChatMessage> a, List<ChatMessage> b) {
+    if (a.length != b.length) return true;
+    for (int i = 0; i < a.length; i++) {
+      final ma = a[i];
+      final mb = b[i];
+      if (ma.id != mb.id ||
+          ma.text != mb.text ||
+          ma.selectedProposalIndex != mb.selectedProposalIndex ||
+          ma.attachmentUrl != mb.attachmentUrl ||
+          ma.timestamp != mb.timestamp) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Identifies message IDs that only appear in docs where the viewer had
+  /// already read everything (`roleUnread == 0`), preventing already-read
+  /// pre-watermark or previously-consolidated messages from resurrecting as
+  /// unread when merged with another doc carrying an older `lastReadAt`.
+  static Set<String> _preWatermarkReadMessageIds(
+    List<_ParsedChatDoc> items, {
+    required bool isArtistView,
+  }) {
+    final fromUnreadDocs = <String>{};
+    final fromZeroUnreadDocs = <String>{};
+    for (final item in items) {
+      final t = item.thread;
+      final roleUnread = t.unreadCountFor(isArtistView: isArtistView);
+      for (final m in t.messages) {
+        final fromOther = isArtistView ? !m.isFromArtist : m.isFromArtist;
+        if (!fromOther) continue;
+        if (roleUnread == 0) {
+          fromZeroUnreadDocs.add(m.id);
+        } else {
+          fromUnreadDocs.add(m.id);
+        }
+      }
+    }
+    return fromZeroUnreadDocs.difference(fromUnreadDocs);
+  }
+
   /// Consolidates raw Firestore chat docs for [activeUid] into one canonical
   /// `dm_<clientId>_<artistId>` thread per pair, backfills legacy duplicates
   /// into the canonical doc, resolves missing avatars, and reconciles per-role
@@ -101,6 +169,7 @@ class BookingCloudHydrator {
     required String Function(Map<String, dynamic>? data) extractPhotoUrl,
     required bool enableCloudWrites,
     required List<Map<String, dynamic>> syncedPayloads,
+    required int expectedSessionEpoch,
     String selfPhotoUrl = '',
     Map<String, String> clientAvatarsByClientId = const {},
   }) async {
@@ -108,6 +177,7 @@ class BookingCloudHydrator {
 
     final parsedItems = <_ParsedChatDoc>[];
     for (final doc in chatSnap.docs) {
+      if (expectedSessionEpoch != _sessionEpoch) return const [];
       final base = MessageThread.fromMap(doc.data(), doc.id);
       final withSub = await _mergeSubcollectionMessages(doc, base);
       parsedItems.add(_ParsedChatDoc(doc: doc, thread: withSub));
@@ -134,6 +204,7 @@ class BookingCloudHydrator {
     final nowIso = DateTime.now().toIso8601String();
 
     for (final entry in grouped.entries) {
+      if (expectedSessionEpoch != _sessionEpoch) return const [];
       final canonicalId = entry.key;
       final items = entry.value;
 
@@ -147,12 +218,17 @@ class BookingCloudHydrator {
         }
       }
 
-      final unmergedLegacyItems = legacyItems
-          .where((i) => i.thread.mergedInto == null)
+      final legacyNeedingCleanup = legacyItems
+          .where((i) =>
+              i.thread.mergedInto != canonicalId ||
+              i.thread.clientUnreadCount > 0 ||
+              i.thread.artistUnreadCount > 0 ||
+              i.thread.unreadCount > 0)
           .toList(growable: false);
-      final activeItems = items
-          .where((i) => i.thread.mergedInto == null)
-          .toList(growable: false);
+      final activeItems = <_ParsedChatDoc>[
+        ?canonicalItem,
+        ...legacyNeedingCleanup,
+      ];
       final metadataSource = (activeItems.isNotEmpty ? activeItems : items)
         ..sort((a, b) =>
             b.thread.lastMessageTime.compareTo(a.thread.lastMessageTime));
@@ -256,13 +332,26 @@ class BookingCloudHydrator {
         }
       }
 
+      if (expectedSessionEpoch != _sessionEpoch) return const [];
+
       final clientLastReadAt =
           _latestDateTime(items.map((i) => i.thread.clientLastReadAt));
       final artistLastReadAt =
           _latestDateTime(items.map((i) => i.thread.artistLastReadAt));
+      final preWatermarkReadClientIds = _preWatermarkReadMessageIds(
+        items,
+        isArtistView: false,
+      );
+      final preWatermarkReadArtistIds = _preWatermarkReadMessageIds(
+        items,
+        isArtistView: true,
+      );
 
-      final needsMigration = unmergedLegacyItems.isNotEmpty ||
-          (canonicalItem == null && legacyItems.isNotEmpty);
+      final canonicalMissingMessages = canonicalItem != null &&
+          _messagesListDiffers(canonicalItem.thread.messages, mergedMessages);
+      final needsMigration = legacyNeedingCleanup.isNotEmpty ||
+          (canonicalItem == null && legacyItems.isNotEmpty) ||
+          canonicalMissingMessages;
 
       int clientUnreadCount;
       int artistUnreadCount;
@@ -276,7 +365,9 @@ class BookingCloudHydrator {
             clientUnreadCount = mergedMessages
                 .where(
                   (m) =>
-                      m.isFromArtist && m.timestamp.isAfter(clientLastReadAt),
+                      m.isFromArtist &&
+                      m.timestamp.isAfter(clientLastReadAt) &&
+                      !preWatermarkReadClientIds.contains(m.id),
                 )
                 .length;
           } else {
@@ -285,7 +376,7 @@ class BookingCloudHydrator {
         } else {
           clientUnreadCount = activeItems.fold<int>(
             0,
-            (sum, i) => sum + i.thread.clientUnreadCount,
+            (total, i) => total + i.thread.clientUnreadCount,
           );
         }
 
@@ -294,7 +385,9 @@ class BookingCloudHydrator {
             artistUnreadCount = mergedMessages
                 .where(
                   (m) =>
-                      !m.isFromArtist && m.timestamp.isAfter(artistLastReadAt),
+                      !m.isFromArtist &&
+                      m.timestamp.isAfter(artistLastReadAt) &&
+                      !preWatermarkReadArtistIds.contains(m.id),
                 )
                 .length;
           } else {
@@ -303,7 +396,7 @@ class BookingCloudHydrator {
         } else {
           artistUnreadCount = activeItems.fold<int>(
             0,
-            (sum, i) => sum + i.thread.artistUnreadCount,
+            (total, i) => total + i.thread.artistUnreadCount,
           );
         }
       }
@@ -350,11 +443,21 @@ class BookingCloudHydrator {
 
       // If the user currently has this conversation open, immediately keep it read.
       final openId = MessageThread.activeOpenThreadId;
-      if (openId != null &&
+      if (expectedSessionEpoch == _sessionEpoch &&
+          openId != null &&
           (openId == thread.id || thread.mergedLegacyIds.contains(openId))) {
         final openIsArtist = MessageThread.activeOpenThreadIsArtistView;
         if (thread.unreadCountFor(isArtistView: openIsArtist) > 0) {
-          final readNow = DateTime.now();
+          final latestThreadMsgTime = thread.messages.isNotEmpty
+              ? thread.messages
+                  .map((m) => m.timestamp)
+                  .reduce((a, b) => a.isAfter(b) ? a : b)
+              : thread.lastMessageTime;
+          final readNow = _latestDateTime([
+            DateTime.now(),
+            latestThreadMsgTime,
+            thread.lastReadAtFor(isArtistView: openIsArtist),
+          ])!;
           thread = openIsArtist
               ? thread.copyWith(artistUnreadCount: 0, artistLastReadAt: readNow)
               : thread.copyWith(clientUnreadCount: 0, clientLastReadAt: readNow);
@@ -372,41 +475,136 @@ class BookingCloudHydrator {
         }
       }
 
-      // Persist canonical backfill & mark legacy docs merged (or avatar backfill).
-      if (enableCloudWrites) {
+      // Persist canonical backfill & mark legacy docs merged (or avatar backfill)
+      // atomically inside a transaction so concurrent messages/reads are never lost.
+      if (enableCloudWrites && expectedSessionEpoch == _sessionEpoch) {
         if (needsMigration && ChatCloudSync.tryBeginMigration(canonicalId)) {
           try {
-            final earliestTime = mergedMessages.isNotEmpty
-                ? mergedMessages.first.timestamp
-                : thread.lastMessageTime;
             final canonicalRef = db.collection('chats').doc(canonicalId);
-            final mutableMap = Map<String, dynamic>.from(thread.toMap())
-              ..remove('participants')
-              ..remove('clientId')
-              ..remove('artistId')
-              ..remove('bookingId')
-              ..remove('createdAt')
-              ..remove('mergedInto')
-              ..['updatedAt'] = nowIso;
+            await ChatCloudSync.withThreadLock(canonicalId, () async {
+              await db.runTransaction((tx) async {
+                final existingCanonicalSnap = await tx.get(canonicalRef);
+                if (!existingCanonicalSnap.exists) {
+                  final earliestTime = mergedMessages.isNotEmpty
+                      ? mergedMessages.first.timestamp
+                      : thread.lastMessageTime;
+                  final createMap = Map<String, dynamic>.from(thread.toMap())
+                    ..remove('mergedInto')
+                    ..['clientId'] = resolvedClientId
+                    ..['artistId'] = resolvedArtistId
+                    ..['participants'] = [resolvedClientId, resolvedArtistId]
+                    ..['createdAt'] = earliestTime.toIso8601String()
+                    ..['updatedAt'] = nowIso;
+                  tx.set(canonicalRef, createMap);
+                } else {
+                  final liveCanonical = MessageThread.fromMap(
+                    existingCanonicalSnap.data() ?? const <String, dynamic>{},
+                    canonicalId,
+                  );
+                  final txMergedMessages = MessageThread.mergeMessages(
+                    liveCanonical.messages,
+                    thread.messages,
+                  );
+                  final txClientRead = _latestDateTime([
+                    liveCanonical.clientLastReadAt,
+                    thread.clientLastReadAt,
+                  ]);
+                  final txArtistRead = _latestDateTime([
+                    liveCanonical.artistLastReadAt,
+                    thread.artistLastReadAt,
+                  ]);
 
-            if (canonicalItem == null) {
-              final existingCanonicalSnap = await canonicalRef.get();
-              if (!existingCanonicalSnap.exists) {
-                await canonicalRef.set({
-                  ...mutableMap,
-                  'clientId': resolvedClientId,
-                  'artistId': resolvedArtistId,
-                  'participants': [resolvedClientId, resolvedArtistId],
-                  'createdAt': earliestTime.toIso8601String(),
-                });
-              } else {
-                await canonicalRef.update(mutableMap);
-              }
-            } else {
-              await canonicalRef.update(mutableMap);
-            }
+                  final liveIds =
+                      liveCanonical.messages.map((m) => m.id).toSet();
 
-            for (final legacy in unmergedLegacyItems) {
+                  int txClientUnread;
+                  if (txClientRead != null) {
+                    txClientUnread = txMergedMessages
+                        .where(
+                          (m) =>
+                              m.isFromArtist &&
+                              m.timestamp.isAfter(txClientRead) &&
+                              !preWatermarkReadClientIds.contains(m.id),
+                        )
+                        .length;
+                  } else {
+                    final unmergedLegacyClientUnread =
+                        legacyNeedingCleanup.fold<int>(0, (total, l) {
+                      final alreadyInCanonical = l.thread.messages.isNotEmpty &&
+                          l.thread.messages
+                              .every((m) => liveIds.contains(m.id));
+                      return alreadyInCanonical
+                          ? total
+                          : total + l.thread.clientUnreadCount;
+                    });
+                    txClientUnread = liveCanonical.clientUnreadCount +
+                        unmergedLegacyClientUnread;
+                  }
+
+                  int txArtistUnread;
+                  if (txArtistRead != null) {
+                    txArtistUnread = txMergedMessages
+                        .where(
+                          (m) =>
+                              !m.isFromArtist &&
+                              m.timestamp.isAfter(txArtistRead) &&
+                              !preWatermarkReadArtistIds.contains(m.id),
+                        )
+                        .length;
+                  } else {
+                    final unmergedLegacyArtistUnread =
+                        legacyNeedingCleanup.fold<int>(0, (total, l) {
+                      final alreadyInCanonical = l.thread.messages.isNotEmpty &&
+                          l.thread.messages
+                              .every((m) => liveIds.contains(m.id));
+                      return alreadyInCanonical
+                          ? total
+                          : total + l.thread.artistUnreadCount;
+                    });
+                    txArtistUnread = liveCanonical.artistUnreadCount +
+                        unmergedLegacyArtistUnread;
+                  }
+
+                  final txLatestMsg = txMergedMessages.isNotEmpty
+                      ? txMergedMessages.last
+                      : null;
+                  DateTime txLastTime = thread.lastMessageTime;
+                  String txLastMessage = thread.lastMessage;
+                  if (liveCanonical.lastMessageTime.isAfter(txLastTime)) {
+                    txLastTime = liveCanonical.lastMessageTime;
+                    txLastMessage = liveCanonical.lastMessage;
+                  }
+                  if (txLatestMsg != null &&
+                      (txLatestMsg.timestamp.isAfter(txLastTime) ||
+                          txLastMessage.trim().isEmpty)) {
+                    txLastTime = txLatestMsg.timestamp;
+                    txLastMessage = txLatestMsg.previewText;
+                  }
+
+                  thread = thread.copyWith(
+                    messages: txMergedMessages,
+                    lastMessage: txLastMessage,
+                    lastMessageTime: txLastTime,
+                    clientUnreadCount: txClientUnread,
+                    artistUnreadCount: txArtistUnread,
+                    clientLastReadAt: txClientRead,
+                    artistLastReadAt: txArtistRead,
+                  );
+
+                  final mutableMap = Map<String, dynamic>.from(thread.toMap())
+                    ..remove('participants')
+                    ..remove('clientId')
+                    ..remove('artistId')
+                    ..remove('bookingId')
+                    ..remove('createdAt')
+                    ..remove('mergedInto')
+                    ..['updatedAt'] = nowIso;
+                  tx.update(canonicalRef, mutableMap);
+                }
+              });
+            });
+
+            for (final legacy in legacyNeedingCleanup) {
               try {
                 await legacy.doc.reference.update({
                   'mergedInto': canonicalId,
@@ -462,6 +660,9 @@ class BookingCloudHydrator {
     for (final local in MessageThread.liveThreads) {
       if (supersededLegacyIds.contains(local.id)) continue;
       if (mergedById.containsKey(local.id)) continue;
+      if (local.mergedInto != null && local.mergedInto!.trim().isNotEmpty) {
+        continue;
+      }
       final belongsToActiveUser = local.artistId.trim() == activeUid ||
           (local.clientId ?? '').trim() == activeUid;
       if (!belongsToActiveUser) continue;
@@ -541,10 +742,22 @@ class BookingCloudHydrator {
     if (previousUid != null && previousUid != cleanUid) {
       MessageThread.clearSessionThreads();
       ChatCloudSync.clearTransientState();
+    } else if (MessageThread.liveThreads.isNotEmpty) {
+      final beforeLen = MessageThread.liveThreads.length;
+      MessageThread.liveThreads.removeWhere(
+        (t) =>
+            t.artistId.trim() != cleanUid &&
+            (t.clientId ?? '').trim() != cleanUid,
+      );
+      if (MessageThread.liveThreads.length != beforeLen) {
+        ChatCloudSync.clearTransientState();
+        MessageThread.unreadUpdateNotifier.value++;
+      }
     }
 
     _activeChatsUid = cleanUid;
     _activeChatsFirestore = db;
+    final listenerSessionEpoch = _sessionEpoch;
     final resolvedDb = db;
 
     try {
@@ -563,10 +776,12 @@ class BookingCloudHydrator {
               extractPhotoUrl: extractPhotoUrl,
               enableCloudWrites: enableCloudWrites,
               syncedPayloads: syncedPayloads,
+              expectedSessionEpoch: listenerSessionEpoch,
               selfPhotoUrl: resolveCurrentUserPhotoUrlSync(),
               clientAvatarsByClientId: _collectKnownClientAvatars(),
             );
-            if (snapshotEpoch != _chatsSnapshotEpoch ||
+            if (listenerSessionEpoch != _sessionEpoch ||
+                snapshotEpoch != _chatsSnapshotEpoch ||
                 _activeChatsUid != cleanUid) {
               return;
             }
@@ -593,6 +808,7 @@ class BookingCloudHydrator {
 
   /// Stops any active real-time user chats subscription (called on sign-out).
   static void stopUserChatsListener() {
+    _sessionEpoch++;
     _chatsSnapshotEpoch++;
     _activeChatsSub?.cancel();
     _activeChatsSub = null;
@@ -701,6 +917,7 @@ class BookingCloudHydrator {
       }
     }
 
+    final startSessionEpoch = _sessionEpoch;
     bool changed = false;
 
     // 0. Hydrate artist Stripe Connect payout readiness from `/artists/{artistId}`
@@ -708,6 +925,7 @@ class BookingCloudHydrator {
     try {
       final selfArtistDoc =
           await db.collection('artists').doc(cleanArtistId).get();
+      if (startSessionEpoch != _sessionEpoch) return;
       if (selfArtistDoc.exists && selfArtistDoc.data() != null) {
         cachedArtistDocData = selfArtistDoc.data()!;
         final payoutsReady = cachedArtistDocData['stripePayoutsReady'] == true;
@@ -716,10 +934,13 @@ class BookingCloudHydrator {
       }
     } catch (_) {}
 
+    if (startSessionEpoch != _sessionEpoch) return;
+
     // 1. Hydrate artist_schedules (BooksSchedule + Waitlist)
     try {
       final schedDoc =
           await db.collection('artist_schedules').doc(cleanArtistId).get();
+      if (startSessionEpoch != _sessionEpoch) return;
       if (schedDoc.exists && schedDoc.data() != null) {
         final data = schedDoc.data()!;
         var loadedSchedule = ArtistBooksSchedule.fromMap(data);
@@ -745,6 +966,7 @@ class BookingCloudHydrator {
           cleanArtistId,
           firestore: db,
         );
+        if (startSessionEpoch != _sessionEpoch) return;
         if (fallbackSchedule != null) {
           ArtistDashboardRepository.booksSchedule = fallbackSchedule;
           changed = true;
@@ -752,12 +974,15 @@ class BookingCloudHydrator {
       }
     } catch (_) {}
 
+    if (startSessionEpoch != _sessionEpoch) return;
+
     // 2. Hydrate appointments for this artist
     try {
       final aptSnap = await db
           .collection('appointments')
           .where('artistId', isEqualTo: cleanArtistId)
           .get();
+      if (startSessionEpoch != _sessionEpoch) return;
       final remoteApts = aptSnap.docs
           .where((doc) => doc.data()['status'] != 'cancelled')
           .map((doc) => DashboardAppointment.fromMap(doc.data(), doc.id))
@@ -774,12 +999,15 @@ class BookingCloudHydrator {
       }
     } catch (_) {}
 
+    if (startSessionEpoch != _sessionEpoch) return;
+
     // 3. Hydrate pending custom_requests for this artist
     try {
       final reqSnap = await db
           .collection('custom_requests')
           .where('artistId', isEqualTo: cleanArtistId)
           .get();
+      if (startSessionEpoch != _sessionEpoch) return;
       final remoteReqs = _parsePendingCustomRequests(reqSnap);
       if (remoteReqs.isNotEmpty) {
         final merged = <String, BookingRequest>{
@@ -790,6 +1018,8 @@ class BookingCloudHydrator {
         changed = true;
       }
     } catch (_) {}
+
+    if (startSessionEpoch != _sessionEpoch) return;
 
     // 4. Hydrate & consolidate chats where artist is a participant
     try {
@@ -804,28 +1034,37 @@ class BookingCloudHydrator {
           selfArtistAvatar = extractPhotoUrl(selfArtistDoc.data());
         } catch (_) {}
       }
+      if (startSessionEpoch != _sessionEpoch) return;
 
+      final startChatEpoch = _chatsSnapshotEpoch;
       final chatSnap = await db
           .collection('chats')
           .where('participants', arrayContains: cleanArtistId)
           .get();
-      if (chatSnap.docs.isNotEmpty) {
-        final consolidated = await _consolidateChatSnapshot(
-          chatSnap: chatSnap,
-          activeUid: cleanArtistId,
-          db: db,
-          extractPhotoUrl: extractPhotoUrl,
-          enableCloudWrites: enableCloudWrites,
-          syncedPayloads: syncedPayloads,
-          selfPhotoUrl: selfArtistAvatar,
-          clientAvatarsByClientId: _collectKnownClientAvatars(),
-        );
-        _applyConsolidatedLiveThreads(consolidated, cleanArtistId);
-        changed = true;
+      if (startSessionEpoch != _sessionEpoch ||
+          startChatEpoch != _chatsSnapshotEpoch) {
+        return;
       }
+      final consolidated = await _consolidateChatSnapshot(
+        chatSnap: chatSnap,
+        activeUid: cleanArtistId,
+        db: db,
+        extractPhotoUrl: extractPhotoUrl,
+        enableCloudWrites: enableCloudWrites,
+        syncedPayloads: syncedPayloads,
+        expectedSessionEpoch: startSessionEpoch,
+        selfPhotoUrl: selfArtistAvatar,
+        clientAvatarsByClientId: _collectKnownClientAvatars(),
+      );
+      if (startSessionEpoch != _sessionEpoch ||
+          startChatEpoch != _chatsSnapshotEpoch) {
+        return;
+      }
+      _applyConsolidatedLiveThreads(consolidated, cleanArtistId);
+      changed = true;
     } catch (_) {}
 
-    if (changed) {
+    if (changed && startSessionEpoch == _sessionEpoch) {
       ArtistDashboardRepository.notifyPendingRequestsChanged();
       MessageThread.unreadUpdateNotifier.value++;
     }
@@ -852,17 +1091,20 @@ class BookingCloudHydrator {
       }
     }
 
+    final startSessionEpoch = _sessionEpoch;
     bool changed = false;
     final selfPhotoUrl = await resolveCurrentUserPhotoUrl(
       uid: cleanClientId,
       firestore: db,
     );
+    if (startSessionEpoch != _sessionEpoch) return;
 
     try {
       final aptSnap = await db
           .collection('appointments')
           .where('clientId', isEqualTo: cleanClientId)
           .get();
+      if (startSessionEpoch != _sessionEpoch) return;
       if (aptSnap.docs.isNotEmpty) {
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
@@ -916,27 +1158,37 @@ class BookingCloudHydrator {
       }
     } catch (_) {}
 
+    if (startSessionEpoch != _sessionEpoch) return;
+
     try {
+      final startChatEpoch = _chatsSnapshotEpoch;
       final chatSnap = await db
           .collection('chats')
           .where('participants', arrayContains: cleanClientId)
           .get();
-      if (chatSnap.docs.isNotEmpty) {
-        final consolidated = await _consolidateChatSnapshot(
-          chatSnap: chatSnap,
-          activeUid: cleanClientId,
-          db: db,
-          extractPhotoUrl: extractPhotoUrl,
-          enableCloudWrites: enableCloudWrites,
-          syncedPayloads: syncedPayloads,
-          selfPhotoUrl: selfPhotoUrl,
-        );
-        _applyConsolidatedLiveThreads(consolidated, cleanClientId);
-        changed = true;
+      if (startSessionEpoch != _sessionEpoch ||
+          startChatEpoch != _chatsSnapshotEpoch) {
+        return;
       }
+      final consolidated = await _consolidateChatSnapshot(
+        chatSnap: chatSnap,
+        activeUid: cleanClientId,
+        db: db,
+        extractPhotoUrl: extractPhotoUrl,
+        enableCloudWrites: enableCloudWrites,
+        syncedPayloads: syncedPayloads,
+        expectedSessionEpoch: startSessionEpoch,
+        selfPhotoUrl: selfPhotoUrl,
+      );
+      if (startSessionEpoch != _sessionEpoch ||
+          startChatEpoch != _chatsSnapshotEpoch) {
+        return;
+      }
+      _applyConsolidatedLiveThreads(consolidated, cleanClientId);
+      changed = true;
     } catch (_) {}
 
-    if (changed) {
+    if (changed && startSessionEpoch == _sessionEpoch) {
       MessageThread.unreadUpdateNotifier.value++;
     }
   }

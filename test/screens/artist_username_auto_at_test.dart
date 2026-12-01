@@ -65,7 +65,7 @@ void main() {
   });
 
   group('ArtistInfoScreen Username Field Auto-@ Tests', () {
-    testWidgets('shows placeholder @yourhandle when empty', (WidgetTester tester) async {
+    testWidgets('shows placeholder @Username when empty', (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: ArtistInfoScreen(
@@ -76,7 +76,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('@yourhandle'), findsOneWidget);
+      expect(find.text('@Username'), findsOneWidget);
       final textField = tester.widget<TextFormField>(
         find.byKey(const Key('artist_name_handle_field')),
       );
@@ -179,7 +179,7 @@ void main() {
       await tester.pump();
 
       expect(textField.controller?.text, isEmpty);
-      expect(find.text('@yourhandle'), findsOneWidget);
+      expect(find.text('@Username'), findsOneWidget);
     });
 
     testWidgets('shows validation error if CONTINUE is tapped with only @', (WidgetTester tester) async {

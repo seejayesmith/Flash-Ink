@@ -712,6 +712,9 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
 
     final updated = ArtistDashboardRepository.booksSchedule.copyWith(
       isBooksOpen: _isBooksOpen,
+      isEarlyAccessOnly:
+          _isBooksOpen ? ArtistDashboardRepository.booksSchedule.isEarlyAccessOnly : false,
+      clearEarlyAccessEndsAt: !_isBooksOpen,
       bookingWindowStart: _windowStart,
       bookingWindowEnd: _windowEnd,
       hasBookingWindow: _hasBookingWindow,
@@ -910,7 +913,13 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
         FocusManager.instance.primaryFocus?.unfocus();
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const MessagesScreen()),
+          MaterialPageRoute(
+            builder: (_) => MessagesScreen(
+              isArtistView: true,
+              currentUidOverride:
+                  widget.artist?.id ?? widget.authService?.currentUser?.uid,
+            ),
+          ),
         );
       },
       onAvatarTap: () {

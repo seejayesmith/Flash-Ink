@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +19,7 @@ import '../../widgets/phone_number_input_formatter.dart';
 import '../../widgets/tattoo_background_wrapper.dart';
 import '../../widgets/username_input_formatter.dart';
 import '../../features/onboarding/shared/onboarding_step_scaffold.dart';
+import '../app_info_screen.dart';
 import '../backup_email_verification_screen.dart';
 import 'artist_phone_verification_screen.dart';
 import 'artist_profile_photo_screen.dart';
@@ -65,6 +67,8 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
   late final TextEditingController _phoneController;
   late final TextEditingController _backupEmailController;
   final FocusNode _nameFocusNode = FocusNode();
+  late final TapGestureRecognizer _termsTapRecognizer;
+  late final TapGestureRecognizer _privacyTapRecognizer;
 
   bool _agreedToTerms = false;
   bool _isLoading = false;
@@ -171,11 +175,11 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
   String get _subtitle {
     switch (_resolvedSignInMethod) {
       case ArtistSignInMethod.phone:
-        return 'Enter your artist name and an optional backup email to get set up.';
+        return 'Enter your artist name and an optional backup email to get set up';
       case ArtistSignInMethod.email:
-        return 'Enter your artist name and an optional phone number to get set up.';
+        return 'Enter your artist name and an optional phone number to get set up';
       case ArtistSignInMethod.oauth:
-        return 'Enter your artist name to get set up.';
+        return 'Enter your artist name to get set up';
     }
   }
 
@@ -183,13 +187,6 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
   void initState() {
     super.initState();
     String defaultName = widget.initialName ?? '';
-    if (defaultName.isEmpty) {
-      try {
-        defaultName = _authService.currentUser?.displayName ?? '';
-      } catch (_) {
-        defaultName = '';
-      }
-    }
     if (defaultName.isNotEmpty) {
       final cleanDefault = defaultName
           .trim()
@@ -204,6 +201,34 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
     // primary contact method is hidden on this screen.
     _backupEmailController = TextEditingController();
     _phoneController = TextEditingController();
+    _termsTapRecognizer = TapGestureRecognizer()..onTap = _openTermsOfService;
+    _privacyTapRecognizer = TapGestureRecognizer()..onTap = _openPrivacyPolicy;
+  }
+
+  void _openTermsOfService() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const AppInfoScreen(
+          title: 'Terms of Service',
+          content:
+              'By using Flash.Ink as a verified artist, you retain copyright of your original flash artworks and grant Flash.Ink a license to display portfolio images. Client contact information must remain confidential and handled in compliance with privacy laws.',
+        ),
+      ),
+    );
+  }
+
+  void _openPrivacyPolicy() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const AppInfoScreen(
+          title: 'Privacy Policy',
+          content:
+              'Artist banking information, client consultation notes, and contact details are strictly encrypted with TLS and AES-256 standards.',
+        ),
+      ),
+    );
   }
 
   void _handleNameFocusChange() {
@@ -221,6 +246,8 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
 
   @override
   void dispose() {
+    _termsTapRecognizer.dispose();
+    _privacyTapRecognizer.dispose();
     _nameFocusNode.removeListener(_handleNameFocusChange);
     _nameFocusNode.dispose();
     _nameController.dispose();
@@ -664,7 +691,7 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
                     label: 'Name or Artist Handle',
                     controller: _nameController,
                     focusNode: _nameFocusNode,
-                    hintText: '@yourhandle',
+                    hintText: '@Username',
                     inputFormatters: const [UsernameInputFormatter()],
                     onTap: () {
                       if (_nameController.text.isEmpty) {
@@ -750,12 +777,41 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
-                          'I agree to the Terms of Service and Privacy Policy.',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12,
-                            color: const Color(0xFFD8DDDD),
-                            height: 1.3,
+                        child: Text.rich(
+                          TextSpan(
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12,
+                              color: const Color(0xFFD8DDDD),
+                              height: 1.3,
+                            ),
+                            children: [
+                              const TextSpan(text: 'I agree to the '),
+                              TextSpan(
+                                text: 'Terms of Service',
+                                recognizer: _termsTapRecognizer,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12,
+                                  color: const Color(0xFFEEC200),
+                                  fontWeight: FontWeight.w600,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: const Color(0xFFEEC200),
+                                  height: 1.3,
+                                ),
+                              ),
+                              const TextSpan(text: ' and '),
+                              TextSpan(
+                                text: 'Privacy Policy',
+                                recognizer: _privacyTapRecognizer,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12,
+                                  color: const Color(0xFFEEC200),
+                                  fontWeight: FontWeight.w600,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: const Color(0xFFEEC200),
+                                  height: 1.3,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),

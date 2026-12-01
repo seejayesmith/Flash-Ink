@@ -4,6 +4,7 @@ import '../../../../theme/app_radius.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../theme/app_typography.dart';
+import '../../../../widgets/flash_status_badge.dart';
 import '../../domain/models/artist_profile.dart';
 
 /// Renders an individual flash artwork card with graceful caching,
@@ -168,54 +169,16 @@ class FlashPieceCard extends StatelessWidget {
     );
   }
 
-  bool get _shouldShowBadge => piece.isClaimed || piece.isExclusive;
+  bool get _shouldShowBadge => FlashStatusBadge.shouldShow(
+        isClaimed: piece.isClaimed,
+        isExclusive: piece.isExclusive,
+      );
 
   Widget _buildBadge() {
-    final bool isClaimed = piece.isClaimed;
-    final Color bg = isClaimed
-        ? const Color(0xFF261919).withAlpha(230)
-        : const Color(0xFF1A2218).withAlpha(230);
-    final Color border = isClaimed
-        ? const Color(0xFF7A3535)
-        : const Color(0xFF436938);
-    final Color text = isClaimed
-        ? const Color(0xFFF87171)
-        : const Color(0xFF4ADE80);
-    final String label = isClaimed ? 'CLAIMED' : 'EXCLUSIVE';
-    final IconData icon = isClaimed
-        ? Icons.lock_outline
-        : Icons.check_circle_outline;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-        border: Border.all(color: border, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(90),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 10, color: text),
-          const SizedBox(width: 3.5),
-          Text(
-            label,
-            style: AppTypography.labelBold.copyWith(
-              color: text,
-              fontSize: 9.5,
-              height: 1.1,
-              letterSpacing: 0.5,
-            ),
-          ),
-        ],
-      ),
+    return FlashStatusBadge(
+      isClaimed: piece.isClaimed,
+      isExclusive: piece.isExclusive,
+      compact: true,
     );
   }
 

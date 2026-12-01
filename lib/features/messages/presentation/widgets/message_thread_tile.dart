@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../theme/app_radius.dart';
@@ -11,12 +12,14 @@ class MessageThreadTile extends StatelessWidget {
   final MessageThread thread;
   final VoidCallback? onTap;
   final bool isArtistView;
+  final FirebaseFirestore? firestore;
 
   const MessageThreadTile({
     super.key,
     required this.thread,
     this.onTap,
     this.isArtistView = false,
+    this.firestore,
   });
 
   String _formatRelativeTime(DateTime dt) {
@@ -32,6 +35,17 @@ class MessageThreadTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final unreadCount = thread.unreadCountFor(isArtistView: isArtistView);
+    final hasUnread = unreadCount > 0;
+    final displayTitle = isArtistView
+        ? (thread.clientName?.isNotEmpty == true
+            ? thread.clientName!
+            : (thread.flashTitleContext ?? 'Client'))
+        : thread.artistName;
+    final displaySubtitle = isArtistView
+        ? (thread.flashTitleContext ?? 'Direct Consultation')
+        : thread.studioName;
+
     return GestureDetector(
       onTap: () {
         FocusManager.instance.primaryFocus?.unfocus();
@@ -46,6 +60,7 @@ class MessageThreadTile extends StatelessWidget {
             builder: (context) => ChatConversationScreen(
               thread: thread,
               isArtistView: isArtistView,
+              firestore: firestore,
             ),
           ),
         );
@@ -57,8 +72,8 @@ class MessageThreadTile extends StatelessWidget {
           color: AppTheme.cardBackground,
           borderRadius: BorderRadius.circular(AppRadius.radiusLg),
           border: Border.all(
-            color: thread.hasUnread ? AppTheme.goldBorder : AppTheme.cardBorder,
-            width: thread.hasUnread ? 1.2 : 1.0,
+            color: hasUnread ? AppTheme.goldBorder : AppTheme.cardBorder,
+            width: hasUnread ? 1.2 : 1.0,
           ),
           boxShadow: [
             BoxShadow(
@@ -79,17 +94,13 @@ class MessageThreadTile extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: thread.hasUnread ? AppTheme.gold : AppTheme.darkBorder,
+                      color: hasUnread ? AppTheme.gold : AppTheme.darkBorder,
                       width: 1.5,
                     ),
                   ),
                   child: UserAvatar(
                     imageUrl: isArtistView ? thread.clientAvatar : thread.artistAvatar,
-                    displayName: isArtistView
-                        ? (thread.clientName?.isNotEmpty == true
-                            ? thread.clientName!
-                            : (thread.flashTitleContext ?? 'Client'))
-                        : thread.artistName,
+                    displayName: displayTitle,
                     radius: 24.5,
                     backgroundColor: AppTheme.onyxContainer,
                     foregroundColor: AppTheme.gold,
@@ -114,7 +125,7 @@ class MessageThreadTile extends StatelessWidget {
             ),
             const SizedBox(width: 14),
 
-            // Name, Studio, and Message Snippet
+            // Name, Studio/Context, and Message Snippet
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -124,7 +135,7 @@ class MessageThreadTile extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          thread.artistName,
+                          displayTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.plusJakartaSans(
@@ -137,16 +148,16 @@ class MessageThreadTile extends StatelessWidget {
                       Text(
                         _formatRelativeTime(thread.lastMessageTime),
                         style: GoogleFonts.plusJakartaSans(
-                          color: thread.hasUnread ? AppTheme.gold : AppTheme.navInactive,
+                          color: hasUnread ? AppTheme.gold : AppTheme.navInactive,
                           fontSize: 11,
-                          fontWeight: thread.hasUnread ? FontWeight.bold : FontWeight.normal,
+                          fontWeight: hasUnread ? FontWeight.bold : FontWeight.normal,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    thread.studioName,
+                    displaySubtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
@@ -164,13 +175,13 @@ class MessageThreadTile extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.plusJakartaSans(
-                            color: thread.hasUnread ? AppTheme.textPrimary : AppTheme.navInactive,
+                            color: hasUnread ? AppTheme.textPrimary : AppTheme.navInactive,
                             fontSize: 12,
-                            fontWeight: thread.hasUnread ? FontWeight.w600 : FontWeight.normal,
+                            fontWeight: hasUnread ? FontWeight.w600 : FontWeight.normal,
                           ),
                         ),
                       ),
-                      if (thread.hasUnread) ...[
+                      if (hasUnread) ...[
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -179,7 +190,7 @@ class MessageThreadTile extends StatelessWidget {
                             borderRadius: BorderRadius.circular(AppRadius.radiusFull),
                           ),
                           child: Text(
-                            '${thread.unreadCount}',
+                            '$unreadCount',
                             style: GoogleFonts.plusJakartaSans(
                               color: AppTheme.onyxBackground,
                               fontSize: 10,

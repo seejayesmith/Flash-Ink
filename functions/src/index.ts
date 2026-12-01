@@ -20,6 +20,7 @@ export {
   dispatchPushNotification,
   onChatMessageCreated,
   onArtistFlashDrop,
+  onArtistBooksOpened,
 } from './notifications';
 export { dispatchAppointmentReminders } from './reminders';
 export {

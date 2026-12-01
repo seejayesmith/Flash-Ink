@@ -162,7 +162,7 @@ class PinnedBottomActionScaffold extends StatelessWidget {
     // allowing all form fields to be scrolled into full view above the keyboard.
     final dynamicScrollPadding = basePadding.add(
       EdgeInsets.only(
-        top: extendBodyBehindAppBar ? topInset + effectiveTopSpacing : effectiveTopSpacing,
+        top: effectiveTopSpacing,
         bottom: keyboardInset +
             (isAccessoryToolbarVisible ? accessoryToolbarHeight : 0.0) +
             (isDocked ? AppSpacing.spaceLg : 16.0),
@@ -214,11 +214,28 @@ class PinnedBottomActionScaffold extends StatelessWidget {
       );
     }
 
-    final mainBody = SafeArea(
-      top: !extendBodyBehindAppBar,
-      bottom: false,
-      child: scrollableBody,
-    );
+    final mainBody = extendBodyBehindAppBar
+        ? Column(
+            children: [
+              SizedBox(height: topInset),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: SafeArea(
+                    top: false,
+                    bottom: false,
+                    child: scrollableBody,
+                  ),
+                ),
+              ),
+            ],
+          )
+        : SafeArea(
+            top: true,
+            bottom: false,
+            child: scrollableBody,
+          );
 
     final interactiveBody = GestureDetector(
       behavior: HitTestBehavior.opaque,

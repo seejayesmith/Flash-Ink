@@ -425,7 +425,7 @@ class ArtistCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'DISTANCE',
+                  artist.statsDistanceCaption,
                   style: GoogleFonts.plusJakartaSans(
                     color: const Color(0xFF919696),
                     fontSize: 10,

@@ -1166,11 +1166,10 @@ class _ArtistManagePoliciesScreenState
             ),
           ],
           const SizedBox(height: 16),
-          OutlinedButton.icon(
+          TextButton.icon(
             key: const Key('add_custom_policy_button'),
             onPressed: _showAddCustomPolicyModal,
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppTheme.gold, width: 1.2),
+            style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppRadius.radiusMd),
@@ -1182,7 +1181,7 @@ class _ArtistManagePoliciesScreenState
               size: 18,
             ),
             label: Text(
-              'Add Custom Policy',
+              'Add Policy',
               style: GoogleFonts.plusJakartaSans(
                 color: AppTheme.gold,
                 fontSize: 13,

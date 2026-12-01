@@ -267,7 +267,8 @@ void main() {
 
       // Verify initial state
       expect(find.text('Claim & Book Flash'), findsOneWidget);
-      expect(find.text('EXCLUSIVE'), findsOneWidget);
+      expect(find.text('1 of 1'), findsOneWidget);
+      expect(find.text('AVAILABLE'), findsNothing);
 
       // Tap CLAIM & BOOK FLASH to launch flow
       await tester.tap(find.text('Claim & Book Flash'));
@@ -506,9 +507,11 @@ void main() {
       expect(clientApt.status, AppointmentStatus.confirmed);
       expect(clientApt.totalPrice, 550);
 
-      // Verify receipt message posted in MessageThread
+      // Verify receipt message posted in canonical MessageThread
       final thread = MessageThread.mockThreads.firstWhere(
-        (t) => t.id == 'thread_custom_req_custom_e2e_99',
+        (t) => t.messages.any(
+          (m) => m.id == 'receipt_req_custom_e2e_99',
+        ),
       );
       expect(
         thread.messages.any((m) => m.type == ChatMessageType.receipt && m.receiptAmount == 120.0),

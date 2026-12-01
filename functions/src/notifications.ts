@@ -4,32 +4,167 @@ import {
 } from 'firebase-functions/v2/firestore';
 import { admin, db } from './firebase';
 
-const isNotificationCategoryEnabled = (
-  category: string,
-  prefs?: Record<string, unknown>
+const resolveBoolPref = (
+  prefs: Record<string, unknown> | undefined,
+  key: string,
+  fallback: boolean
 ): boolean => {
-  if (!prefs) return true;
+  if (!prefs || typeof prefs[key] !== 'boolean') return fallback;
+  return prefs[key] as boolean;
+};
+
+export const isNotificationCategoryEnabled = (
+  category: string,
+  prefs?: Record<string, unknown>,
+  notificationsEnabled?: unknown
+): boolean => {
+  const fallback = notificationsEnabled !== false;
+  if (!prefs) return fallback;
   switch (category) {
     case 'flash_drop':
-      return prefs.flashDropAlerts !== false;
+      return resolveBoolPref(prefs, 'flashDropAlerts', fallback);
+    case 'books_open':
+    case 'books_early_access':
+      return resolveBoolPref(prefs, 'booksOpenAlerts', fallback);
     case 'custom_request':
     case 'booking_request':
-      return prefs.bookingAlerts !== false;
+      return resolveBoolPref(prefs, 'bookingAlerts', fallback);
     case 'client_reminder':
-      return prefs.bookingReminders !== false;
+      return resolveBoolPref(prefs, 'bookingReminders', fallback);
     case 'artist_reminder':
-      return prefs.reminderAlerts !== false;
+      return resolveBoolPref(prefs, 'reminderAlerts', fallback);
     case 'reminder':
-      return prefs.bookingReminders !== false && prefs.reminderAlerts !== false;
+      return (
+        resolveBoolPref(prefs, 'bookingReminders', fallback) &&
+        resolveBoolPref(prefs, 'reminderAlerts', fallback)
+      );
     case 'artist_message':
-      return prefs.artistMessages !== false;
+      return resolveBoolPref(prefs, 'artistMessages', fallback);
     case 'client_message':
-      return prefs.clientMessages !== false;
+      return resolveBoolPref(prefs, 'clientMessages', fallback);
     case 'direct_message':
-      return prefs.artistMessages !== false && prefs.clientMessages !== false;
+      return (
+        resolveBoolPref(prefs, 'artistMessages', fallback) &&
+        resolveBoolPref(prefs, 'clientMessages', fallback)
+      );
     default:
-      return true;
+      return fallback;
   }
+};
+
+export type NormalizedWaitlistStatus =
+  | 'waiting'
+  | 'early_access_sent'
+  | 'booked'
+  | 'archived';
+
+export const normalizeWaitlistStatus = (
+  raw: unknown
+): NormalizedWaitlistStatus => {
+  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  switch (value) {
+    case 'earlyaccesssent':
+    case 'early_access_sent':
+    case 'invited':
+      return 'early_access_sent';
+    case 'booked':
+    case 'scheduled':
+      return 'booked';
+    case 'archived':
+      return 'archived';
+    default:
+      return 'waiting';
+  }
+};
+
+export interface BooksOpenTransition {
+  mode: 'public' | 'early_access';
+  fromEarlyAccess: boolean;
+  notifyWaitlistOnPublic: boolean;
+  earlyAccessHours?: number;
+}
+
+const resolveIsBooksOpen = (data: Record<string, unknown>): boolean => {
+  if (typeof data.isBooksOpen === 'boolean') return data.isBooksOpen;
+  const schedule =
+    data.booksSchedule && typeof data.booksSchedule === 'object'
+      ? (data.booksSchedule as Record<string, unknown>)
+      : undefined;
+  if (typeof schedule?.isBooksOpen === 'boolean') {
+    return schedule.isBooksOpen;
+  }
+  // Legacy artist documents without an explicit flag default to open.
+  return true;
+};
+
+const resolveIsEarlyAccessOnly = (data: Record<string, unknown>): boolean => {
+  const schedule =
+    data.booksSchedule && typeof data.booksSchedule === 'object'
+      ? (data.booksSchedule as Record<string, unknown>)
+      : undefined;
+  if (!schedule) return false;
+  if (typeof schedule.isBooksOpen === 'boolean' && !schedule.isBooksOpen) {
+    return false;
+  }
+  return schedule.isEarlyAccessOnly === true;
+};
+
+const resolveNotifyWaitlistOnPublic = (
+  data: Record<string, unknown>
+): boolean => {
+  const schedule =
+    data.booksSchedule && typeof data.booksSchedule === 'object'
+      ? (data.booksSchedule as Record<string, unknown>)
+      : undefined;
+  return schedule?.notifyWaitlistOnPublic !== false;
+};
+
+const resolveEarlyAccessHours = (
+  data: Record<string, unknown>
+): number | undefined => {
+  const schedule =
+    data.booksSchedule && typeof data.booksSchedule === 'object'
+      ? (data.booksSchedule as Record<string, unknown>)
+      : undefined;
+  const raw = schedule?.earlyAccessHours;
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0
+    ? Math.round(raw)
+    : undefined;
+};
+
+/**
+ * Pure helper detecting when an artist's books open to VIP early access or
+ * transition to open for the general public.
+ */
+export const detectBooksOpenTransition = (
+  beforeData: Record<string, unknown>,
+  afterData: Record<string, unknown>
+): BooksOpenTransition | null => {
+  const beforeOpen = resolveIsBooksOpen(beforeData);
+  const afterOpen = resolveIsBooksOpen(afterData);
+  if (!afterOpen) return null;
+
+  const beforeEarlyAccess = beforeOpen && resolveIsEarlyAccessOnly(beforeData);
+  const afterEarlyAccess = resolveIsEarlyAccessOnly(afterData);
+
+  if (afterEarlyAccess && (!beforeOpen || !beforeEarlyAccess)) {
+    return {
+      mode: 'early_access',
+      fromEarlyAccess: false,
+      notifyWaitlistOnPublic: true,
+      earlyAccessHours: resolveEarlyAccessHours(afterData),
+    };
+  }
+
+  if (!afterEarlyAccess && (!beforeOpen || beforeEarlyAccess)) {
+    return {
+      mode: 'public',
+      fromEarlyAccess: beforeEarlyAccess,
+      notifyWaitlistOnPublic: resolveNotifyWaitlistOnPublic(afterData),
+    };
+  }
+
+  return null;
 };
 
 /**
@@ -83,7 +218,13 @@ export const dispatchPushNotification = onDocumentCreated(
         ? (userData.notificationPreferences as Record<string, unknown>)
         : undefined;
 
-    if (!isNotificationCategoryEnabled(category, prefs)) {
+    if (
+      !isNotificationCategoryEnabled(
+        category,
+        prefs,
+        userData?.notificationsEnabled
+      )
+    ) {
       await snap.ref.set(
         { deliveryStatus: 'skipped_preference' },
         { merge: true }
@@ -348,10 +489,7 @@ export const onArtistFlashDrop = onDocumentUpdated(
           typeof record.flashUserId === 'string'
             ? record.flashUserId.trim()
             : '';
-        const status =
-          typeof record.status === 'string'
-            ? record.status.trim().toLowerCase()
-            : 'waiting';
+        const status = normalizeWaitlistStatus(record.status);
         if (
           flashUserId &&
           flashUserId !== artistId &&
@@ -394,6 +532,135 @@ export const onArtistFlashDrop = onDocumentUpdated(
             category: 'flash_drop',
             type: 'flash_drop',
             title: `New Flash Drop from ${artistName}`,
+            body,
+            message: body,
+            createdAt: nowIso,
+          },
+          { merge: true }
+        );
+      }
+      await batch.commit();
+    }
+  }
+);
+
+/**
+ * Firestore Trigger: Books Open & VIP Early Access Alerts
+ *
+ * Fires when an artist document updates and `isBooksOpen` transitions to open:
+ * - VIP Early Access (`isEarlyAccessOnly: true`): notifies active waitlist contacts.
+ * - Public Open (`isEarlyAccessOnly: false`): notifies followers (and active
+ *   waitlist contacts who were not already invited during early access).
+ */
+export const onArtistBooksOpened = onDocumentUpdated(
+  'artists/{artistId}',
+  async (event) => {
+    const change = event.data;
+    if (!change) return;
+
+    const beforeData = (change.before.data() || {}) as Record<string, unknown>;
+    const afterData = (change.after.data() || {}) as Record<string, unknown>;
+
+    const transition = detectBooksOpenTransition(beforeData, afterData);
+    if (!transition) return;
+
+    const artistId = event.params.artistId;
+    const recipientIds = new Set<string>();
+    const alreadyInvitedWaitlistIds = new Set<string>();
+
+    const waitlistEntries = Array.isArray(afterData.waitlistEntries)
+      ? afterData.waitlistEntries
+      : [];
+    for (const entry of waitlistEntries) {
+      if (entry && typeof entry === 'object') {
+        const record = entry as Record<string, unknown>;
+        const flashUserId =
+          typeof record.flashUserId === 'string'
+            ? record.flashUserId.trim()
+            : '';
+        const status = normalizeWaitlistStatus(record.status);
+        if (!flashUserId || flashUserId === artistId) continue;
+
+        if (transition.mode === 'early_access') {
+          if (status !== 'booked' && status !== 'archived') {
+            recipientIds.add(flashUserId);
+          }
+        } else {
+          if (status === 'early_access_sent' || status === 'booked') {
+            alreadyInvitedWaitlistIds.add(flashUserId);
+          } else if (
+            status !== 'archived' &&
+            transition.notifyWaitlistOnPublic
+          ) {
+            recipientIds.add(flashUserId);
+          }
+        }
+      }
+    }
+
+    if (transition.mode === 'public') {
+      const followersSnap = await db
+        .collection('users')
+        .where('followedArtistIds', 'array-contains', artistId)
+        .get();
+      for (const doc of followersSnap.docs) {
+        if (!doc.id || doc.id === artistId) continue;
+        if (
+          transition.fromEarlyAccess &&
+          alreadyInvitedWaitlistIds.has(doc.id)
+        ) {
+          continue;
+        }
+        recipientIds.add(doc.id);
+      }
+    }
+
+    recipientIds.delete(artistId);
+    if (recipientIds.size === 0) return;
+
+    const rawArtistName =
+      typeof afterData.name === 'string' ? afterData.name.trim() : '';
+    const artistName = rawArtistName || 'An artist you follow';
+    const category =
+      transition.mode === 'early_access' ? 'books_early_access' : 'books_open';
+    const title =
+      transition.mode === 'early_access'
+        ? rawArtistName
+          ? `VIP Early Access: ${rawArtistName}'s Books`
+          : 'VIP Early Access Is Open!'
+        : rawArtistName
+          ? `${rawArtistName}'s Books Are Open!`
+          : 'Books Are Now Open!';
+    const body =
+      transition.mode === 'early_access'
+        ? transition.earlyAccessHours
+          ? `You have ${transition.earlyAccessHours}h early access to book with ${artistName} before books open to the public.`
+          : `You have early access to book with ${artistName} before books open to the public.`
+        : `Booking spots are now open with ${artistName}. Tap to view availability and request a slot.`;
+
+    const safeEventId = (event.id || `${Date.now()}`).replace(
+      /[^a-zA-Z0-9_-]/g,
+      ''
+    );
+    const nowIso = new Date().toISOString();
+    const recipients = Array.from(recipientIds);
+    const chunkSize = 450;
+
+    for (let i = 0; i < recipients.length; i += chunkSize) {
+      const chunk = recipients.slice(i, i + chunkSize);
+      const batch = db.batch();
+      for (const recipientId of chunk) {
+        const notifId = `notif_${category}_${artistId}_${safeEventId}_${recipientId}`;
+        batch.set(
+          db.collection('notifications').doc(notifId),
+          {
+            id: notifId,
+            senderId: artistId,
+            recipientId,
+            artistId,
+            category,
+            type: category,
+            title,
             body,
             message: body,
             createdAt: nowIso,

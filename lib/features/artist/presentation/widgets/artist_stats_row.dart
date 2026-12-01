@@ -41,7 +41,7 @@ class ArtistStatsRow extends StatelessWidget {
                 icon: Icons.location_on_outlined,
                 iconColor: AppTheme.navInactive,
                 value: artist.statsDistanceLabel,
-                label: 'DISTANCE',
+                label: artist.statsDistanceCaption,
                 valueColor: AppTheme.textPrimary,
               ),
               Container(

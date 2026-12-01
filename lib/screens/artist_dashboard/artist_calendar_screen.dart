@@ -381,7 +381,13 @@ class _ArtistCalendarScreenState extends State<ArtistCalendarScreen> {
         FocusManager.instance.primaryFocus?.unfocus();
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const MessagesScreen()),
+          MaterialPageRoute(
+            builder: (_) => MessagesScreen(
+              isArtistView: true,
+              currentUidOverride:
+                  widget.artist?.id ?? _authService.currentUser?.uid,
+            ),
+          ),
         );
       },
       onAvatarTap: _navigateToAccountScreen,

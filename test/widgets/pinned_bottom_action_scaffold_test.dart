@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flash_ink/theme/app_spacing.dart';
 import 'package:flash_ink/widgets/pinned_bottom_action_scaffold.dart';
 
 void main() {
@@ -288,6 +289,45 @@ void main() {
       await tester.pump();
 
       expect(focusNode.hasFocus, isFalse);
+    });
+
+    testWidgets('Clips SingleChildScrollView below AppBar when extendBodyBehindAppBar is true while keeping background full-bleed', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(padding: EdgeInsets.only(top: 44.0)),
+            child: PinnedBottomActionScaffold(
+              extendBodyBehindAppBar: true,
+              appBar: AppBar(title: const Text('Header Title')),
+              background: const SizedBox.expand(key: Key('full_bleed_bg')),
+              ctaText: 'Continue',
+              onCtaPressed: () {},
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: List.generate(
+                  20,
+                  (i) => SizedBox(height: 60, child: Text('Header Item $i')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      const expectedTopInset = 44.0 + kToolbarHeight; // 100.0
+
+      // Full-bleed background still extends to dy == 0.0 behind status bar and AppBar.
+      expect(tester.getTopLeft(find.byKey(const Key('full_bleed_bg'))).dy, equals(0.0));
+
+      // Scrollable viewport starts cleanly below the AppBar so scrolled content clips there.
+      expect(tester.getTopLeft(find.byType(SingleChildScrollView)).dy, equals(expectedTopInset));
+
+      // Initial resting Y offset of content preserves topInset + AppSpacing.headerTop.
+      expect(
+        tester.getTopLeft(find.text('Header Item 0')).dy,
+        equals(expectedTopInset + AppSpacing.headerTop),
+      );
     });
   });
 }

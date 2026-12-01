@@ -310,9 +310,9 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                   child: Text(
                     _isSignUp
                         ? (widget.role == 'artist'
-                            ? 'Sign up with your studio email to showcase your flash.'
-                            : 'Sign up to discover and book flash tattoos.')
-                        : 'Enter your email and password to access your account.',
+                            ? 'Sign up with your studio email to showcase your flash'
+                            : 'Sign up to discover and book flash tattoos')
+                        : 'Enter your email and password to access your account',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.plusJakartaSans(
                       color: const Color(0xFF919696),

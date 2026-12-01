@@ -119,9 +119,9 @@ void main() {
       await tester.tap(sendProposalBtn);
       await tester.pumpAndSettle();
 
-      // Verify proposal message was posted in the custom chat thread with 3 options and 240 min duration
+      // Verify proposal message was posted in the canonical chat thread with 3 options and 240 min duration
       final thread = MessageThread.activeThreads.firstWhere(
-        (t) => t.id == 'thread_custom_${testRequest.id}',
+        (t) => t.messages.any((m) => m.requestId == testRequest.id),
       );
       final proposalMsg = thread.messages.last;
       expect(proposalMsg.type, ChatMessageType.proposal);

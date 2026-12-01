@@ -13,6 +13,8 @@ class UserProfile {
   final String? onboardingRole;
   final bool profileCompleted;
   final List<String> aesthetics;
+  final List<String> savedFlashIds;
+  final List<String> followedArtistIds;
   final String? zipCode;
   final String? cityState;
   final int travelRadiusMiles;
@@ -39,6 +41,8 @@ class UserProfile {
     this.onboardingRole,
     this.profileCompleted = false,
     this.aesthetics = const [],
+    this.savedFlashIds = const [],
+    this.followedArtistIds = const [],
     this.zipCode,
     this.cityState,
     this.travelRadiusMiles = 50,
@@ -101,6 +105,8 @@ class UserProfile {
       onboardingRole: json['onboardingRole']?.toString(),
       profileCompleted: json['profileCompleted'] == true,
       aesthetics: _parseStringList(json['aesthetics']),
+      savedFlashIds: _parseStringList(json['savedFlashIds']),
+      followedArtistIds: _parseStringList(json['followedArtistIds']),
       zipCode: json['zipCode']?.toString(),
       cityState: json['cityState']?.toString(),
       travelRadiusMiles: (json['travelRadiusMiles'] is num)
@@ -139,6 +145,8 @@ class UserProfile {
       if (activeMode != null) 'activeMode': activeMode,
       'profileCompleted': profileCompleted,
       'aesthetics': aesthetics,
+      'savedFlashIds': savedFlashIds,
+      'followedArtistIds': followedArtistIds,
       if (zipCode != null) 'zipCode': zipCode,
       if (cityState != null) 'cityState': cityState,
       'travelRadiusMiles': travelRadiusMiles,
@@ -164,6 +172,8 @@ class UserProfile {
     String? onboardingRole,
     bool? profileCompleted,
     List<String>? aesthetics,
+    List<String>? savedFlashIds,
+    List<String>? followedArtistIds,
     String? zipCode,
     String? cityState,
     int? travelRadiusMiles,
@@ -190,6 +200,8 @@ class UserProfile {
       onboardingRole: onboardingRole ?? this.onboardingRole,
       profileCompleted: profileCompleted ?? this.profileCompleted,
       aesthetics: aesthetics ?? this.aesthetics,
+      savedFlashIds: savedFlashIds ?? this.savedFlashIds,
+      followedArtistIds: followedArtistIds ?? this.followedArtistIds,
       zipCode: zipCode ?? this.zipCode,
       cityState: cityState ?? this.cityState,
       travelRadiusMiles: travelRadiusMiles ?? this.travelRadiusMiles,

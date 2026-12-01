@@ -6,6 +6,7 @@ import 'package:flash_ink/features/appointments/presentation/screens/appointment
 import 'package:flash_ink/features/appointments/presentation/widgets/appointment_card.dart';
 import 'package:flash_ink/features/appointments/presentation/widgets/appointment_detail_modal.dart';
 import 'package:flash_ink/features/explore/presentation/screens/explore_screen.dart';
+import 'package:flash_ink/features/explore/presentation/screens/saved_bookmarks_screen.dart';
 import 'package:flash_ink/features/messages/domain/models/message_thread.dart';
 import 'package:flash_ink/features/messages/presentation/screens/chat_conversation_screen.dart';
 import 'package:flash_ink/features/messages/presentation/screens/messages_screen.dart';
@@ -26,7 +27,7 @@ void main() {
       MockDataConfig.resetDebugOverride();
       MessageThread.resetMockThreads();
     });
-    testWidgets('FlashBottomNavBar renders the 4 updated client destinations',
+    testWidgets('FlashBottomNavBar renders the 5 updated client destinations',
         (tester) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
@@ -49,6 +50,7 @@ void main() {
 
       expect(find.text('Feed'), findsOneWidget);
       expect(find.text('Explore'), findsOneWidget);
+      expect(find.text('Saved'), findsOneWidget);
       expect(find.text('Bookings'), findsOneWidget);
       expect(find.text('Messages'), findsOneWidget);
 
@@ -56,7 +58,7 @@ void main() {
       expect(find.text('2'), findsNothing);
     });
 
-    testWidgets('MainFeedScreen navigates smoothly between all 4 tabs preserving state',
+    testWidgets('MainFeedScreen navigates smoothly between all 5 tabs preserving state',
         (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
@@ -75,7 +77,14 @@ void main() {
       expect(find.text('FEATURED ARTIST SPOTLIGHT'), findsOneWidget);
       expect(find.text('TRENDING SHOPS & STUDIOS'), findsOneWidget);
 
-      // Switch to Tab 2: Bookings (AppointmentsScreen)
+      // Switch to Tab 2: Saved (SavedBookmarksScreen)
+      await tester.tap(find.text('Saved'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SavedBookmarksScreen), findsOneWidget);
+      expect(find.byKey(const Key('saved_flash_list')), findsOneWidget);
+
+      // Switch to Tab 3: Bookings (AppointmentsScreen)
       await tester.tap(find.text('Bookings'));
       await tester.pumpAndSettle();
 
@@ -84,7 +93,7 @@ void main() {
       expect(find.textContaining('Past ('), findsOneWidget);
       expect(find.byType(AppointmentCard), findsWidgets);
 
-      // Switch to Tab 3: Messages
+      // Switch to Tab 4: Messages
       await tester.tap(find.text('Messages'));
       await tester.pumpAndSettle();
 

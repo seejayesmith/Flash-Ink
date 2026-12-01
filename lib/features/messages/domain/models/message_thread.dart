@@ -15,6 +15,36 @@ DateTime? _parseOptionalDateTime(dynamic raw) {
   return null;
 }
 
+int? _parseOptionalInt(dynamic raw) {
+  if (raw == null) return null;
+  if (raw is int) return raw;
+  if (raw is num) return raw.toInt();
+  if (raw is String) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    return int.tryParse(trimmed) ?? double.tryParse(trimmed)?.toInt();
+  }
+  return null;
+}
+
+double? _parseOptionalDouble(dynamic raw) {
+  if (raw == null) return null;
+  if (raw is double) return raw;
+  if (raw is num) return raw.toDouble();
+  if (raw is String) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    return double.tryParse(trimmed);
+  }
+  return null;
+}
+
+DateTime? _laterDateTime(DateTime? a, DateTime? b) {
+  if (a == null) return b;
+  if (b == null) return a;
+  return b.isAfter(a) ? b : a;
+}
+
 enum ChatMessageType { text, receipt, image, file, proposal }
 
 /// A single proposed date and time slot offered by an artist for a custom request.
@@ -65,10 +95,10 @@ class ProposedTimeOption {
         ? DateTime.tryParse(map['date'] as String) ?? DateTime.now()
         : DateTime.now();
     final rawTime = (map['timeSlot'] ?? map['time'] ?? '').toString();
-    final parsedStart = (map['startMinutes'] as num?)?.toInt() ??
+    final parsedStart = _parseOptionalInt(map['startMinutes']) ??
         ScheduleSlotEntry.parseTimeLabelToMinutes(rawTime) ??
         0;
-    final parsedDuration = (map['durationMinutes'] as num?)?.toInt() ?? 120;
+    final parsedDuration = _parseOptionalInt(map['durationMinutes']) ?? 120;
     return ProposedTimeOption(
       date: DateTime(parsedDate.year, parsedDate.month, parsedDate.day),
       timeSlot: rawTime.isNotEmpty
@@ -272,11 +302,11 @@ class ChatMessage {
       timestamp: _parseOptionalDateTime(map['timestamp']) ?? DateTime.now(),
       isFromArtist: map['isFromArtist'] == true,
       type: parsedType,
-      receiptAmount: (map['receiptAmount'] as num?)?.toDouble(),
+      receiptAmount: _parseOptionalDouble(map['receiptAmount']),
       appointmentDate: _parseOptionalDateTime(map['appointmentDate']),
       appointmentTimeSlot: map['appointmentTimeSlot']?.toString(),
       appointmentDurationMinutes:
-          (map['appointmentDurationMinutes'] as num?)?.toInt(),
+          _parseOptionalInt(map['appointmentDurationMinutes']),
       artistName: map['artistName']?.toString(),
       studioLocation: map['studioLocation']?.toString(),
       flashTitle: map['flashTitle']?.toString(),
@@ -285,11 +315,11 @@ class ChatMessage {
       attachmentUrl: map['attachmentUrl']?.toString(),
       attachmentName: map['attachmentName']?.toString(),
       attachmentMimeType: map['attachmentMimeType']?.toString(),
-      attachmentSizeBytes: (map['attachmentSizeBytes'] as num?)?.toInt(),
+      attachmentSizeBytes: _parseOptionalInt(map['attachmentSizeBytes']),
       requestId: map['requestId']?.toString(),
       proposedSlots: parsedProposed,
-      estimatedTotalPrice: (map['estimatedTotalPrice'] as num?)?.toInt(),
-      selectedProposalIndex: (map['selectedProposalIndex'] as num?)?.toInt(),
+      estimatedTotalPrice: _parseOptionalInt(map['estimatedTotalPrice']),
+      selectedProposalIndex: _parseOptionalInt(map['selectedProposalIndex']),
     );
   }
 }
@@ -444,15 +474,15 @@ class MessageThread {
 
     final hasClientUnread = map.containsKey('clientUnreadCount');
     final hasArtistUnread = map.containsKey('artistUnreadCount');
-    final legacyUnread = ((map['unreadCount'] as num?)?.toInt() ?? 0).clamp(0, 9999);
+    final legacyUnread = (_parseOptionalInt(map['unreadCount']) ?? 0).clamp(0, 9999);
 
     int resolvedClientUnread;
     int resolvedArtistUnread;
     if (hasClientUnread || hasArtistUnread) {
       resolvedClientUnread =
-          ((map['clientUnreadCount'] as num?)?.toInt() ?? 0).clamp(0, 9999);
+          (_parseOptionalInt(map['clientUnreadCount']) ?? 0).clamp(0, 9999);
       resolvedArtistUnread =
-          ((map['artistUnreadCount'] as num?)?.toInt() ?? 0).clamp(0, 9999);
+          (_parseOptionalInt(map['artistUnreadCount']) ?? 0).clamp(0, 9999);
     } else if (legacyUnread > 0 && parsedMsgs.isNotEmpty) {
       final latestMsg = parsedMsgs.last;
       if (latestMsg.isFromArtist) {
@@ -471,13 +501,50 @@ class MessageThread {
     final parsedArtistReadAt = _parseOptionalDateTime(map['artistLastReadAt']);
     final rawMergedInto = map['mergedInto']?.toString().trim();
 
+    var resolvedArtistId = (map['artistId']?.toString() ?? '').trim();
+    var resolvedClientId = (map['clientId']?.toString() ?? '').trim();
+
+    // Recover missing or placeholder participant IDs from `participants: [uid1, uid2]`
+    // so messy legacy documents still consolidate into their canonical thread.
+    final rawParticipants = map['participants'];
+    if (rawParticipants is List) {
+      final cleanParticipants = rawParticipants
+          .map((e) => (e?.toString() ?? '').trim())
+          .where((e) =>
+              e.isNotEmpty &&
+              e != 'client_unknown' &&
+              e != 'artist_unknown')
+          .toList(growable: false);
+      if (cleanParticipants.length == 2) {
+        if (!_isValidParticipantId(resolvedClientId, 'client_unknown') &&
+            _isValidParticipantId(resolvedArtistId, 'artist_unknown')) {
+          final other = cleanParticipants.firstWhere(
+            (p) => p != resolvedArtistId,
+            orElse: () => '',
+          );
+          if (other.isNotEmpty) {
+            resolvedClientId = other;
+          }
+        } else if (!_isValidParticipantId(resolvedArtistId, 'artist_unknown') &&
+            _isValidParticipantId(resolvedClientId, 'client_unknown')) {
+          final other = cleanParticipants.firstWhere(
+            (p) => p != resolvedClientId,
+            orElse: () => '',
+          );
+          if (other.isNotEmpty) {
+            resolvedArtistId = other;
+          }
+        }
+      }
+    }
+
     return MessageThread(
       id: (docId != null && docId.isNotEmpty)
           ? docId
           : (map['id']?.toString() ??
               'thread_${DateTime.now().millisecondsSinceEpoch}'),
-      artistId: map['artistId']?.toString() ?? '',
-      clientId: map['clientId']?.toString(),
+      artistId: resolvedArtistId,
+      clientId: resolvedClientId.isNotEmpty ? resolvedClientId : null,
       clientName: map['clientName']?.toString(),
       clientAvatar: (map['clientAvatar'] ??
               map['clientPhotoUrl'] ??
@@ -529,11 +596,12 @@ class MessageThread {
     return clean.isNotEmpty && clean != placeholder;
   }
 
-  /// Returns whether both [clientId] and [artistId] are real IDs suitable for a
-  /// canonical `dm_<clientId>_<artistId>` document key.
+  /// Returns whether both [clientId] and [artistId] are distinct real IDs
+  /// suitable for a canonical `dm_<clientId>_<artistId>` document key.
   static bool hasCanonicalParticipants({String? clientId, String? artistId}) {
     return _isValidParticipantId(clientId, 'client_unknown') &&
-        _isValidParticipantId(artistId, 'artist_unknown');
+        _isValidParticipantId(artistId, 'artist_unknown') &&
+        clientId!.trim() != artistId!.trim();
   }
 
   /// Returns `true` when [threadId] already uses the canonical `dm_` format.
@@ -612,25 +680,39 @@ class MessageThread {
   /// Live session threads populated during an active authenticated session.
   static final List<MessageThread> liveThreads = [];
 
+  static int _messageIdSeq = 0;
+
+  /// Generates a collision-free message ID safe under rapid same-millisecond bursts.
+  static String generateMessageId([String prefix = 'msg']) {
+    _messageIdSeq++;
+    return '${prefix}_${DateTime.now().microsecondsSinceEpoch}_$_messageIdSeq';
+  }
+
   /// Tracks the thread currently open in [ChatConversationScreen], if any, so
   /// live listeners can automatically clear incoming unread counts.
   static String? activeOpenThreadId;
   static bool activeOpenThreadIsArtistView = false;
+  static Object? activeOpenThreadToken;
 
   /// Active message threads for the current runtime mode.
   static List<MessageThread> get activeThreads =>
       MockDataConfig.isEnabled ? mockThreads : liveThreads;
 
+  static bool _isVisibleActiveThread(MessageThread t) =>
+      t.mergedInto == null || t.mergedInto!.trim().isEmpty;
+
   /// Threads visible in Client Mode for [clientUid], sorted newest-first.
   static List<MessageThread> threadsForClient(String? clientUid) {
-    final threads = activeThreads;
+    final threads = activeThreads.where(_isVisibleActiveThread);
     if (MockDataConfig.isEnabled) return _sortedByRecent(threads);
     final cleanUid = (clientUid ?? '').trim();
     if (cleanUid.isEmpty) return _sortedByRecent(threads);
     return _sortedByRecent(
       threads.where((t) {
         final cid = (t.clientId ?? '').trim();
-        if (cid.isNotEmpty) return cid == cleanUid;
+        if (_isValidParticipantId(cid, 'client_unknown')) {
+          return cid == cleanUid;
+        }
         return t.artistId.trim() != cleanUid;
       }),
     );
@@ -638,7 +720,7 @@ class MessageThread {
 
   /// Threads visible in Artist Mode for [artistUid], sorted newest-first.
   static List<MessageThread> threadsForArtist(String? artistUid) {
-    final threads = activeThreads;
+    final threads = activeThreads.where(_isVisibleActiveThread);
     if (MockDataConfig.isEnabled) return _sortedByRecent(threads);
     final cleanUid = (artistUid ?? '').trim();
     if (cleanUid.isEmpty) return _sortedByRecent(threads);
@@ -742,9 +824,16 @@ class MessageThread {
           !now.isAfter(currentReadAt)) {
         return false;
       }
+      final effectiveReadAt = _laterDateTime(currentReadAt, now) ?? now;
       list[idx] = isArtistView
-          ? current.copyWith(artistUnreadCount: 0, artistLastReadAt: now)
-          : current.copyWith(clientUnreadCount: 0, clientLastReadAt: now);
+          ? current.copyWith(
+              artistUnreadCount: 0,
+              artistLastReadAt: effectiveReadAt,
+            )
+          : current.copyWith(
+              clientUnreadCount: 0,
+              clientLastReadAt: effectiveReadAt,
+            );
       return true;
     }
 
@@ -763,39 +852,65 @@ class MessageThread {
     final cleanArtist = thread.artistId.trim();
     final cleanClient = (thread.clientId ?? '').trim();
 
-    final existingIndex = targetList.indexWhere((t) {
-      if (t.id == thread.id || t.mergedLegacyIds.contains(thread.id)) {
-        return true;
+    final matchingIndices = <int>[];
+    for (int i = 0; i < targetList.length; i++) {
+      final t = targetList[i];
+      final matches = t.id == thread.id ||
+          t.mergedLegacyIds.contains(thread.id) ||
+          thread.mergedLegacyIds.contains(t.id) ||
+          (hasCanonicalParticipants(clientId: cleanClient, artistId: cleanArtist) &&
+              t.artistId.trim() == cleanArtist &&
+              (t.clientId ?? '').trim() == cleanClient);
+      if (matches) {
+        matchingIndices.add(i);
       }
-      if (hasCanonicalParticipants(clientId: cleanClient, artistId: cleanArtist)) {
-        return t.artistId.trim() == cleanArtist &&
-            (t.clientId ?? '').trim() == cleanClient;
-      }
-      return false;
-    });
+    }
 
     late final MessageThread resolved;
-    if (existingIndex != -1) {
-      final existing = targetList.removeAt(existingIndex);
-      final mergedMsgs = mergeMessages(existing.messages, thread.messages);
-      final newestTime = thread.lastMessageTime.isAfter(existing.lastMessageTime)
-          ? thread.lastMessageTime
-          : existing.lastMessageTime;
-      final newestPreview =
-          thread.lastMessageTime.isAfter(existing.lastMessageTime) ||
-                  existing.lastMessage.trim().isEmpty
-              ? thread.lastMessage
-              : existing.lastMessage;
+    if (matchingIndices.isNotEmpty) {
+      final removed = <MessageThread>[];
+      for (final idx in matchingIndices.reversed) {
+        removed.add(targetList.removeAt(idx));
+      }
+      final existing = removed.first;
+      var mergedMsgs = <ChatMessage>[];
+      for (final prev in removed) {
+        mergedMsgs = mergeMessages(mergedMsgs, prev.messages);
+      }
+      mergedMsgs = mergeMessages(mergedMsgs, thread.messages);
+
+      DateTime newestTime = thread.lastMessageTime;
+      String newestPreview = thread.lastMessage;
+      DateTime? latestClientRead = thread.clientLastReadAt;
+      DateTime? latestArtistRead = thread.artistLastReadAt;
+      final legacyIdsSet = <String>{...thread.mergedLegacyIds};
+
+      for (final prev in removed) {
+        if (prev.lastMessageTime.isAfter(newestTime)) {
+          newestTime = prev.lastMessageTime;
+          if (prev.lastMessage.trim().isNotEmpty) {
+            newestPreview = prev.lastMessage;
+          }
+        } else if (newestPreview.trim().isEmpty &&
+            prev.lastMessage.trim().isNotEmpty) {
+          newestPreview = prev.lastMessage;
+        }
+        latestClientRead =
+            _laterDateTime(latestClientRead, prev.clientLastReadAt);
+        latestArtistRead =
+            _laterDateTime(latestArtistRead, prev.artistLastReadAt);
+        legacyIdsSet.addAll(prev.mergedLegacyIds);
+        legacyIdsSet.add(prev.id);
+      }
+
       final canonicalId =
           hasCanonicalParticipants(clientId: cleanClient, artistId: cleanArtist)
               ? canonicalThreadId(clientId: cleanClient, artistId: cleanArtist)
               : (isCanonicalThreadId(thread.id) ? thread.id : existing.id);
-      final legacyIds = <String>{
-        ...existing.mergedLegacyIds,
-        ...thread.mergedLegacyIds,
-        if (existing.id != canonicalId) existing.id,
-        if (thread.id != canonicalId) thread.id,
-      }.toList(growable: false);
+      legacyIdsSet
+        ..add(thread.id)
+        ..remove(canonicalId);
+      final legacyIds = legacyIdsSet.toList(growable: false);
 
       resolved = existing.copyWith(
         id: canonicalId,
@@ -819,8 +934,8 @@ class MessageThread {
         lastMessageTime: newestTime,
         clientUnreadCount: thread.clientUnreadCount,
         artistUnreadCount: thread.artistUnreadCount,
-        clientLastReadAt: thread.clientLastReadAt ?? existing.clientLastReadAt,
-        artistLastReadAt: thread.artistLastReadAt ?? existing.artistLastReadAt,
+        clientLastReadAt: latestClientRead,
+        artistLastReadAt: latestArtistRead,
         flashTitleContext: thread.flashTitleContext ?? existing.flashTitleContext,
         mergedLegacyIds: legacyIds,
         messages: mergedMsgs,
@@ -844,6 +959,7 @@ class MessageThread {
     liveThreads.clear();
     activeOpenThreadId = null;
     activeOpenThreadIsArtistView = false;
+    activeOpenThreadToken = null;
     unreadUpdateNotifier.value++;
   }
 
@@ -852,6 +968,7 @@ class MessageThread {
     mockThreads = MockFixtures.createMessageThreads();
     activeOpenThreadId = null;
     activeOpenThreadIsArtistView = false;
+    activeOpenThreadToken = null;
     unreadUpdateNotifier.value++;
   }
 }

@@ -330,7 +330,7 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
       currentStep: 3,
       totalSteps: 10,
       title: 'Where do you tattoo?',
-      subtitle: 'Search for your home shop or studio, and add a quick bio for clients.',
+      subtitle: 'Search for your home shop or studio, and add a quick bio for clients',
       ctaText: 'Continue',
       isCtaEnabled: _isContinueEnabled,
       onCtaPressed: _handleContinue,

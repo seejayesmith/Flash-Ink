@@ -426,10 +426,9 @@ export const bookFreeTouchUp = onCall(async (request) => {
   const clientNotes =
     typeof data.clientNotes === 'string' ? data.clientNotes.trim() : '';
   const touchUpTitle = `Touch-up: ${validated.parentTitle}`;
-  const cleanThreadId =
-    typeof data.threadId === 'string' && data.threadId.trim().length > 0
-      ? data.threadId.trim()
-      : `thread_booking_${bookingId}`;
+  const sanitizeSegment = (raw: string): string =>
+    raw.trim().replace(/[/\s]+/g, '_');
+  const cleanThreadId = `dm_${sanitizeSegment(clientUid)}_${sanitizeSegment(targetArtistId)}`;
 
   const slotLockId = buildSlotLockId(targetArtistId, dateKey, normalizedSlot);
   const scheduleRef = db.collection('artist_schedules').doc(targetArtistId);
@@ -442,10 +441,18 @@ export const bookFreeTouchUp = onCall(async (request) => {
   const nowTimestamp = admin.firestore.Timestamp.fromMillis(nowMs);
 
   await db.runTransaction(async (tx) => {
-    const [schedTxSnap, slotLockSnap] = await Promise.all([
-      tx.get(scheduleRef),
-      tx.get(slotLockRef),
-    ]);
+    const [schedTxSnap, slotLockSnap, threadSnap, existingBookingSnap] =
+      await Promise.all([
+        tx.get(scheduleRef),
+        tx.get(slotLockRef),
+        tx.get(threadRef),
+        tx.get(bookingRef),
+      ]);
+
+    const existingBookingData = (
+      existingBookingSnap.exists ? existingBookingSnap.data() : {}
+    ) as Record<string, unknown>;
+    const alreadyBooked = existingBookingData.status === 'confirmed';
 
     if (schedTxSnap.exists) {
       assertIntervalIsAvailable({
@@ -557,30 +564,9 @@ export const bookFreeTouchUp = onCall(async (request) => {
       { merge: true }
     );
 
-    tx.set(
-      threadRef,
-      {
-        id: cleanThreadId,
-        artistId: targetArtistId,
-        clientId: clientUid,
-        clientName,
-        artistName,
-        ...(clientAvatar ? { clientAvatar } : {}),
-        ...(artistAvatar ? { artistAvatar } : {}),
-        studioName,
-        flashTitleContext: validated.parentTitle,
-        participants: [clientUid, targetArtistId],
-        depositConfirmed: true,
-        status: 'active',
-        lastMessage: `Touch-up booked for ${dateKey} at ${String(data.selectedTimeSlot || normalizedSlot).trim()} (Free)`,
-        lastMessageTime: nowIso,
-        updatedAt: nowTimestamp,
-      },
-      { merge: true }
-    );
-
     const msgId = `msg_touchup_${bookingId}`;
-    tx.set(threadRef.collection('messages').doc(msgId), {
+    const touchUpPreview = `Touch-up booked for ${dateKey} at ${String(data.selectedTimeSlot || normalizedSlot).trim()} (Free)`;
+    const touchUpMessage: Record<string, unknown> = {
       id: msgId,
       senderId: clientUid,
       senderName: clientName,
@@ -591,7 +577,70 @@ export const bookFreeTouchUp = onCall(async (request) => {
       receiptAmount: 0,
       appointmentDate: data.selectedDate || dateKey,
       flashImageUrl: healedPhotoUrl || validated.parentImageUrl,
-    });
+    };
+
+    const baseTouchUpThread: Record<string, unknown> = {
+      id: cleanThreadId,
+      artistId: targetArtistId,
+      clientId: clientUid,
+      clientName,
+      artistName,
+      ...(clientAvatar ? { clientAvatar } : {}),
+      ...(artistAvatar ? { artistAvatar } : {}),
+      studioName,
+      flashTitleContext: validated.parentTitle,
+      participants: [clientUid, targetArtistId],
+      depositConfirmed: true,
+      status: 'active',
+      lastMessage: touchUpPreview,
+      lastMessageTime: nowIso,
+      unreadCount: 0,
+      clientUnreadCount: 0,
+      clientLastReadAt: nowIso,
+      updatedAt: nowTimestamp,
+    };
+
+    const existingThreadData = (
+      threadSnap.exists ? threadSnap.data() : {}
+    ) as Record<string, unknown>;
+    const existingThreadMessages = Array.isArray(existingThreadData.messages)
+      ? existingThreadData.messages
+      : [];
+    const msgAlreadyInThread = existingThreadMessages.some(
+      (m) =>
+        m &&
+        typeof m === 'object' &&
+        String((m as Record<string, unknown>).id || '').trim() === msgId
+    );
+
+    if (!threadSnap.exists) {
+      tx.set(
+        threadRef,
+        {
+          ...baseTouchUpThread,
+          createdAt: nowIso,
+          artistUnreadCount: 1,
+          messages: [touchUpMessage],
+        },
+        { merge: true }
+      );
+    } else if (!alreadyBooked && !msgAlreadyInThread) {
+      tx.set(
+        threadRef,
+        {
+          ...baseTouchUpThread,
+          artistUnreadCount: admin.firestore.FieldValue.increment(1),
+          messages: admin.firestore.FieldValue.arrayUnion(touchUpMessage),
+        },
+        { merge: true }
+      );
+    } else {
+      tx.set(threadRef, baseTouchUpThread, { merge: true });
+    }
+
+    if (!alreadyBooked && !msgAlreadyInThread) {
+      tx.set(threadRef.collection('messages').doc(msgId), touchUpMessage);
+    }
 
     const artistNotifId = `notif_touchup_artist_${bookingId}`;
     tx.set(

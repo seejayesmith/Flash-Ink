@@ -204,4 +204,30 @@ class UserRepository {
 
     await docRef.set(sanitized, SetOptions(merge: true));
   }
+
+  /// Adds or removes a bookmarked flash piece ID on `/users/{uid}.savedFlashIds`.
+  Future<void> setFlashPieceSaved(
+    String uid, {
+    required String flashId,
+    required bool isSaved,
+  }) async {
+    final cleanUid = uid.trim();
+    final cleanFlashId = flashId.trim();
+    if (cleanUid.isEmpty || cleanFlashId.isEmpty) return;
+
+    final db = _resolveFirestore();
+    if (db == null) return;
+
+    try {
+      await db.collection('users').doc(cleanUid).set({
+        'uid': cleanUid,
+        'savedFlashIds': isSaved
+            ? FieldValue.arrayUnion([cleanFlashId])
+            : FieldValue.arrayRemove([cleanFlashId]),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {
+      // Non-fatal in offline/test environments without Firestore access.
+    }
+  }
 }

@@ -11,6 +11,7 @@ import '../models/artist_dashboard/booking_request.dart';
 import '../models/artist_dashboard/dashboard_appointment.dart';
 import '../models/booking.dart';
 import '../models/waitlist_entry.dart';
+import '../services/booking/chat_cloud_sync.dart';
 import '../services/booking_sync_service.dart';
 import '../services/scheduling/booking_slot_profile.dart';
 import 'artist_availability_calculator.dart';
@@ -517,7 +518,7 @@ class ArtistDashboardRepository {
   }
 
   /// Triggers exclusive early access to all waiting contacts on the waitlist.
-  static void sendEarlyAccessToWaitlist({int hours = 24}) {
+  static void sendEarlyAccessToWaitlist({int hours = 24, String? artistId}) {
     final endsAt = DateTime.now().add(Duration(hours: hours));
     booksSchedule = booksSchedule.copyWith(
       isBooksOpen: true,
@@ -537,19 +538,24 @@ class ArtistDashboardRepository {
     }).toList();
 
     final resolvedArtistId =
-        BookingSyncService.resolveCurrentUid('artist_unknown');
-    BookingSyncService.syncBooksScheduleToCloud(
-      booksSchedule,
-      artistId: resolvedArtistId,
-    );
-    BookingSyncService.syncWaitlistToCloud(
-      waitlistEntries,
-      artistId: resolvedArtistId,
-    );
+        (artistId ?? BookingSyncService.resolveCurrentUid('')).trim();
+    if (resolvedArtistId.isNotEmpty) {
+      BookingSyncService.syncBooksScheduleToCloud(
+        booksSchedule,
+        artistId: resolvedArtistId,
+      );
+      BookingSyncService.syncWaitlistToCloud(
+        waitlistEntries,
+        artistId: resolvedArtistId,
+      );
+    }
   }
 
   /// Transitions books to completely open to the general public.
-  static void openBooksPublicly() {
+  static void openBooksPublicly({
+    bool notifyWaitlist = true,
+    String? artistId,
+  }) {
     if (MockDataConfig.isEnabled) {
       _mockIsPaused = false;
       if (_mockBookingMode == BookingMode.drops && _mockBookDrop != null) {
@@ -564,9 +570,11 @@ class ArtistDashboardRepository {
     booksSchedule = booksSchedule.copyWith(
       isBooksOpen: true,
       isEarlyAccessOnly: false,
-      earlyAccessEndsAt: null,
+      clearEarlyAccessEndsAt: true,
+      notifyWaitlistOnPublic: notifyWaitlist,
     );
-    final resolvedArtistId = BookingSyncService.resolveCurrentUid('');
+    final resolvedArtistId =
+        (artistId ?? BookingSyncService.resolveCurrentUid('')).trim();
     if (resolvedArtistId.isNotEmpty) {
       BookingSyncService.syncBooksScheduleToCloud(
         booksSchedule,
@@ -576,7 +584,7 @@ class ArtistDashboardRepository {
   }
 
   /// Closes books.
-  static void closeBooks() {
+  static void closeBooks({String? artistId}) {
     if (MockDataConfig.isEnabled) {
       _mockIsPaused = false;
       if (_mockBookingMode == BookingMode.drops && _mockBookDrop != null) {
@@ -591,9 +599,11 @@ class ArtistDashboardRepository {
     booksSchedule = booksSchedule.copyWith(
       isBooksOpen: false,
       isEarlyAccessOnly: false,
-      earlyAccessEndsAt: null,
+      clearEarlyAccessEndsAt: true,
+      notifyWaitlistOnPublic: true,
     );
-    final resolvedArtistId = BookingSyncService.resolveCurrentUid('');
+    final resolvedArtistId =
+        (artistId ?? BookingSyncService.resolveCurrentUid('')).trim();
     if (resolvedArtistId.isNotEmpty) {
       BookingSyncService.syncBooksScheduleToCloud(
         booksSchedule,
@@ -996,7 +1006,7 @@ class ArtistDashboardRepository {
             effectiveDate;
     final receiptMessage = ChatMessage(
       id: 'receipt_${request.id}',
-      senderId: 'system',
+      senderId: resolvedArtistId,
       senderName: request.artistName,
       text: 'Custom Request Approved • Deposit Confirmed (\$$effectiveDeposit)',
       timestamp: DateTime.now(),
@@ -1253,7 +1263,7 @@ class ArtistDashboardRepository {
       visitType: 'Custom Tattoo',
       dotColor: const Color(0xFF22C55E),
     );
-    addCalendarAppointment(calendarApt);
+    addCalendarAppointment(calendarApt, syncToCloud: firestore == null);
     if (firestore != null) {
       await BookingSyncService.syncAppointmentToCloud(
         calendarApt,
@@ -1322,33 +1332,54 @@ class ArtistDashboardRepository {
       final idx = MessageThread.activeThreads.indexWhere(
         (t) => t.id == thread.id || t.mergedLegacyIds.contains(thread.id),
       );
-      if (idx != -1) {
-        final existing = MessageThread.activeThreads[idx];
-        final updatedMessages = existing.messages
+      final existing =
+          idx != -1 ? MessageThread.activeThreads[idx] : thread;
+      final alreadyHasReceipt =
+          existing.messages.any((m) => m.id == receiptMessage.id);
+      final updatedMessages = MessageThread.mergeMessages(
+        existing.messages
             .map((m) => m.id == proposalMessage.id ? updatedProposal : m)
-            .toList()
-          ..add(receiptMessage);
-        final updatedThread = existing.copyWith(
-          lastMessage: receiptMessage.text,
-          lastMessageTime: now,
-          clientUnreadCount: 0,
-          artistUnreadCount: existing.artistUnreadCount + 1,
-          clientLastReadAt: now,
-          messages: updatedMessages,
-        );
+            .toList(),
+        [receiptMessage],
+      );
+      final latestMsgTime = updatedMessages.isNotEmpty
+          ? updatedMessages.last.timestamp
+          : now;
+      final effectiveReadAt =
+          latestMsgTime.isAfter(now) ? latestMsgTime : now;
+      final updatedThread = existing.copyWith(
+        lastMessage: receiptMessage.text,
+        lastMessageTime: effectiveReadAt,
+        clientUnreadCount: 0,
+        artistUnreadCount: alreadyHasReceipt
+            ? existing.artistUnreadCount
+            : existing.artistUnreadCount + 1,
+        clientLastReadAt: effectiveReadAt,
+        messages: updatedMessages,
+      );
+      if (idx != -1) {
         MessageThread.activeThreads[idx] = updatedThread;
-        MessageThread.unreadUpdateNotifier.value++;
-        BookingSyncService.syncChatThreadToCloud(
-          updatedThread,
-          clientId: updatedThread.clientId,
-          artistId: updatedThread.artistId,
-          clientName: updatedThread.clientName,
-          clientAvatar: updatedThread.clientAvatar,
-          artistAvatar: updatedThread.artistAvatar,
-          newMessagesForSubcollection: [receiptMessage],
-          incrementRecipientFromArtist: false,
-        );
+      } else {
+        MessageThread.upsertThread(updatedThread);
       }
+      ChatCloudSync.registerPendingLocalRead(
+        updatedThread.id,
+        isArtistView: false,
+        readAt: effectiveReadAt,
+        legacyThreadIds: updatedThread.mergedLegacyIds,
+      );
+      MessageThread.unreadUpdateNotifier.value++;
+      await BookingSyncService.syncChatThreadToCloud(
+        updatedThread,
+        clientId: updatedThread.clientId,
+        artistId: updatedThread.artistId,
+        clientName: updatedThread.clientName,
+        clientAvatar: updatedThread.clientAvatar,
+        artistAvatar: updatedThread.artistAvatar,
+        newMessagesForSubcollection: [receiptMessage],
+        incrementRecipientFromArtist: false,
+        firestore: firestore,
+      );
     }
 
     final effectiveBuffer =
@@ -1518,7 +1549,10 @@ class ArtistDashboardRepository {
       );
 
   /// Adds a confirmed booking appointment to the artist's calendar schedule.
-  static void addCalendarAppointment(DashboardAppointment appointment) {
+  static void addCalendarAppointment(
+    DashboardAppointment appointment, {
+    bool syncToCloud = true,
+  }) {
     final resolvedClientId =
         appointment.clientId ?? BookingSyncService.resolveCurrentUid();
     final resolvedArtistId = appointment.artistId ??
@@ -1529,12 +1563,14 @@ class ArtistDashboardRepository {
     );
     calendarAppointments.add(enrichedApt);
     notifyPendingRequestsChanged();
-    BookingSyncService.syncAppointmentToCloud(
-      enrichedApt,
-      clientId: resolvedClientId,
-      artistId: resolvedArtistId,
-      status: 'confirmed',
-    );
+    if (syncToCloud) {
+      BookingSyncService.syncAppointmentToCloud(
+        enrichedApt,
+        clientId: resolvedClientId,
+        artistId: resolvedArtistId,
+        status: 'confirmed',
+      );
+    }
     final alreadyNotified = BookingSyncService.sentNotifications.any(
       (n) =>
           n.appointmentId == enrichedApt.id && n.category == 'booking_confirmed',
@@ -1650,7 +1686,7 @@ class ArtistDashboardRepository {
         updatedApt.artistId ?? BookingSyncService.resolveCurrentUid('artist_1');
     final profile = _resolveArtistMessagingProfile();
     final msg = ChatMessage(
-      id: 'msg_resched_${DateTime.now().millisecondsSinceEpoch}',
+      id: MessageThread.generateMessageId('msg_resched'),
       senderId: resolvedArtistId,
       senderName: profile.artistName,
       text:
@@ -1748,7 +1784,7 @@ class ArtistDashboardRepository {
         ? ' Reason: ${reason.trim()}.'
         : '';
     final msg = ChatMessage(
-      id: 'msg_cancel_${DateTime.now().millisecondsSinceEpoch}',
+      id: MessageThread.generateMessageId('msg_cancel'),
       senderId: resolvedArtistId,
       senderName: profile.artistName,
       text:

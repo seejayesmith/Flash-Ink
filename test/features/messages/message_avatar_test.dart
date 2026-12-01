@@ -417,7 +417,7 @@ void main() {
       );
 
       final hydratedBookingThread = MessageThread.liveThreads.firstWhere(
-        (t) => t.id == 'thread_booking',
+        (t) => t.id == 'dm_client_1_artist_1',
       );
       expect(
         hydratedBookingThread.clientAvatar,
@@ -425,14 +425,22 @@ void main() {
       );
 
       final hydratedDualThread = MessageThread.liveThreads.firstWhere(
-        (t) => t.id == 'thread_dual_role',
+        (t) => t.id == 'dm_dual_user_2_artist_1',
       );
       expect(
         hydratedDualThread.clientAvatar,
         'https://example.com/maya_artist_avatar.jpg',
       );
 
-      // Verify Firestore backfill persisted
+      // Verify Firestore backfill persisted on both canonical & legacy docs
+      final canonicalDualSnap = await fakeFirestore
+          .collection('chats')
+          .doc('dm_dual_user_2_artist_1')
+          .get();
+      expect(
+        canonicalDualSnap.data()?['clientAvatar'],
+        'https://example.com/maya_artist_avatar.jpg',
+      );
       final dualSnap = await fakeFirestore
           .collection('chats')
           .doc('thread_dual_role')
@@ -441,6 +449,7 @@ void main() {
         dualSnap.data()?['clientAvatar'],
         'https://example.com/maya_artist_avatar.jpg',
       );
+      expect(dualSnap.data()?['mergedInto'], 'dm_dual_user_2_artist_1');
     });
 
     test('hydrateClientDataFromCloud hydrates threads and backfills missing artistAvatar', () async {

@@ -9,7 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:flash_ink/core/widgets/flash_bottom_nav_bar.dart';
+import 'package:flash_ink/features/artist/presentation/screens/artist_profile_screen.dart';
+import 'package:flash_ink/providers/app_providers.dart';
+import 'package:flash_ink/repositories/artist_dashboard_repository.dart';
 import 'package:flash_ink/screens/artist_dashboard/artist_account_screen.dart';
+import 'package:flash_ink/screens/artist_dashboard/artist_dashboard_screen.dart';
 import 'package:flash_ink/screens/client_account_screen.dart';
 import 'package:flash_ink/screens/main_feed_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
@@ -151,11 +155,18 @@ void main() {
         firestore: fakeDb,
       );
       expect(initial.flashDropAlerts, isTrue);
+      expect(initial.booksOpenAlerts, isTrue);
       expect(initial.bookingAlerts, isTrue);
 
       await NotificationService.updatePreference(
         'user_456',
         key: 'flashDropAlerts',
+        value: false,
+        firestore: fakeDb,
+      );
+      await NotificationService.updatePreference(
+        'user_456',
+        key: 'booksOpenAlerts',
         value: false,
         firestore: fakeDb,
       );
@@ -171,11 +182,76 @@ void main() {
         firestore: fakeDb,
       );
       expect(loaded.flashDropAlerts, isFalse);
+      expect(loaded.booksOpenAlerts, isFalse);
       expect(loaded.bookingReminders, isTrue);
       expect(loaded.artistMessages, isTrue);
       expect(loaded.bookingAlerts, isTrue);
       expect(loaded.reminderAlerts, isFalse);
       expect(loaded.clientMessages, isTrue);
+    });
+
+    test(
+        'loadPreferences honors onboarding notificationsEnabled=false unless explicitly enabled',
+        () async {
+      final fakeDb = FakeFirebaseFirestore();
+      await fakeDb.collection('users').doc('user_opt_out').set({
+        'uid': 'user_opt_out',
+        'notificationsEnabled': false,
+      });
+
+      final optOutPrefs = await NotificationService.loadPreferences(
+        'user_opt_out',
+        firestore: fakeDb,
+      );
+      expect(optOutPrefs.flashDropAlerts, isFalse);
+      expect(optOutPrefs.booksOpenAlerts, isFalse);
+      expect(optOutPrefs.bookingReminders, isFalse);
+      expect(optOutPrefs.artistMessages, isFalse);
+
+      await NotificationService.updatePreference(
+        'user_opt_out',
+        key: 'booksOpenAlerts',
+        value: true,
+        firestore: fakeDb,
+      );
+
+      final updatedPrefs = await NotificationService.loadPreferences(
+        'user_opt_out',
+        firestore: fakeDb,
+      );
+      expect(updatedPrefs.booksOpenAlerts, isTrue);
+      expect(updatedPrefs.flashDropAlerts, isFalse);
+      expect(updatedPrefs.artistMessages, isFalse);
+    });
+
+    test(
+        'ArtistDashboardRepository clears earlyAccessEndsAt and propagates notifyWaitlistOnPublic',
+        () {
+      ArtistDashboardRepository.sendEarlyAccessToWaitlist(hours: 48);
+      expect(ArtistDashboardRepository.booksSchedule.isBooksOpen, isTrue);
+      expect(ArtistDashboardRepository.booksSchedule.isEarlyAccessOnly, isTrue);
+      expect(
+        ArtistDashboardRepository.booksSchedule.earlyAccessEndsAt,
+        isNotNull,
+      );
+
+      ArtistDashboardRepository.openBooksPublicly(notifyWaitlist: false);
+      expect(ArtistDashboardRepository.booksSchedule.isBooksOpen, isTrue);
+      expect(ArtistDashboardRepository.booksSchedule.isEarlyAccessOnly, isFalse);
+      expect(ArtistDashboardRepository.booksSchedule.earlyAccessEndsAt, isNull);
+      expect(
+        ArtistDashboardRepository.booksSchedule.notifyWaitlistOnPublic,
+        isFalse,
+      );
+
+      ArtistDashboardRepository.closeBooks();
+      expect(ArtistDashboardRepository.booksSchedule.isBooksOpen, isFalse);
+      expect(ArtistDashboardRepository.booksSchedule.isEarlyAccessOnly, isFalse);
+      expect(ArtistDashboardRepository.booksSchedule.earlyAccessEndsAt, isNull);
+      expect(
+        ArtistDashboardRepository.booksSchedule.notifyWaitlistOnPublic,
+        isTrue,
+      );
     });
 
     test('syncFollowedArtist adds and removes artist IDs in followedArtistIds',
@@ -286,6 +362,85 @@ void main() {
         final reloadedSwitchFinder = find.descendant(
           of: find.ancestor(
             of: find.text('Flash Drop Alerts'),
+            matching: find.byType(ListTile),
+          ),
+          matching: find.byType(FlashSwitch),
+        );
+        expect(
+          tester.widget<FlashSwitch>(reloadedSwitchFinder).value,
+          isFalse,
+        );
+      },
+    );
+
+    testWidgets(
+      'ClientAccountScreen persists Books Open Alerts toggle and restores on reload',
+      (WidgetTester tester) async {
+        final fakeDb = FakeFirebaseFirestore();
+        const uid = 'client_books_pref_uid';
+        await fakeDb.collection('users').doc(uid).set({
+          'uid': uid,
+          'username': 'collector_books',
+          'email': 'books@flash.ink',
+        });
+        final fakeAuth = _TestAuthService(_TestUser(uid: uid));
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: ClientAccountScreen(
+                authService: fakeAuth,
+                firestore: fakeDb,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final booksOpenTile = find.ancestor(
+          of: find.text('Books Open Alerts'),
+          matching: find.byType(ListTile),
+        );
+        final booksOpenSwitchFinder = find.descendant(
+          of: booksOpenTile,
+          matching: find.byType(FlashSwitch),
+        );
+
+        await tester.ensureVisible(booksOpenSwitchFinder);
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<FlashSwitch>(booksOpenSwitchFinder).value,
+          isTrue,
+        );
+
+        await tester.tap(booksOpenSwitchFinder);
+        await tester.pumpAndSettle();
+
+        final docSnap = await fakeDb.collection('users').doc(uid).get();
+        final prefs = Map<String, dynamic>.from(
+          docSnap.data()?['notificationPreferences'] as Map,
+        );
+        expect(prefs['booksOpenAlerts'], isFalse);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: ClientAccountScreen(
+                authService: fakeAuth,
+                firestore: fakeDb,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final reloadedSwitchFinder = find.descendant(
+          of: find.ancestor(
+            of: find.text('Books Open Alerts'),
             matching: find.byType(ListTile),
           ),
           matching: find.byType(FlashSwitch),
@@ -410,7 +565,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           tester.widget<FlashBottomNavBar>(find.byType(FlashBottomNavBar)).currentIndex,
-          3,
+          4,
         );
         expect(NotificationService.lastTappedPayload.value, isNull);
 
@@ -432,9 +587,95 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           tester.widget<FlashBottomNavBar>(find.byType(FlashBottomNavBar)).currentIndex,
-          2,
+          3,
         );
         expect(NotificationService.lastTappedPayload.value, isNull);
+      },
+    );
+
+    testWidgets(
+      'MainFeedScreen opens ArtistProfileScreen when tapping books_open or books_early_access notification',
+      (WidgetTester tester) async {
+        final fakeDb = FakeFirebaseFirestore();
+        await fakeDb.collection('artists').doc('artist_books_1').set({
+          'id': 'artist_books_1',
+          'name': 'Maya Lin',
+          'username': 'mayalin',
+          'bio': 'Fine line floral & botanicals',
+          'location': 'Los Angeles, CA',
+          'styles': ['Fine Line'],
+          'isBooksOpen': true,
+          'profileCompleted': true,
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              firebaseFirestoreProvider.overrideWithValue(fakeDb),
+            ],
+            child: const MaterialApp(
+              home: MainFeedScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        NotificationService.lastTappedPayload.value = const {
+          'category': 'books_early_access',
+          'artistId': 'artist_books_1',
+        };
+        await tester.pumpAndSettle();
+
+        expect(NotificationService.lastTappedPayload.value, isNull);
+        final profileFinder = find.byType(ArtistProfileScreen);
+        expect(profileFinder, findsOneWidget);
+        final profileWidget = tester.widget<ArtistProfileScreen>(profileFinder);
+        expect(profileWidget.artist.id, 'artist_books_1');
+        expect(profileWidget.isVipEarlyAccess, isTrue);
+      },
+    );
+
+    testWidgets(
+      'ArtistDashboardScreen opens followed ArtistProfileScreen for dual-role user tapping books_open notification',
+      (WidgetTester tester) async {
+        final fakeDb = FakeFirebaseFirestore();
+        await fakeDb.collection('artists').doc('followed_artist_99').set({
+          'id': 'followed_artist_99',
+          'name': 'Kai Tanaka',
+          'username': 'kaitanaka',
+          'bio': 'Japanese traditional irezumi',
+          'location': 'Seattle, WA',
+          'styles': ['Japanese'],
+          'isBooksOpen': true,
+          'profileCompleted': true,
+        });
+
+        final fakeAuth = _TestAuthService(_TestUser(uid: 'dual_role_artist_1'));
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              firebaseFirestoreProvider.overrideWithValue(fakeDb),
+            ],
+            child: MaterialApp(
+              home: ArtistDashboardScreen(authService: fakeAuth),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        NotificationService.lastTappedPayload.value = const {
+          'category': 'books_open',
+          'artistId': 'followed_artist_99',
+        };
+        await tester.pumpAndSettle();
+
+        expect(NotificationService.lastTappedPayload.value, isNull);
+        final profileFinder = find.byType(ArtistProfileScreen);
+        expect(profileFinder, findsOneWidget);
+        final profileWidget = tester.widget<ArtistProfileScreen>(profileFinder);
+        expect(profileWidget.artist.id, 'followed_artist_99');
+        expect(profileWidget.isVipEarlyAccess, isFalse);
       },
     );
   });

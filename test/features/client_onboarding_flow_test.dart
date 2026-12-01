@@ -8,6 +8,7 @@ import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/screens/aesthetics_selection_screen.dart';
 import 'package:flash_ink/screens/main_feed_screen.dart';
+import 'package:flash_ink/widgets/tattoo_background_wrapper.dart';
 import 'package:flash_ink/features/onboarding/client/client_notifications_screen.dart';
 
 class MockClientUser extends Fake implements User {
@@ -71,6 +72,7 @@ void main() {
 
       // Notification Permissions
       expect(find.byType(ClientNotificationsScreen), findsOneWidget);
+      expect(find.byType(TattooBackgroundWrapper), findsOneWidget);
       expect(find.text('Never miss a drop'), findsOneWidget);
       expect(find.text('Instant Flash Drops'), findsOneWidget);
       expect(find.text('Books Open Alerts'), findsOneWidget);

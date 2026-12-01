@@ -1,17 +1,20 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/artist.dart';
+import '../providers/app_providers.dart';
 import '../services/auth_service.dart';
 import '../theme/app_buttons.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/flash_image.dart';
 import '../widgets/flash_snack_bar.dart';
+import '../widgets/flash_status_badge.dart';
 import '../widgets/guest_auth_prompt_bottom_sheet.dart';
 import 'booking/flash_booking_screen.dart';
 
-class FlashDetailsScreen extends StatefulWidget {
+class FlashDetailsScreen extends StatelessWidget {
   final FlashArtwork flash;
   final Artist? artist;
 
@@ -22,12 +25,36 @@ class FlashDetailsScreen extends StatefulWidget {
   });
 
   @override
-  State<FlashDetailsScreen> createState() => _FlashDetailsScreenState();
+  Widget build(BuildContext context) {
+    final content = _FlashDetailsContent(
+      flash: flash,
+      artist: artist,
+    );
+    final hasScope =
+        context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+            context
+                    .findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+                null;
+    return hasScope ? content : ProviderScope(child: content);
+  }
 }
 
-class _FlashDetailsScreenState extends State<FlashDetailsScreen> {
+class _FlashDetailsContent extends ConsumerStatefulWidget {
+  final FlashArtwork flash;
+  final Artist? artist;
+
+  const _FlashDetailsContent({
+    required this.flash,
+    this.artist,
+  });
+
+  @override
+  ConsumerState<_FlashDetailsContent> createState() =>
+      _FlashDetailsContentState();
+}
+
+class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
   bool _isClaimed = false;
-  bool _isFavorited = false;
 
   @override
   void initState() {
@@ -75,6 +102,7 @@ class _FlashDetailsScreenState extends State<FlashDetailsScreen> {
   Widget build(BuildContext context) {
     final flash = widget.flash;
     final artist = widget.artist;
+    final isFavorited = ref.watch(savedFlashIdsProvider).contains(flash.id);
 
     return Scaffold(
       backgroundColor: const Color(0xFF121414),
@@ -102,9 +130,10 @@ class _FlashDetailsScreenState extends State<FlashDetailsScreen> {
         centerTitle: true,
         actions: [
           IconButton(
+            key: const Key('flash_details_favorite_button'),
             icon: Icon(
-              _isFavorited ? Icons.favorite : Icons.favorite_border,
-              color: _isFavorited ? const Color(0xFFEF4444) : const Color(0xFFF9FAFA),
+              isFavorited ? Icons.favorite : Icons.favorite_border,
+              color: isFavorited ? const Color(0xFFEF4444) : const Color(0xFFF9FAFA),
             ),
             onPressed: () async {
               final authenticated = await GuestAuthPromptBottomSheet.ensureAuthenticated(
@@ -113,9 +142,17 @@ class _FlashDetailsScreenState extends State<FlashDetailsScreen> {
               );
               if (!authenticated || !mounted) return;
 
-              setState(() {
-                _isFavorited = !_isFavorited;
-              });
+              final nowSaved = await ref
+                  .read(savedFlashIdsProvider.notifier)
+                  .toggle(flash.id);
+              if (!context.mounted) return;
+              FlashSnackBar.showInfo(
+                context,
+                nowSaved
+                    ? 'Saved "${flash.title}" to Saved'
+                    : 'Removed "${flash.title}" from Saved',
+                duration: const Duration(seconds: 1),
+              );
             },
           ),
         ],
@@ -185,36 +222,17 @@ class _FlashDetailsScreenState extends State<FlashDetailsScreen> {
                                 height: 1.1,
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: _isClaimed
-                                    ? const Color(0xFF2E1C1C)
-                                    : const Color(0xFF1B281B),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: _isClaimed
-                                      ? const Color(0xFF7A3535)
-                                      : const Color(0xFF386835),
-                                ),
+                            if (FlashStatusBadge.shouldShow(
+                              isClaimed: _isClaimed,
+                              isExclusive: widget.flash.isExclusive,
+                            )) ...[
+                              const SizedBox(height: 6),
+                              FlashStatusBadge(
+                                isClaimed: _isClaimed,
+                                isExclusive: widget.flash.isExclusive,
+                                compact: true,
                               ),
-                              child: Text(
-                                _isClaimed
-                                    ? 'CLAIMED'
-                                    : (widget.flash.isExclusive ? 'EXCLUSIVE' : 'AVAILABLE'),
-                                textAlign: TextAlign.center,
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: _isClaimed
-                                      ? const Color(0xFFF87171)
-                                      : const Color(0xFF4ADE80),
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 0.5,
-                                  height: 1.1,
-                                ),
-                              ),
-                            ),
+                            ],
                           ],
                         ),
                       ],

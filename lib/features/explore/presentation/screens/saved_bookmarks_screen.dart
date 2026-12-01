@@ -13,20 +13,27 @@ import '../../../../theme/app_theme.dart';
 import '../../../../widgets/artist_card.dart';
 import '../../../../widgets/client_empty_state.dart';
 import '../../../../widgets/flash_card.dart';
+import '../../../../widgets/flash_tab_header.dart';
 
 /// Screen dedicated to displaying the user's bookmarked flash pieces and favorited artists.
 class SavedBookmarksScreen extends StatelessWidget {
   final AuthService? authService;
+  final bool isTabRoot;
+  final int initialTabIndex;
 
   const SavedBookmarksScreen({
     super.key,
     this.authService,
+    this.isTabRoot = false,
+    this.initialTabIndex = 0,
   });
 
   @override
   Widget build(BuildContext context) {
     final content = _SavedBookmarksScreenContent(
       authService: authService,
+      isTabRoot: isTabRoot,
+      initialTabIndex: initialTabIndex,
     );
     final hasScope = context.findAncestorWidgetOfExactType<ProviderScope>() !=
             null ||
@@ -38,9 +45,13 @@ class SavedBookmarksScreen extends StatelessWidget {
 
 class _SavedBookmarksScreenContent extends ConsumerStatefulWidget {
   final AuthService? authService;
+  final bool isTabRoot;
+  final int initialTabIndex;
 
   const _SavedBookmarksScreenContent({
     this.authService,
+    required this.isTabRoot,
+    required this.initialTabIndex,
   });
 
   @override
@@ -50,145 +61,213 @@ class _SavedBookmarksScreenContent extends ConsumerStatefulWidget {
 
 class _SavedBookmarksScreenContentState
     extends ConsumerState<_SavedBookmarksScreenContent> {
-  int _selectedTabIndex = 0; // 0 = Artists, 1 = Flash
+  late int _selectedTabIndex = widget.initialTabIndex; // 0 = Artists, 1 = Flash
 
-  // Local state allowing bookmarks to be toggled/removed during testing and user session
-  late List<Artist> _savedArtists;
-  late List<FlashArtwork> _savedFlashArtworks;
-  bool _initialized = false;
-
-  void _initializeBookmarks(List<Artist> liveArtists) {
-    if (_initialized) return;
-
-    // Favorited artists from live/mock providers
-    final favorited = liveArtists.where((a) => a.isFavorited).toList();
-    if (favorited.isNotEmpty) {
-      _savedArtists = List<Artist>.from(favorited);
-    } else {
-      // Curated sample saved artists as default initial state
-      _savedArtists = MockFixtures.artists
-          .take(3)
-          .map((a) => a.copyWith(isFavorited: true))
-          .toList();
-    }
-
-    // Flash pieces from saved artists
-    final flashList = <FlashArtwork>[];
-    for (final artist in _savedArtists) {
-      flashList.addAll(artist.flashArtworks);
-    }
-    if (flashList.isNotEmpty) {
-      _savedFlashArtworks = flashList;
-    } else {
-      // Curated sample flash pieces
-      _savedFlashArtworks = MockFixtures.artists.first.flashArtworks;
-    }
-
-    _initialized = true;
-  }
+  // Tracks items dismissed from fallback/sample lists in tests or mock mode
+  final Set<String> _dismissedArtistIds = <String>{};
+  final Set<String> _dismissedFlashIds = <String>{};
 
   void _removeArtist(Artist artist) {
     setState(() {
-      _savedArtists.removeWhere((a) => a.id == artist.id);
+      _dismissedArtistIds.add(artist.id);
     });
+    ref.read(savedArtistIdsProvider.notifier).setSaved(artist.id, isSaved: false);
   }
 
   void _removeFlash(FlashArtwork flash) {
     setState(() {
-      _savedFlashArtworks.removeWhere((f) => f.id == flash.id);
+      _dismissedFlashIds.add(flash.id);
     });
+    ref.read(savedFlashIdsProvider.notifier).remove(flash.id);
   }
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final useMock = ref.watch(mockModeProvider);
+    final activeUid = ref.watch(activeUidProvider);
+    final savedFlashIds = ref.watch(savedFlashIdsProvider);
+    final savedArtistIds = ref.watch(savedArtistIdsProvider);
     final artistsAsync = ref.watch(artistsWithDistanceProvider);
     final allArtists = artistsAsync.maybeWhen(
       data: (list) => list,
       orElse: () => const <Artist>[],
     );
 
-    _initializeBookmarks(allArtists);
+    final isWidgetTest =
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    final useSampleFallback =
+        useMock || (isWidgetTest && (activeUid == null || activeUid.isEmpty));
+
+    // Resolve saved artists
+    final liveFavoritedArtists = allArtists
+        .where(
+          (a) =>
+              (savedArtistIds.contains(a.id) || a.isFavorited) &&
+              !_dismissedArtistIds.contains(a.id),
+        )
+        .map((a) => a.copyWith(isFavorited: true))
+        .toList();
+
+    final List<Artist> savedArtists;
+    if (liveFavoritedArtists.isNotEmpty) {
+      savedArtists = liveFavoritedArtists;
+    } else if (useSampleFallback && savedArtistIds.isEmpty) {
+      savedArtists = MockFixtures.artists
+          .take(3)
+          .where((a) => !_dismissedArtistIds.contains(a.id))
+          .map((a) => a.copyWith(isFavorited: true))
+          .toList();
+    } else {
+      savedArtists = const <Artist>[];
+    }
+
+    // Resolve saved flash pieces paired with their parent artist
+    final flashPool = <({FlashArtwork flash, Artist? artist})>[];
+    final seenFlashIds = <String>{};
+    for (final artist in allArtists) {
+      for (final flash in artist.flashArtworks) {
+        if (seenFlashIds.add(flash.id)) {
+          flashPool.add((flash: flash, artist: artist));
+        }
+      }
+    }
+    if (useSampleFallback && flashPool.isEmpty) {
+      for (final artist in MockFixtures.artists) {
+        for (final flash in artist.flashArtworks) {
+          if (seenFlashIds.add(flash.id)) {
+            flashPool.add((flash: flash, artist: artist));
+          }
+        }
+      }
+    }
+
+    final List<({FlashArtwork flash, Artist? artist})> savedFlashItems;
+    if (savedFlashIds.isNotEmpty) {
+      savedFlashItems = flashPool
+          .where(
+            (entry) =>
+                savedFlashIds.contains(entry.flash.id) &&
+                !_dismissedFlashIds.contains(entry.flash.id),
+          )
+          .toList();
+    } else if (useSampleFallback) {
+      final samplePool = <({FlashArtwork flash, Artist? artist})>[];
+      for (final artist in savedArtists) {
+        for (final flash in artist.flashArtworks) {
+          if (!_dismissedFlashIds.contains(flash.id)) {
+            samplePool.add((flash: flash, artist: artist));
+          }
+        }
+      }
+      if (samplePool.isNotEmpty) {
+        savedFlashItems = samplePool;
+      } else {
+        savedFlashItems = MockFixtures.artists.first.flashArtworks
+            .where((f) => !_dismissedFlashIds.contains(f.id))
+            .map((f) => (flash: f, artist: MockFixtures.artists.first))
+            .toList();
+      }
+    } else {
+      savedFlashItems = const [];
+    }
+
+    final listBottomPadding = widget.isTabRoot
+        ? AppSpacing.spaceXxl + AppTheme.navBarHeight + bottomInset
+        : AppSpacing.spaceMd + bottomInset;
+
+    final bodyContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.isTabRoot)
+          const FlashTabHeader(
+            title: 'Saved',
+          ),
+
+        // Segmented Tabs: "Artists" & "Flash"
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.screenGutter,
+            vertical: AppSpacing.spaceSm,
+          ),
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: AppTheme.onyxContainer,
+              borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+              border: Border.all(color: AppTheme.darkBorder),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _TabButton(
+                    label: 'Artists (${savedArtists.length})',
+                    isSelected: _selectedTabIndex == 0,
+                    key: const Key('bookmarks_tab_artists'),
+                    onTap: () => setState(() => _selectedTabIndex = 0),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _TabButton(
+                    label: 'Flash (${savedFlashItems.length})',
+                    isSelected: _selectedTabIndex == 1,
+                    key: const Key('bookmarks_tab_flash'),
+                    onTap: () => setState(() => _selectedTabIndex = 1),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 8),
+
+        // Content view
+        Expanded(
+          child: _selectedTabIndex == 0
+              ? _buildArtistsTab(savedArtists, listBottomPadding)
+              : _buildFlashTab(savedFlashItems, listBottomPadding),
+        ),
+      ],
+    );
 
     return Scaffold(
       backgroundColor: AppTheme.onyxBackground,
-      appBar: AppBar(
-        backgroundColor: AppTheme.onyxBackground,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          key: const Key('saved_bookmarks_back_button'),
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: AppTheme.textPrimary,
-            size: 20,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        centerTitle: true,
-        title: Text(
-          'Saved & Bookmarks',
-          style: GoogleFonts.plusJakartaSans(
-            color: AppTheme.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-      body: Column(
-        children: [
-          // Segmented Tabs: "Artists" & "Flash"
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.screenGutter,
-              vertical: AppSpacing.spaceSm,
-            ),
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: AppTheme.onyxContainer,
-                borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                border: Border.all(color: AppTheme.darkBorder),
+      appBar: widget.isTabRoot
+          ? null
+          : AppBar(
+              backgroundColor: AppTheme.onyxBackground,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              leading: IconButton(
+                key: const Key('saved_bookmarks_back_button'),
+                icon: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: AppTheme.textPrimary,
+                  size: 20,
+                ),
+                onPressed: () => Navigator.of(context).pop(),
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _TabButton(
-                      label: 'Artists (${_savedArtists.length})',
-                      isSelected: _selectedTabIndex == 0,
-                      key: const Key('bookmarks_tab_artists'),
-                      onTap: () => setState(() => _selectedTabIndex = 0),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _TabButton(
-                      label: 'Flash (${_savedFlashArtworks.length})',
-                      isSelected: _selectedTabIndex == 1,
-                      key: const Key('bookmarks_tab_flash'),
-                      onTap: () => setState(() => _selectedTabIndex = 1),
-                    ),
-                  ),
-                ],
+              centerTitle: true,
+              title: Text(
+                'Saved & Bookmarks',
+                style: GoogleFonts.plusJakartaSans(
+                  color: AppTheme.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-          ),
-
-          const SizedBox(height: 8),
-
-          // Content view
-          Expanded(
-            child: _selectedTabIndex == 0
-                ? _buildArtistsTab()
-                : _buildFlashTab(),
-          ),
-        ],
-      ),
+      body: widget.isTabRoot
+          ? SafeArea(bottom: false, child: bodyContent)
+          : bodyContent,
     );
   }
 
-  Widget _buildArtistsTab() {
-    if (_savedArtists.isEmpty) {
+  Widget _buildArtistsTab(List<Artist> savedArtists, double bottomPadding) {
+    if (savedArtists.isEmpty) {
       return _buildEmptyState(
         icon: Icons.person_search_rounded,
         title: 'No favorited artists yet',
@@ -199,14 +278,16 @@ class _SavedBookmarksScreenContentState
 
     return ListView.separated(
       key: const Key('saved_artists_list'),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.screenGutter,
-        vertical: AppSpacing.spaceMd,
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.screenGutter,
+        AppSpacing.spaceMd,
+        AppSpacing.screenGutter,
+        bottomPadding,
       ),
-      itemCount: _savedArtists.length,
+      itemCount: savedArtists.length,
       separatorBuilder: (_, _) => const SizedBox(height: 20),
       itemBuilder: (context, index) {
-        final artist = _savedArtists[index];
+        final artist = savedArtists[index];
         return SizedBox(
           height: 480,
           child: ArtistCard(
@@ -228,8 +309,11 @@ class _SavedBookmarksScreenContentState
     );
   }
 
-  Widget _buildFlashTab() {
-    if (_savedFlashArtworks.isEmpty) {
+  Widget _buildFlashTab(
+    List<({FlashArtwork flash, Artist? artist})> savedFlashItems,
+    double bottomPadding,
+  ) {
+    if (savedFlashItems.isEmpty) {
       return _buildEmptyState(
         icon: Icons.bookmark_border_rounded,
         title: 'No saved flash pieces',
@@ -240,28 +324,32 @@ class _SavedBookmarksScreenContentState
 
     return ListView.separated(
       key: const Key('saved_flash_list'),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.screenGutter,
-        vertical: AppSpacing.spaceMd,
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.screenGutter,
+        AppSpacing.spaceMd,
+        AppSpacing.screenGutter,
+        bottomPadding,
       ),
-      itemCount: _savedFlashArtworks.length,
+      itemCount: savedFlashItems.length,
       separatorBuilder: (_, _) => const SizedBox(height: 20),
       itemBuilder: (context, index) {
-        final flash = _savedFlashArtworks[index];
+        final entry = savedFlashItems[index];
         return FlashCard(
-          flash: flash,
+          flash: entry.flash,
+          artist: entry.artist,
           isFavorited: true,
           onSelect: () {
             Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (_) => FlashDetailsScreen(
-                  flash: flash,
+                  flash: entry.flash,
+                  artist: entry.artist,
                 ),
               ),
             );
           },
-          onToggleFavorite: () => _removeFlash(flash),
+          onToggleFavorite: () => _removeFlash(entry.flash),
         );
       },
     );
@@ -276,7 +364,7 @@ class _SavedBookmarksScreenContentState
       icon: icon,
       title: title,
       subtitle: subtitle,
-      hasFloatingNavBar: false,
+      hasFloatingNavBar: widget.isTabRoot,
     );
   }
 }

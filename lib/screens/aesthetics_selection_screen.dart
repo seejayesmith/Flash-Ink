@@ -6,11 +6,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../providers/app_providers.dart';
 import '../repositories/user_repository.dart';
 import '../theme/app_buttons.dart';
-import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
-import '../widgets/adaptive_glass_container.dart';
+import '../widgets/aesthetic_style_grid.dart';
 import '../widgets/flash_glass_app_bar.dart';
-import '../widgets/flash_image.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/fade_page_route.dart';
 import '../services/auth_service.dart';
@@ -49,51 +47,6 @@ class _AestheticsSelectionScreenState extends State<AestheticsSelectionScreen> {
         WidgetsBinding.instance.runtimeType.toString().contains('Test');
     return !isWidgetTest;
   }
-
-  final List<Map<String, dynamic>> _aestheticsOptions = [
-    {
-      'id': 'traditional',
-      'label': 'TRADITIONAL',
-      'icon': Icons.anchor,
-      'gradient': [Color(0xFF2E1A1A), Color(0xFF1E2020)],
-      'image': 'assets/images/flash_traditional_dagger.jpg',
-    },
-    {
-      'id': 'fineline',
-      'label': 'FINE LINE',
-      'icon': Icons.gesture,
-      'gradient': [Color(0xFF1E262A), Color(0xFF121414)],
-      'image': 'assets/images/flash_fineline_flora.jpg',
-    },
-    {
-      'id': 'japanese',
-      'label': 'JAPANESE',
-      'icon': Icons.water,
-      'gradient': [Color(0xFF2A1E26), Color(0xFF1A1A24)],
-      'image': 'assets/images/flash_japanese_koi.jpg',
-    },
-    {
-      'id': 'realism',
-      'label': 'REALISM',
-      'icon': Icons.remove_red_eye_outlined,
-      'gradient': [Color(0xFF26241E), Color(0xFF1A1916)],
-      'image': 'assets/images/flash_american_eagle.jpg',
-    },
-    {
-      'id': 'blackwork',
-      'label': 'BLACKWORK',
-      'icon': Icons.contrast,
-      'gradient': [Color(0xFF181A1A), Color(0xFF0F1010)],
-      'image': 'assets/images/flash_blackwork_skull.jpg',
-    },
-    {
-      'id': 'watercolor',
-      'label': 'WATERCOLOR',
-      'icon': Icons.palette_outlined,
-      'gradient': [Color(0xFF1E2626), Color(0xFF141C1E)],
-      'image': 'assets/images/flash_traditional_moth.jpg',
-    },
-  ];
 
   void _handleBack() {
     if (Navigator.canPop(context)) {
@@ -319,7 +272,7 @@ class _AestheticsSelectionScreenState extends State<AestheticsSelectionScreen> {
                               ),
                               AppGaps.headerTitleSubtitle,
                               Text(
-                                'Select styles to curate your personalized feed. You can change this later.',
+                                'Select styles to curate your personalized feed',
                                 style: GoogleFonts.plusJakartaSans(
                                   color: const Color(0xFF919696),
                                   fontSize: 15,
@@ -346,87 +299,17 @@ class _AestheticsSelectionScreenState extends State<AestheticsSelectionScreen> {
                           ),
                           delegate: SliverChildBuilderDelegate(
                             (context, index) {
-                              final option = _aestheticsOptions[index];
-                              final isSelected = _selectedAesthetics.contains(option['id']);
+                              final option = kClientAestheticOptions[index];
+                              final isSelected =
+                                  _selectedAesthetics.contains(option.id);
 
-                              return AdaptiveGlassContainer(
-                                useGradient: false,
-                                borderRadius: AppRadius.radiusLg,
+                              return AestheticStyleCard(
+                                option: option,
                                 isSelected: isSelected,
-                                onTap: () => _toggleAesthetic(option['id'] as String),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(AppRadius.radiusLg - 1.0),
-                                  child: Stack(
-                                    children: [
-                                      // Background image with graceful fallback
-                                      Positioned.fill(
-                                        child: FlashImage(
-                                          urlOrPath: option['image'] as String,
-                                          fit: BoxFit.cover,
-                                          color: Colors.black.withAlpha(isSelected ? 90 : 150),
-                                          colorBlendMode: BlendMode.darken,
-                                          errorWidget: Center(
-                                            child: Icon(
-                                              option['icon'] as IconData,
-                                              color: (isSelected ? const Color(0xFFEEC200) : const Color(0xFF4D5252)).withAlpha(80),
-                                              size: 48,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      // Subtle bottom gradient for label contrast
-                                      Positioned.fill(
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            gradient: LinearGradient(
-                                              begin: Alignment.topCenter,
-                                              end: Alignment.bottomCenter,
-                                              colors: [
-                                                Colors.transparent,
-                                                Colors.black.withAlpha(180),
-                                              ],
-                                              stops: const [0.45, 1.0],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      // Label & selection checkmark
-                                      Positioned(
-                                        bottom: AppSpacing.spaceMd,
-                                        left: AppSpacing.spaceSm,
-                                        right: AppSpacing.spaceSm,
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Flexible(
-                                              child: Text(
-                                                option['label'] as String,
-                                                textAlign: TextAlign.center,
-                                                style: GoogleFonts.plusJakartaSans(
-                                                  color: const Color(0xFFF9FAFA),
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 13,
-                                                  letterSpacing: 1.2,
-                                                ),
-                                              ),
-                                            ),
-                                            if (isSelected) ...[
-                                              AppGaps.gapXs,
-                                              const Icon(
-                                                Icons.check_circle,
-                                                color: Color(0xFFEEC200),
-                                                size: 16,
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                                onTap: () => _toggleAesthetic(option.id),
                               );
                             },
-                            childCount: _aestheticsOptions.length,
+                            childCount: kClientAestheticOptions.length,
                           ),
                         ),
                       ),

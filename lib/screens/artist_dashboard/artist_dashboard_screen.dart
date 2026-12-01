@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/mock/mock_data_config.dart';
 import '../../core/widgets/flash_bottom_nav_bar.dart';
+import '../../features/artist/presentation/screens/artist_profile_screen.dart';
 import '../../features/messages/domain/models/message_thread.dart';
 import '../../features/messages/presentation/screens/chat_conversation_screen.dart';
+import '../../providers/app_providers.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../models/artist.dart';
@@ -95,7 +98,45 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
         category == 'booking_request' ||
         category == 'booking_confirmed') {
       setState(() => _selectedTabIndex = 0); // Dashboard / Bookings tab
+    } else if (category == 'books_open' || category == 'books_early_access') {
+      final artistId = payload['artistId']?.toString().trim() ?? '';
+      if (artistId.isNotEmpty) {
+        unawaited(
+          _openArtistProfileFromNotification(
+            artistId,
+            isVipEarlyAccess: category == 'books_early_access',
+          ),
+        );
+      }
     }
+  }
+
+  Future<void> _openArtistProfileFromNotification(
+    String artistId, {
+    required bool isVipEarlyAccess,
+  }) async {
+    try {
+      FirebaseFirestore? injectedDb;
+      try {
+        injectedDb = ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(firebaseFirestoreProvider);
+      } catch (_) {}
+      final artist =
+          await ArtistRepository(firestore: injectedDb).getArtist(artistId);
+      if (!mounted || artist == null) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ArtistProfileScreen(
+            artist: artist,
+            isVipEarlyAccess: isVipEarlyAccess,
+            authService: widget.authService,
+            firestore: injectedDb,
+          ),
+        ),
+      );
+    } catch (_) {}
   }
 
   Future<void> _loadLiveArtistProfile() async {
@@ -110,6 +151,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
 
       final uid = widget.artist?.id ?? authUid;
       if (uid != null && uid.isNotEmpty) {
+        BookingSyncService.ensureUserChatsListener(uid);
         BookingSyncService.hydrateArtistDataFromCloud(uid);
         _startCustomRequestsListener(uid);
       }
@@ -1557,7 +1599,8 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
     return ValueListenableBuilder<int>(
       valueListenable: MessageThread.unreadUpdateNotifier,
       builder: (context, _, _) {
-        final liveThreads = MessageThread.liveThreads;
+        final artistUid = _resolvedArtist?.id ?? _authService.currentUser?.uid;
+        final liveThreads = MessageThread.threadsForArtist(artistUid);
 
         return SafeArea(
           bottom: false,
@@ -1685,7 +1728,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                         avatarUrl: thread.clientAvatar,
                         preview: thread.lastMessage,
                         time: _formatRelativeThreadTime(thread.lastMessageTime),
-                        unread: thread.unreadCount > 0,
+                        unread: thread.hasUnreadFor(isArtistView: true),
                       ),
                     ),
                 ],

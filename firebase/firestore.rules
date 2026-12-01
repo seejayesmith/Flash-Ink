@@ -240,27 +240,74 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    function isValidUnreadCountValue(val) {
+      return val is int && val >= 0;
+    }
+
+    function areChatUnreadCountersValidOnCreate() {
+      return (!('clientUnreadCount' in request.resource.data)
+          || isValidUnreadCountValue(request.resource.data.clientUnreadCount))
+        && (!('artistUnreadCount' in request.resource.data)
+          || isValidUnreadCountValue(request.resource.data.artistUnreadCount))
+        && (!('unreadCount' in request.resource.data)
+          || isValidUnreadCountValue(request.resource.data.unreadCount));
+    }
+
+    function areChatUnreadCountersValidOnUpdate() {
+      return (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['clientUnreadCount'])
+          || isValidUnreadCountValue(request.resource.data.clientUnreadCount))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['artistUnreadCount'])
+          || isValidUnreadCountValue(request.resource.data.artistUnreadCount))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['unreadCount'])
+          || isValidUnreadCountValue(request.resource.data.unreadCount));
+    }
+
+    function isCanonicalParticipantThreadId(threadId) {
+      return threadId.matches('^dm_' + request.auth.uid + '_.+')
+        || threadId.matches('^dm_.+_' + request.auth.uid + '$');
+    }
+
     // ===============================================================
     // Chats Collection (/chats/{threadId}) & Messages Subcollection
     // ===============================================================
     match /chats/{threadId} {
-      allow read: if isSignedIn()
+      allow get: if isSignedIn() && (
+        (resource == null && isCanonicalParticipantThreadId(threadId))
+        || (resource != null && request.auth.uid in resource.data.participants)
+      );
+      allow list: if isSignedIn()
         && request.auth.uid in resource.data.participants;
       allow create: if isSignedIn()
         && isDocSizeValid()
         && request.auth.uid in request.resource.data.participants
-        && request.resource.data.participants.size() == 2;
+        && request.resource.data.participants.size() == 2
+        && request.resource.data.clientId is string
+        && request.resource.data.artistId is string
+        && request.resource.data.clientId.size() > 0
+        && request.resource.data.artistId.size() > 0
+        && request.resource.data.clientId != request.resource.data.artistId
+        && request.resource.data.clientId in request.resource.data.participants
+        && request.resource.data.artistId in request.resource.data.participants
+        && (
+          !threadId.matches('^dm_.*')
+          || (threadId.matches('^dm_guest_.*') && request.resource.data.clientId == 'client_unknown')
+          || threadId == 'dm_' + request.resource.data.clientId + '_' + request.resource.data.artistId
+        )
+        && areChatUnreadCountersValidOnCreate();
       allow update: if isSignedIn()
         && isDocSizeValid()
         && request.auth.uid in resource.data.participants
-        && areImmutableFieldsUnchanged(['participants', 'clientId', 'artistId', 'bookingId', 'createdAt']);
+        && areImmutableFieldsUnchanged(['participants', 'clientId', 'artistId', 'bookingId', 'createdAt'])
+        && areChatUnreadCountersValidOnUpdate();
       allow delete: if false;
 
       match /messages/{messageId} {
         allow read: if isSignedIn()
+          && exists(/databases/$(database)/documents/chats/$(threadId))
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(threadId)).data.participants;
         allow create: if isSignedIn()
           && isDocSizeValid()
+          && exists(/databases/$(database)/documents/chats/$(threadId))
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(threadId)).data.participants
           && request.resource.data.senderId == request.auth.uid;
         allow update, delete: if false;

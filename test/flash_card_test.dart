@@ -49,7 +49,8 @@ void main() {
       expect(find.text('\$60 dep'), findsOneWidget);
 
       // Status badge
-      expect(find.text('EXCLUSIVE'), findsOneWidget);
+      expect(find.text('1 of 1'), findsOneWidget);
+      expect(find.text('AVAILABLE'), findsNothing);
 
       // Specs
       expect(find.text('5" x 8"'), findsOneWidget);
@@ -106,12 +107,12 @@ void main() {
         ),
       );
 
-      expect(find.text('CLAIMED (1/1)'), findsOneWidget);
+      expect(find.text('CLAIMED'), findsOneWidget);
       expect(find.text('Piece Already Claimed'), findsOneWidget);
       expect(find.text('Instant Claim • \$60 Dep'), findsNothing);
     });
 
-    testWidgets('Displays REPEATABLE badge for repeatable flash', (tester) async {
+    testWidgets('Does not render any badge for repeatable flash', (tester) async {
       final repeatableFlash = testFlash.copyWith(status: FlashStatus.repeatable);
 
       await tester.pumpWidget(
@@ -127,7 +128,10 @@ void main() {
         ),
       );
 
-      expect(find.text('REPEATABLE'), findsOneWidget);
+      expect(find.text('1 of 1'), findsNothing);
+      expect(find.text('AVAILABLE'), findsNothing);
+      expect(find.text('REPEATABLE'), findsNothing);
+      expect(find.text('CLAIMED'), findsNothing);
     });
   });
 }

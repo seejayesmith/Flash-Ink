@@ -55,18 +55,25 @@ class NavDestinationItem {
       key: Key('nav_item_1'),
     ),
     NavDestinationItem(
+      icon: Icons.bookmark_outline_rounded,
+      activeIcon: Icons.bookmark_rounded,
+      label: 'Saved',
+      route: '/client/saved',
+      key: Key('nav_item_2'),
+    ),
+    NavDestinationItem(
       icon: Icons.calendar_today_outlined,
       activeIcon: Icons.calendar_today,
       label: 'Bookings',
       route: '/client/appointments',
-      key: Key('nav_item_2'),
+      key: Key('nav_item_3'),
     ),
     NavDestinationItem(
       icon: Icons.chat_bubble_outline_rounded,
       activeIcon: Icons.chat_bubble_rounded,
       label: 'Messages',
       route: '/client/messages',
-      key: Key('nav_item_3'),
+      key: Key('nav_item_4'),
       hasNotificationBadge: false,
     ),
   ];

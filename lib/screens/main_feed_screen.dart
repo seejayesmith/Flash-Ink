@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../features/appointments/presentation/screens/appointments_screen.dart';
+import '../features/artist/presentation/screens/artist_profile_screen.dart';
 import '../features/explore/presentation/screens/explore_screen.dart';
+import '../features/explore/presentation/screens/saved_bookmarks_screen.dart';
 import '../features/messages/domain/models/message_thread.dart';
 import '../features/messages/presentation/screens/messages_screen.dart';
 import '../models/nav_destination_item.dart';
@@ -13,11 +16,12 @@ import '../services/notification_service.dart';
 import '../widgets/scaffold_with_nav_bar.dart';
 import 'browse_artists_screen.dart';
 
-/// Main client feed & navigation shell hosting the 4 primary root screens:
+/// Main client feed & navigation shell hosting the 5 primary root screens:
 /// 1. Feed (Browse Artists)
 /// 2. Explore (Curated Drops & Spotlight)
-/// 3. Appointments (Bookings Management)
-/// 4. Messages (Direct Messaging Inbox)
+/// 3. Saved (Bookmarked Flash Pieces & Favorited Artists)
+/// 4. Bookings (Appointments Management)
+/// 5. Messages (Direct Messaging Inbox)
 class MainFeedScreen extends StatelessWidget {
   final AuthService? authService;
   final int initialIndex;
@@ -56,7 +60,9 @@ class _MainFeedContent extends ConsumerStatefulWidget {
 }
 
 class _MainFeedContentState extends ConsumerState<_MainFeedContent> {
-  static const int _messagesTabIndex = 3;
+  static const int _exploreTabIndex = 1;
+  static const int _bookingsTabIndex = 3;
+  static const int _messagesTabIndex = 4;
 
   late int _activeTabIndex;
   late int _previousTabIndex;
@@ -76,9 +82,13 @@ class _MainFeedContentState extends ConsumerState<_MainFeedContent> {
   }
 
   void _syncClientDataIfNeeded(String? activeUid, bool useMock) {
-    if (useMock || activeUid == null || activeUid.trim().isEmpty) return;
+    if (useMock || activeUid == null || activeUid.trim().isEmpty) {
+      _lastHydratedUid = null;
+      return;
+    }
     if (_lastHydratedUid == activeUid) return;
     _lastHydratedUid = activeUid;
+    BookingSyncService.ensureUserChatsListener(activeUid);
     BookingSyncService.hydrateClientDataFromCloud(activeUid);
   }
 
@@ -93,17 +103,49 @@ class _MainFeedContentState extends ConsumerState<_MainFeedContent> {
         category == 'artist_message' ||
         category == 'client_message' ||
         payload.containsKey('threadId')) {
-      _navigateToTab(3); // Messages tab
+      _navigateToTab(_messagesTabIndex); // Messages tab
+    } else if (category == 'books_open' || category == 'books_early_access') {
+      _navigateToTab(_exploreTabIndex); // Explore tab
+      final artistId = payload['artistId']?.toString().trim() ?? '';
+      if (artistId.isNotEmpty) {
+        unawaited(
+          _openArtistProfileFromNotification(
+            artistId,
+            isVipEarlyAccess: category == 'books_early_access',
+          ),
+        );
+      }
     } else if (category == 'flash_drop') {
-      _navigateToTab(1); // Explore tab
+      _navigateToTab(_exploreTabIndex); // Explore tab
     } else if (category == 'booking_confirmed' ||
         category == 'rescheduled' ||
         category == 'cancelled' ||
         category == 'reminder' ||
         category == 'client_reminder' ||
         payload.containsKey('appointmentId')) {
-      _navigateToTab(2); // Appointments tab
+      _navigateToTab(_bookingsTabIndex); // Appointments tab
     }
+  }
+
+  Future<void> _openArtistProfileFromNotification(
+    String artistId, {
+    required bool isVipEarlyAccess,
+  }) async {
+    try {
+      final injectedDb = ref.read(firebaseFirestoreProvider);
+      final artist = await ref.read(artistRepositoryProvider).getArtist(artistId);
+      if (!mounted || artist == null) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ArtistProfileScreen(
+            artist: artist,
+            isVipEarlyAccess: isVipEarlyAccess,
+            authService: widget.authService,
+            firestore: injectedDb,
+          ),
+        ),
+      );
+    } catch (_) {}
   }
 
   void _onUnreadUpdate() {
@@ -146,11 +188,9 @@ class _MainFeedContentState extends ConsumerState<_MainFeedContent> {
     final activeUid = ref.watch(activeUidProvider);
     _syncClientDataIfNeeded(activeUid, useMock);
 
-    final activeThreads = useMock
-        ? MessageThread.mockThreads
-        : MessageThread.liveThreads;
-    final unreadCount =
-        activeThreads.fold<int>(0, (sum, t) => sum + t.unreadCount);
+    final unreadCount = useMock
+        ? MessageThread.totalUnreadCountForClient()
+        : MessageThread.totalUnreadCountForClient(activeUid);
 
     final navItems = NavDestinationItem.clientDestinations.map((item) {
       if (item.route == '/client/messages') {
@@ -173,12 +213,18 @@ class _MainFeedContentState extends ConsumerState<_MainFeedContent> {
         showBottomNav: false,
       ),
       ExploreScreen(authService: widget.authService),
+      SavedBookmarksScreen(
+        authService: widget.authService,
+        isTabRoot: true,
+        initialTabIndex: 1,
+      ),
       AppointmentsScreen(
-        onExploreTap: () => _navigateToTab(1), // Switch to Explore tab
+        onExploreTap: () => _navigateToTab(_exploreTabIndex), // Switch to Explore tab
       ),
       MessagesScreen(
         showBackButton: true,
         onBack: _navigateBackFromMessages,
+        currentUidOverride: activeUid,
       ),
     ];
 
@@ -187,6 +233,7 @@ class _MainFeedContentState extends ConsumerState<_MainFeedContent> {
       items: navItems,
       currentIndex: _activeTabIndex,
       onDestinationSelected: _navigateToTab,
+      currentUid: activeUid,
     );
   }
 }

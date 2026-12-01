@@ -23,7 +23,6 @@ import '../widgets/tattoo_machine_icon.dart';
 import '../widgets/photo_source_bottom_sheet.dart';
 import '../widgets/reauthentication_bottom_sheet.dart';
 import 'artist_dashboard/artist_dashboard_screen.dart';
-import 'artist_onboarding/artist_info_screen.dart';
 import 'client_edit_profile_screen.dart';
 import 'client_aesthetics_screen.dart';
 import 'app_info_screen.dart';
@@ -70,6 +69,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
 
   // Notification preferences
   bool _flashDropAlerts = true;
+  bool _booksOpenAlerts = true;
   bool _bookingReminders = true;
   bool _artistMessages = true;
 
@@ -241,16 +241,20 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                 _aesthetics = list;
               }
             }
-            if (data['notificationPreferences'] is Map) {
-              final prefs = NotificationPreferences.fromMap(
-                Map<String, dynamic>.from(
-                  data['notificationPreferences'] as Map,
-                ),
-              );
-              _flashDropAlerts = prefs.flashDropAlerts;
-              _bookingReminders = prefs.bookingReminders;
-              _artistMessages = prefs.artistMessages;
-            }
+            final defaultEnabled = data['notificationsEnabled'] != false;
+            final rawPrefs = data['notificationPreferences'] is Map
+                ? Map<String, dynamic>.from(
+                    data['notificationPreferences'] as Map,
+                  )
+                : null;
+            final prefs = NotificationPreferences.fromMap(
+              rawPrefs,
+              defaultEnabled: defaultEnabled,
+            );
+            _flashDropAlerts = prefs.flashDropAlerts;
+            _booksOpenAlerts = prefs.booksOpenAlerts;
+            _bookingReminders = prefs.bookingReminders;
+            _artistMessages = prefs.artistMessages;
           });
         }
 
@@ -310,34 +314,6 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
         builder: (_) => ArtistDashboardScreen(authService: _authService),
       ),
       (route) => false,
-    );
-  }
-
-  Future<void> _handleBecomeAnArtist() async {
-    final user = _authService.currentUser;
-    await AuthService.setActiveAppMode(
-      'artist',
-      uid: user?.uid,
-      firestore: _resolveFirestore(),
-    );
-    if (!mounted) return;
-    String? rawPhone;
-    try {
-      rawPhone = user?.phoneNumber;
-    } catch (_) {}
-    if (rawPhone == null || rawPhone.isEmpty) {
-      rawPhone = _phoneNumber;
-    }
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ArtistInfoScreen(
-          authService: _authService,
-          initialName: _username,
-          initialEmail: _email,
-          initialPhone: rawPhone,
-        ),
-      ),
     );
   }
 
@@ -832,16 +808,11 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
 
             const SizedBox(height: 24),
 
-            // Quick Activity Shortcuts
-            _buildQuickActivityRow(),
-
-            const SizedBox(height: 24),
-
-            // Artist Persona Switcher / Onboarding CTA
-            _buildSectionHeader('ARTIST STUDIO MODE'),
-            const SizedBox(height: 10),
-            _buildSettingsContainer([
-              if (_hasArtistProfile)
+            // Artist Persona Switcher (only shown if user has created an artist profile)
+            if (_hasArtistProfile) ...[
+              _buildSectionHeader('ARTIST STUDIO MODE'),
+              const SizedBox(height: 10),
+              _buildSettingsContainer([
                 _buildSettingsTile(
                   tileKey: const Key('switch_to_artist_mode_button'),
                   icon: Icons.swap_horiz_rounded,
@@ -853,23 +824,10 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                     size: 18,
                   ),
                   onTap: _handleSwitchToArtistMode,
-                )
-              else
-                _buildSettingsTile(
-                  tileKey: const Key('become_an_artist_button'),
-                  icon: Icons.auto_awesome_outlined,
-                  title: 'Become an Artist on Flash.Ink',
-                  subtitle: 'Set up an artist studio profile using this account',
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: AppTheme.gold,
-                    size: 18,
-                  ),
-                  onTap: _handleBecomeAnArtist,
                 ),
-            ]),
-
-            const SizedBox(height: 28),
+              ]),
+              const SizedBox(height: 28),
+            ],
 
             // Section 1: Personal Details
             _buildSectionHeader('PERSONAL INFORMATION'),
@@ -933,6 +891,18 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                 onChanged: (val) {
                   setState(() => _flashDropAlerts = val);
                   _updateNotificationPreference('flashDropAlerts', val);
+                },
+              ),
+              const Divider(color: AppTheme.darkBorder, height: 1),
+              _buildSwitchTile(
+                icon: Icons.event_available_outlined,
+                title: 'Books Open Alerts',
+                subtitle:
+                    'Notify when followed artists open books or VIP early access',
+                value: _booksOpenAlerts,
+                onChanged: (val) {
+                  setState(() => _booksOpenAlerts = val);
+                  _updateNotificationPreference('booksOpenAlerts', val);
                 },
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
@@ -1239,7 +1209,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                 'Upcoming Bookings',
               ),
               Container(width: 1, height: 26, color: AppTheme.statDivider),
-              _buildStatPillar('0', 'Saved Pieces'),
+              _buildStatPillar('${_readSavedFlashCount()}', 'Saved Pieces'),
               Container(width: 1, height: 26, color: AppTheme.statDivider),
               _buildStatPillar('${_aesthetics.length}', 'Aesthetics'),
             ],
@@ -1247,6 +1217,16 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
         ],
       ),
     );
+  }
+
+  int _readSavedFlashCount() {
+    try {
+      return ProviderScope.containerOf(context, listen: false)
+          .read(savedFlashIdsProvider)
+          .length;
+    } catch (_) {
+      return 0;
+    }
   }
 
   Widget _buildStatPillar(String count, String label) {
@@ -1319,151 +1299,52 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
           ],
         ),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _aesthetics.map((style) {
-            return Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppTheme.onyxContainer,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppTheme.goldBorder, width: 1),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+        Column(
+          children: [
+            for (int rowStart = 0; rowStart < _aesthetics.length; rowStart += 3) ...[
+              if (rowStart > 0) const SizedBox(height: 8),
+              Row(
                 children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      color: AppTheme.gold,
-                      shape: BoxShape.circle,
+                  for (int col = 0; col < 3; col++) ...[
+                    if (col > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: rowStart + col < _aesthetics.length
+                          ? _buildAestheticChip(_aesthetics[rowStart + col])
+                          : const SizedBox.shrink(),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    _formatAestheticLabel(style),
-                    style: GoogleFonts.plusJakartaSans(
-                      color: AppTheme.textPrimary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
+                  ],
                 ],
               ),
-            );
-          }).toList(),
+            ],
+          ],
         ),
       ],
     );
   }
 
-  /// Quick Activity Row (Saved Flash, Booking History)
-  Widget _buildQuickActivityRow() {
-    return Row(
-      children: [
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppTheme.cardBackground,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.darkBorder),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.onyxContainer,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.favorite_border,
-                    color: AppTheme.gold,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Saved Flash',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        '8 pieces saved',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: const Color(0xFF919696),
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+  Widget _buildAestheticChip(String style) {
+    return Container(
+      height: 34,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: AppTheme.onyxContainer,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.goldBorder, width: 1),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          _formatAestheticLabel(style),
+          maxLines: 1,
+          style: GoogleFonts.plusJakartaSans(
+            color: AppTheme.textPrimary,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.4,
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppTheme.cardBackground,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.darkBorder),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.onyxContainer,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.calendar_month_outlined,
-                    color: AppTheme.gold,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Sessions',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        '2 upcoming',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: const Color(0xFF919696),
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 

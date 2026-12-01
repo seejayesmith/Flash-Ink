@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -21,12 +22,18 @@ class MessagesScreen extends StatefulWidget {
   final List<MessageThread>? mockThreads;
   final bool? showBackButton;
   final VoidCallback? onBack;
+  final bool isArtistView;
+  final String? currentUidOverride;
+  final FirebaseFirestore? firestore;
 
   const MessagesScreen({
     super.key,
     this.mockThreads,
     this.showBackButton,
     this.onBack,
+    this.isArtistView = false,
+    this.currentUidOverride,
+    this.firestore,
   });
 
   @override
@@ -38,17 +45,55 @@ class _MessagesScreenState extends State<MessagesScreen> {
   final _searchFocusNode = FocusNode();
   String _query = '';
 
-  List<MessageThread> get _threads =>
-      widget.mockThreads ?? MessageThread.activeThreads;
+  String get _resolvedUid =>
+      widget.currentUidOverride ?? BookingSyncService.resolveCurrentUid('');
+
+  List<MessageThread> get _threads {
+    if (widget.mockThreads != null) return widget.mockThreads!;
+    return widget.isArtistView
+        ? MessageThread.threadsForArtist(_resolvedUid)
+        : MessageThread.threadsForClient(_resolvedUid);
+  }
 
   @override
   void initState() {
     super.initState();
     MessageThread.unreadUpdateNotifier.addListener(_onUnreadUpdate);
-    if (widget.mockThreads == null && !MockDataConfig.isEnabled) {
-      final uid = BookingSyncService.resolveCurrentUid('');
+    _attachListenerAndHydrate();
+  }
+
+  @override
+  void didUpdateWidget(covariant MessagesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentUidOverride != widget.currentUidOverride ||
+        oldWidget.isArtistView != widget.isArtistView ||
+        !identical(oldWidget.firestore, widget.firestore) ||
+        oldWidget.mockThreads != widget.mockThreads) {
+      _attachListenerAndHydrate();
+    }
+  }
+
+  void _attachListenerAndHydrate() {
+    if (widget.mockThreads == null &&
+        !MockDataConfig.isEnabled &&
+        (BookingSyncService.enableCloudWrites || widget.firestore != null)) {
+      final uid = _resolvedUid;
       if (uid.isNotEmpty) {
-        BookingSyncService.hydrateClientDataFromCloud(uid);
+        BookingSyncService.ensureUserChatsListener(
+          uid,
+          firestore: widget.firestore,
+        );
+        if (widget.isArtistView) {
+          BookingSyncService.hydrateArtistDataFromCloud(
+            uid,
+            firestore: widget.firestore,
+          );
+        } else {
+          BookingSyncService.hydrateClientDataFromCloud(
+            uid,
+            firestore: widget.firestore,
+          );
+        }
       }
     }
   }
@@ -92,15 +137,21 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
   List<MessageThread> get _filteredThreads {
     if (_query.isEmpty) return _threads;
+    final lower = _query.toLowerCase();
     return _threads.where((t) {
-      return t.artistName.toLowerCase().contains(_query.toLowerCase()) ||
-          t.studioName.toLowerCase().contains(_query.toLowerCase()) ||
-          t.lastMessage.toLowerCase().contains(_query.toLowerCase());
+      return t.artistName.toLowerCase().contains(lower) ||
+          (t.clientName?.toLowerCase().contains(lower) ?? false) ||
+          t.studioName.toLowerCase().contains(lower) ||
+          (t.flashTitleContext?.toLowerCase().contains(lower) ?? false) ||
+          t.lastMessage.toLowerCase().contains(lower);
     }).toList();
   }
 
   int get _totalUnreadCount {
-    return _threads.fold(0, (sum, t) => sum + t.unreadCount);
+    return _threads.fold(
+      0,
+      (total, t) => total + t.unreadCountFor(isArtistView: widget.isArtistView),
+    );
   }
 
   @override
@@ -215,19 +266,20 @@ class _MessagesScreenState extends State<MessagesScreen> {
             ),
             const SizedBox(height: 10),
 
-            // Exclusive VIP Waitlist Early Access Invitation Card
-            Builder(
-              builder: (context) {
-                final schedule = ArtistDashboardRepository.booksSchedule;
-                final invites = ArtistDashboardRepository.waitlistEntries
-                    .where((e) => e.status == WaitlistStatus.earlyAccessSent)
-                    .toList();
-                if (schedule.isEarlyAccessActive && invites.isNotEmpty) {
-                  return VipWaitlistInvitationCard(entry: invites.first);
-                }
-                return const SizedBox.shrink();
-              },
-            ),
+            // Exclusive VIP Waitlist Early Access Invitation Card (Client Mode only)
+            if (!widget.isArtistView)
+              Builder(
+                builder: (context) {
+                  final schedule = ArtistDashboardRepository.booksSchedule;
+                  final invites = ArtistDashboardRepository.waitlistEntries
+                      .where((e) => e.status == WaitlistStatus.earlyAccessSent)
+                      .toList();
+                  if (schedule.isEarlyAccessActive && invites.isNotEmpty) {
+                    return VipWaitlistInvitationCard(entry: invites.first);
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
 
             // Threads List
             Expanded(
@@ -243,7 +295,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
                             ? 'No Conversations Yet'
                             : 'No Conversations Found',
                         subtitle: _query.trim().isEmpty
-                            ? 'When you book an appointment or message an artist, your conversations will appear here.'
+                            ? (widget.isArtistView
+                                ? 'Confirmed bookings and approved custom requests will open direct message threads here.'
+                                : 'When you book an appointment or message an artist, your conversations will appear here.')
                             : 'No messages match "$_query". Try a different search.',
                       )
                     : ListView.builder(
@@ -256,7 +310,11 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         ),
                         itemCount: filtered.length,
                         itemBuilder: (context, index) {
-                          return MessageThreadTile(thread: filtered[index]);
+                          return MessageThreadTile(
+                            thread: filtered[index],
+                            isArtistView: widget.isArtistView,
+                            firestore: widget.firestore,
+                          );
                         },
                       ),
               ),

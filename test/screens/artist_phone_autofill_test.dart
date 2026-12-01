@@ -158,7 +158,7 @@ void main() {
       expect(find.byKey(const Key('artist_phone_field')), findsNothing);
       expect(find.text('(555) 123-4567'), findsNothing);
       expect(
-        find.text('Enter your artist name and an optional backup email to get set up.'),
+        find.text('Enter your artist name and an optional backup email to get set up'),
         findsOneWidget,
       );
     });
@@ -183,7 +183,7 @@ void main() {
       expect(find.byKey(const Key('artist_phone_field')), findsOneWidget);
       expect(find.byKey(const Key('artist_backup_email_field')), findsNothing);
       expect(
-        find.text('Enter your artist name and an optional phone number to get set up.'),
+        find.text('Enter your artist name and an optional phone number to get set up'),
         findsOneWidget,
       );
 
@@ -255,7 +255,7 @@ void main() {
       expect(find.byKey(const Key('artist_name_handle_field')), findsOneWidget);
       expect(find.byKey(const Key('artist_phone_field')), findsNothing);
       expect(find.byKey(const Key('artist_backup_email_field')), findsNothing);
-      expect(find.text('Enter your artist name to get set up.'), findsOneWidget);
+      expect(find.text('Enter your artist name to get set up'), findsOneWidget);
 
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();

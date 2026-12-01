@@ -533,19 +533,32 @@ class BookingSyncService {
       clientName: clientName,
     );
 
+    final existingIds = existing?.messages.map((m) => m.id).toSet() ?? const <String>{};
+    final hasNewMessage = messages.any((m) => !existingIds.contains(m.id));
     final mergedMessages = existing != null
         ? MessageThread.mergeMessages(existing.messages, messages)
         : MessageThread.mergeMessages(const [], messages);
     final latest = mergedMessages.isNotEmpty ? mergedMessages.last : null;
     final lastText = latest?.previewText ?? existing?.lastMessage ?? '';
     final lastTime = latest?.timestamp ?? now;
+    DateTime effectiveSenderReadAt = now;
+    if (lastTime.isAfter(effectiveSenderReadAt)) {
+      effectiveSenderReadAt = lastTime;
+    }
+    final prevSenderReadAt = initiatedByArtist
+        ? existing?.artistLastReadAt
+        : existing?.clientLastReadAt;
+    if (prevSenderReadAt != null &&
+        prevSenderReadAt.isAfter(effectiveSenderReadAt)) {
+      effectiveSenderReadAt = prevSenderReadAt;
+    }
 
     final nextClientUnread = initiatedByArtist
-        ? (existing?.clientUnreadCount ?? 0) + 1
+        ? (existing?.clientUnreadCount ?? 0) + (hasNewMessage ? 1 : 0)
         : 0;
     final nextArtistUnread = initiatedByArtist
         ? 0
-        : (existing?.artistUnreadCount ?? 0) + 1;
+        : (existing?.artistUnreadCount ?? 0) + (hasNewMessage ? 1 : 0);
 
     final resolvedClientId = (clientId != null && clientId.trim().isNotEmpty)
         ? clientId.trim()
@@ -579,8 +592,10 @@ class BookingSyncService {
       lastMessageTime: lastTime,
       clientUnreadCount: nextClientUnread,
       artistUnreadCount: nextArtistUnread,
-      clientLastReadAt: initiatedByArtist ? existing?.clientLastReadAt : now,
-      artistLastReadAt: initiatedByArtist ? now : existing?.artistLastReadAt,
+      clientLastReadAt:
+          initiatedByArtist ? existing?.clientLastReadAt : effectiveSenderReadAt,
+      artistLastReadAt:
+          initiatedByArtist ? effectiveSenderReadAt : existing?.artistLastReadAt,
       mergedLegacyIds: existing?.mergedLegacyIds ?? const [],
       isOnline: true,
       flashTitleContext: flashTitleContext ?? existing?.flashTitleContext,
@@ -588,6 +603,12 @@ class BookingSyncService {
     );
 
     final saved = MessageThread.upsertThread(candidate);
+    ChatCloudSync.registerPendingLocalRead(
+      saved.id,
+      isArtistView: initiatedByArtist,
+      readAt: effectiveSenderReadAt,
+      legacyThreadIds: saved.mergedLegacyIds,
+    );
     if (syncToCloud) {
       syncChatThreadToCloud(
         saved,
@@ -603,6 +624,21 @@ class BookingSyncService {
     }
     return saved;
   }
+
+  /// Lightweight avatar-only patch that never touches `messages` or unread counters.
+  static Future<void> syncChatAvatarOnly({
+    required String threadId,
+    String? clientAvatar,
+    String? artistAvatar,
+    FirebaseFirestore? firestore,
+  }) =>
+      ChatCloudSync.syncAvatarMetadataOnly(
+        threadId: threadId,
+        clientAvatar: clientAvatar,
+        artistAvatar: artistAvatar,
+        enableCloudWrites: enableCloudWrites,
+        firestore: firestore,
+      );
 
   static Future<void> appendAndSyncChatMessage({
     required String threadId,
@@ -625,6 +661,7 @@ class BookingSyncService {
     required bool isArtistView,
     List<String> legacyThreadIds = const [],
     DateTime? readAt,
+    DateTime? seenThrough,
     FirebaseFirestore? firestore,
   }) =>
       ChatCloudSync.markThreadAsRead(
@@ -634,6 +671,7 @@ class BookingSyncService {
         enableCloudWrites: enableCloudWrites,
         legacyThreadIds: legacyThreadIds,
         readAt: readAt,
+        seenThrough: seenThrough,
         firestore: firestore,
       );
 

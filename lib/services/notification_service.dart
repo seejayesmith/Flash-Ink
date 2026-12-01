@@ -22,6 +22,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 /// `users/{uid}.notificationPreferences`.
 class NotificationPreferences {
   final bool flashDropAlerts;
+  final bool booksOpenAlerts;
   final bool bookingReminders;
   final bool artistMessages;
   final bool bookingAlerts;
@@ -30,6 +31,7 @@ class NotificationPreferences {
 
   const NotificationPreferences({
     this.flashDropAlerts = true,
+    this.booksOpenAlerts = true,
     this.bookingReminders = true,
     this.artistMessages = true,
     this.bookingAlerts = true,
@@ -37,33 +39,50 @@ class NotificationPreferences {
     this.clientMessages = true,
   });
 
-  factory NotificationPreferences.fromMap(Map<String, dynamic>? map) {
-    if (map == null) return const NotificationPreferences();
+  factory NotificationPreferences.fromMap(
+    Map<String, dynamic>? map, {
+    bool defaultEnabled = true,
+  }) {
+    if (map == null) {
+      return NotificationPreferences(
+        flashDropAlerts: defaultEnabled,
+        booksOpenAlerts: defaultEnabled,
+        bookingReminders: defaultEnabled,
+        artistMessages: defaultEnabled,
+        bookingAlerts: defaultEnabled,
+        reminderAlerts: defaultEnabled,
+        clientMessages: defaultEnabled,
+      );
+    }
     return NotificationPreferences(
       flashDropAlerts: map['flashDropAlerts'] is bool
           ? map['flashDropAlerts'] as bool
-          : true,
+          : defaultEnabled,
+      booksOpenAlerts: map['booksOpenAlerts'] is bool
+          ? map['booksOpenAlerts'] as bool
+          : defaultEnabled,
       bookingReminders: map['bookingReminders'] is bool
           ? map['bookingReminders'] as bool
-          : true,
+          : defaultEnabled,
       artistMessages: map['artistMessages'] is bool
           ? map['artistMessages'] as bool
-          : true,
+          : defaultEnabled,
       bookingAlerts: map['bookingAlerts'] is bool
           ? map['bookingAlerts'] as bool
-          : true,
+          : defaultEnabled,
       reminderAlerts: map['reminderAlerts'] is bool
           ? map['reminderAlerts'] as bool
-          : true,
+          : defaultEnabled,
       clientMessages: map['clientMessages'] is bool
           ? map['clientMessages'] as bool
-          : true,
+          : defaultEnabled,
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
       'flashDropAlerts': flashDropAlerts,
+      'booksOpenAlerts': booksOpenAlerts,
       'bookingReminders': bookingReminders,
       'artistMessages': artistMessages,
       'bookingAlerts': bookingAlerts,
@@ -74,6 +93,7 @@ class NotificationPreferences {
 
   NotificationPreferences copyWith({
     bool? flashDropAlerts,
+    bool? booksOpenAlerts,
     bool? bookingReminders,
     bool? artistMessages,
     bool? bookingAlerts,
@@ -82,6 +102,7 @@ class NotificationPreferences {
   }) {
     return NotificationPreferences(
       flashDropAlerts: flashDropAlerts ?? this.flashDropAlerts,
+      booksOpenAlerts: booksOpenAlerts ?? this.booksOpenAlerts,
       bookingReminders: bookingReminders ?? this.bookingReminders,
       artistMessages: artistMessages ?? this.artistMessages,
       bookingAlerts: bookingAlerts ?? this.bookingAlerts,
@@ -402,11 +423,16 @@ class NotificationService {
       final db = firestore ?? FirebaseFirestore.instance;
       final snap = await db.collection('users').doc(cleanUid).get();
       final data = snap.data();
-      if (data == null || data['notificationPreferences'] is! Map) {
+      if (data == null) {
         return const NotificationPreferences();
       }
+      final defaultEnabled = data['notificationsEnabled'] != false;
+      final rawMap = data['notificationPreferences'] is Map
+          ? Map<String, dynamic>.from(data['notificationPreferences'] as Map)
+          : null;
       return NotificationPreferences.fromMap(
-        Map<String, dynamic>.from(data['notificationPreferences'] as Map),
+        rawMap,
+        defaultEnabled: defaultEnabled,
       );
     } catch (_) {
       return const NotificationPreferences();

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../features/messages/domain/models/message_thread.dart';
+import '../services/booking_sync_service.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_theme.dart';
 import 'flash_mark_icon.dart';
@@ -41,7 +42,12 @@ class ArtistTopBar extends StatelessWidget {
     return ValueListenableBuilder<int>(
       valueListenable: MessageThread.unreadUpdateNotifier,
       builder: (context, _, child) {
-        final unreadCount = explicitUnreadCount ?? MessageThread.totalUnreadCount(artistId);
+        final resolvedArtistId =
+            (artistId != null && artistId!.trim().isNotEmpty)
+                ? artistId!.trim()
+                : BookingSyncService.resolveCurrentUid('');
+        final unreadCount = explicitUnreadCount ??
+            MessageThread.totalUnreadCountForArtist(resolvedArtistId);
 
         return Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,

@@ -298,7 +298,7 @@ class _ArtistProfilePhotoScreenState extends State<ArtistProfilePhotoScreen> {
       onSkip: _skipProfilePhoto,
       skipText: 'Skip',
       title: 'Add a profile photo',
-      subtitle: 'Show the community who you are!\nYou can always change this later.',
+      subtitle: 'Show the community who you are!\nYou can always change this later',
       ctaText: 'Continue',
       isCtaEnabled: hasImage,
       isCtaLoading: _isLoading,

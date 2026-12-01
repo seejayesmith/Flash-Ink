@@ -1138,7 +1138,13 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
         FocusManager.instance.primaryFocus?.unfocus();
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const MessagesScreen()),
+          MaterialPageRoute(
+            builder: (_) => MessagesScreen(
+              isArtistView: true,
+              currentUidOverride:
+                  widget.artist?.id ?? widget.authService?.currentUser?.uid,
+            ),
+          ),
         );
       },
       onAvatarTap: _navigateToAccountScreen,

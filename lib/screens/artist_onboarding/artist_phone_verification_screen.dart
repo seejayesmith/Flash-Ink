@@ -335,7 +335,7 @@ class _ArtistPhoneVerificationScreenState extends State<ArtistPhoneVerificationS
       onSkip: _skipVerification,
       skipText: 'Skip',
       title: 'Verify your phone\nnumber',
-      subtitle: 'We\'ve sent a 6-digit verification code\nto your device. Please enter it below.',
+      subtitle: 'We\'ve sent a 6-digit verification code\nto your device. Please enter it below',
       ctaText: 'Verify',
       isCtaLoading: _isLoading,
       onCtaPressed: _isLoading ? null : _verifyCode,

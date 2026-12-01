@@ -39,6 +39,9 @@ class ScaffoldWithNavBar extends StatefulWidget {
   /// Optional floating navigation bar bottom margin above the safe area.
   final double bottomMargin;
 
+  /// Optional active user UID forwarded to [FlashBottomNavBar] for dual-role unread filtering.
+  final String? currentUid;
+
   const ScaffoldWithNavBar({
     super.key,
     required this.pages,
@@ -51,6 +54,7 @@ class ScaffoldWithNavBar extends StatefulWidget {
     this.resizeToAvoidBottomInset = false,
     this.horizontalMargin = AppTheme.navBarHorizontalMargin,
     this.bottomMargin = AppTheme.navBarBottomMargin,
+    this.currentUid,
   }) : assert(
           items != null || role != null,
           'Either items or role must be provided to ScaffoldWithNavBar.',
@@ -102,6 +106,7 @@ class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar> {
                 onTap: _handleDestinationTap,
                 items: widget.items,
                 role: widget.role,
+                currentUid: widget.currentUid,
               ),
             ),
           ],

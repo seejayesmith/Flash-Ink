@@ -91,7 +91,7 @@ void main() {
 
       expect(find.byType(FlowPageLayout), findsOneWidget);
       expect(find.text('Set your price'), findsOneWidget);
-      expect(find.text('Set your minimum deposit. This will be displayed on your profile.'), findsOneWidget);
+      expect(find.text('Set your minimum deposit. This will be displayed on your profile'), findsOneWidget);
 
       final flowLayout = tester.widget<FlowPageLayout>(find.byType(FlowPageLayout));
       expect(flowLayout.title, equals('Set your price'));

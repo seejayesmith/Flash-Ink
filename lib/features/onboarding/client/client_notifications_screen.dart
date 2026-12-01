@@ -9,6 +9,7 @@ import '../../../services/auth_service.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/adaptive_glass_container.dart';
+import '../../../widgets/tattoo_background_wrapper.dart';
 import '../../../screens/main_feed_screen.dart';
 import '../shared/onboarding_step_scaffold.dart';
 
@@ -161,7 +162,8 @@ class _ClientNotificationsScreenState extends State<ClientNotificationsScreen> {
       currentStep: 4,
       totalSteps: 4,
       title: 'Never miss a drop',
-      subtitle: 'Be the first to claim 1-of-1 flash designs and snag slots when artists open their books.',
+      subtitle: 'Be the first to claim 1-of-1 flash designs and snag slots when artists open their books',
+      backgroundOverlay: const TattooBackgroundWrapper(child: SizedBox.expand()),
       ctaText: 'Done',
       ctaKey: const Key('client_notifications_done_button'),
       isCtaLoading: _isLoading,

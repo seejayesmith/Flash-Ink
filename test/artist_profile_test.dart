@@ -522,7 +522,7 @@ void main() {
       expect(explicitOverride.isExclusive, isTrue);
     });
 
-    testWidgets('FlashPieceCard renders EXCLUSIVE badge for available 1-of-1 piece', (tester) async {
+    testWidgets('FlashPieceCard renders 1 of 1 badge for available 1-of-1 piece', (tester) async {
       const exclusivePiece = FlashArtwork(
         id: 'ex_card_1',
         title: 'Lone Wolf',
@@ -545,11 +545,12 @@ void main() {
         ),
       );
 
-      expect(find.text('EXCLUSIVE'), findsOneWidget);
-      expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+      expect(find.text('1 of 1'), findsOneWidget);
+      expect(find.text('AVAILABLE'), findsNothing);
+      expect(find.byIcon(Icons.stars_rounded), findsOneWidget);
     });
 
-    testWidgets('FlashPieceCard does not render EXCLUSIVE badge for repeatable piece', (tester) async {
+    testWidgets('FlashPieceCard does not render any badge for repeatable piece', (tester) async {
       const repeatablePiece = FlashArtwork(
         id: 'rep_card_1',
         title: 'Wave Motif',
@@ -572,7 +573,8 @@ void main() {
         ),
       );
 
-      expect(find.text('EXCLUSIVE'), findsNothing);
+      expect(find.text('1 of 1'), findsNothing);
+      expect(find.text('AVAILABLE'), findsNothing);
       expect(find.text('REPEATABLE'), findsNothing);
     });
 
@@ -603,7 +605,7 @@ void main() {
       expect(find.byIcon(Icons.lock_outline), findsOneWidget);
     });
 
-    testWidgets('ArtistProfileScreen renders EXCLUSIVE badges on available 1-of-1 pieces', (tester) async {
+    testWidgets('ArtistProfileScreen renders 1 of 1 badges on available 1-of-1 pieces', (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -617,8 +619,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // In available tab, 1-of-1 pieces have EXCLUSIVE badge
-      expect(find.text('EXCLUSIVE'), findsWidgets);
+      // In available tab, 1-of-1 pieces have 1 of 1 badge
+      expect(find.text('1 of 1'), findsWidgets);
     });
 
     testWidgets('Claiming and booking an exclusive piece navigates back to ArtistProfileScreen when closing confirmation and piece disappears', (tester) async {

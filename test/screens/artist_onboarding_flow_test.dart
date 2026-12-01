@@ -172,16 +172,19 @@ void main() {
 
       expect(find.byType(SegmentedProgressPills), findsOneWidget);
       expect(find.text('Artist Profile'), findsOneWidget);
-      expect(find.text('Enter your artist name and an optional phone number to get set up.'), findsOneWidget);
+      expect(find.text('Enter your artist name and an optional phone number to get set up'), findsOneWidget);
       expect(find.text('Name or Artist Handle'), findsOneWidget);
       expect(find.text('Phone Number (Optional)'), findsOneWidget);
-      expect(find.text('I agree to the Terms of Service and Privacy Policy.'), findsOneWidget);
+      expect(
+        find.text('I agree to the Terms of Service and Privacy Policy', findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text('Continue'), findsOneWidget);
       expect(find.byType(TattooBackgroundWrapper), findsOneWidget);
       expect(find.byType(AdaptiveGlassContainer), findsWidgets);
     });
 
-    testWidgets('ArtistInfoScreen displays placeholder copy @yourhandle', (tester) async {
+    testWidgets('ArtistInfoScreen displays placeholder copy @Username', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: ArtistInfoScreen(
@@ -197,8 +200,8 @@ void main() {
           matching: find.byType(TextField),
         ),
       );
-      expect(textField.decoration?.hintText, '@yourhandle');
-      expect(find.text('@yourhandle'), findsOneWidget);
+      expect(textField.decoration?.hintText, '@Username');
+      expect(find.text('@Username'), findsOneWidget);
     });
 
     testWidgets('ArtistInfoScreen form validation blocks submit when handle is empty and validates optional phone when entered', (tester) async {
@@ -301,7 +304,7 @@ void main() {
       );
 
       expect(find.text('Add a profile photo'), findsOneWidget);
-      expect(find.text('Show the community who you are!\nYou can always change this later.'), findsOneWidget);
+      expect(find.text('Show the community who you are!\nYou can always change this later'), findsOneWidget);
       expect(find.text('Upload a Photo'), findsNothing);
       expect(find.text('Take a Picture'), findsNothing);
       expect(find.text('Skip for Now'), findsOneWidget);

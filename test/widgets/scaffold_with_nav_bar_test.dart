@@ -28,6 +28,10 @@ void main() {
           key: Key('tab_3_content'),
           child: Text('Tab 3 Content'),
         ),
+        const Center(
+          key: Key('tab_4_content'),
+          child: Text('Tab 4 Content'),
+        ),
       ];
 
       await tester.pumpWidget(

@@ -1082,9 +1082,12 @@ export const createPaymentIntent = onCall(
                 parentAppointmentId,
                 parentTattooTitle,
                 ...(healedPhotoUrl ? { healedPhotoUrl } : {}),
-                ...(existingThreadId ? { threadId: existingThreadId } : {}),
               }
             : {}),
+          threadId:
+            existingThreadId && existingThreadId.startsWith('dm_')
+              ? existingThreadId
+              : buildCanonicalThreadId(clientUid, targetArtistId),
           flashTitle: resolvedTitle,
           flashImageUrl: resolvedImageUrl,
           artworkImageUrl: resolvedImageUrl,
@@ -1270,6 +1273,12 @@ export const releaseCheckoutLock = onCall(async (request) => {
   return { released: true, bookingId };
 });
 
+function buildCanonicalThreadId(clientId: string, artistId: string): string {
+  const cleanClient = clientId.trim().replace(/[/\s]+/g, '_');
+  const cleanArtist = artistId.trim().replace(/[/\s]+/g, '_');
+  return `dm_${cleanClient}_${cleanArtist}`;
+}
+
 /**
  * Stripe Connect Webhook: Verify Artist Payout Account & Confirm Escrowed Deposits
  *
@@ -1278,7 +1287,7 @@ export const releaseCheckoutLock = onCall(async (request) => {
  *   inside `artists/{uid}/private/financials` plus public `stripePayoutsReady` flag.
  * - `payment_intent.succeeded`: Atomically confirms booking in escrow, marks one-off
  *   flash claimed, decrements `free_bookings_remaining`, creates confirmed appointment,
- *   provisions deposit-gated chat (`chats/thread_booking_{bookingId}`), and clears locks.
+ *   provisions canonical deposit-gated chat (`chats/dm_{clientId}_{artistId}`), and clears locks.
  * - `payment_intent.payment_failed` / `payment_intent.canceled`: Releases 10-min checkout locks.
  */
 export const stripeConnectWebhook = onRequest(
@@ -1332,25 +1341,24 @@ export const stripeConnectWebhook = onRequest(
         const artistRef = db.collection('artists').doc(artistId);
         const userRef = db.collection('users').doc(clientId);
         const appointmentRef = db.collection('appointments').doc(`cal_${bookingId}`);
-        const defaultThreadId = `thread_booking_${bookingId}`;
+        const canonicalThreadId = buildCanonicalThreadId(clientId, artistId);
+        const canonicalThreadRef = db.collection('chats').doc(canonicalThreadId);
 
         await db.runTransaction(async (tx) => {
-          const [bookingSnap, artistSnap, userSnap] = await Promise.all([
-            tx.get(bookingRef),
-            flashId && flashIsExclusive ? tx.get(artistRef) : Promise.resolve(null),
-            promoFeeWaived ? tx.get(userRef) : Promise.resolve(null),
-          ]);
+          const [bookingSnap, artistSnap, userSnap, canonicalThreadSnap] =
+            await Promise.all([
+              tx.get(bookingRef),
+              flashId && flashIsExclusive ? tx.get(artistRef) : Promise.resolve(null),
+              promoFeeWaived ? tx.get(userRef) : Promise.resolve(null),
+              tx.get(canonicalThreadRef),
+            ]);
 
           const existingBooking = (bookingSnap.exists ? bookingSnap.data() : {}) as Record<
             string,
             unknown
           >;
-          const threadId =
-            typeof existingBooking.threadId === 'string' &&
-            existingBooking.threadId.trim().length > 0
-              ? existingBooking.threadId.trim()
-              : defaultThreadId;
-          const threadRef = db.collection('chats').doc(threadId);
+          const threadId = canonicalThreadId;
+          const threadRef = canonicalThreadRef;
           const isTouchUp =
             existingBooking.isTouchUp === true ||
             metadata.is_touch_up === 'true';
@@ -1544,31 +1552,108 @@ export const stripeConnectWebhook = onRequest(
             { merge: true }
           );
 
-          // Provision deposit-gated chat thread matching app thread ID convention.
-          tx.set(
-            threadRef,
-            {
-              id: threadId,
-              bookingId,
-              artistId,
-              clientId,
-              clientName,
-              artistName,
-              ...(existingBooking.clientAvatar
-                ? { clientAvatar: existingBooking.clientAvatar }
-                : {}),
-              ...(existingBooking.artistAvatar
-                ? { artistAvatar: existingBooking.artistAvatar }
-                : {}),
-              studioName: String(existingBooking.studioName || 'Studio'),
-              flashTitleContext: flashTitle,
-              participants: [clientId, artistId],
-              depositConfirmed: true,
-              status: 'active',
-              updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-            },
-            { merge: true }
+          // Provision or update canonical deposit-gated chat thread (`dm_{clientId}_{artistId}`).
+          const receiptMsgId = `msg_${bookingId}_receipt`;
+          const receiptText = isTouchUp
+            ? `Touch-up booked for "${parentTattooTitle || flashTitle}" on ${selectedDate} at ${selectedTimeSlot}. $${depositDollars} fee paid.`
+            : `Flash piece "${flashTitle}" claimed for ${selectedDate} at ${selectedTimeSlot}. Deposit of $${depositDollars} received.`;
+          const receiptMessage: Record<string, unknown> = {
+            id: receiptMsgId,
+            senderId: clientId,
+            senderName: clientName,
+            text: receiptText,
+            timestamp: nowIso,
+            isFromArtist: false,
+            type: 'receipt',
+            receiptAmount: depositDollars,
+            ...(selectedDate ? { appointmentDate: selectedDate } : {}),
+            ...(selectedTimeSlot ? { appointmentTimeSlot: selectedTimeSlot } : {}),
+            artistName,
+            studioLocation: String(existingBooking.studioLocation || existingBooking.studioName || ''),
+            flashTitle,
+            placement,
+            flashImageUrl: String(existingBooking.flashImageUrl || ''),
+          };
+
+          const baseThreadPayload: Record<string, unknown> = {
+            id: threadId,
+            artistId,
+            clientId,
+            clientName,
+            artistName,
+            ...(existingBooking.clientAvatar
+              ? { clientAvatar: existingBooking.clientAvatar }
+              : {}),
+            ...(existingBooking.artistAvatar
+              ? { artistAvatar: existingBooking.artistAvatar }
+              : {}),
+            studioName: String(existingBooking.studioName || 'Studio'),
+            flashTitleContext: flashTitle,
+            participants: [clientId, artistId],
+            depositConfirmed: true,
+            status: 'active',
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          };
+
+          const existingCanonicalData = (
+            canonicalThreadSnap.exists ? canonicalThreadSnap.data() : {}
+          ) as Record<string, unknown>;
+          const existingCanonicalMessages = Array.isArray(
+            existingCanonicalData.messages
+          )
+            ? existingCanonicalData.messages
+            : [];
+          const receiptAlreadyInThread = existingCanonicalMessages.some(
+            (m) =>
+              m &&
+              typeof m === 'object' &&
+              String((m as Record<string, unknown>).id || '').trim() ===
+                receiptMsgId
           );
+
+          if (!canonicalThreadSnap.exists) {
+            tx.set(
+              threadRef,
+              {
+                ...baseThreadPayload,
+                bookingId,
+                createdAt: nowIso,
+                lastMessage: receiptText,
+                lastMessageTime: nowIso,
+                unreadCount: 0,
+                clientUnreadCount: 0,
+                artistUnreadCount: 1,
+                clientLastReadAt: nowIso,
+                messages: [receiptMessage],
+              },
+              { merge: true }
+            );
+          } else if (!alreadyConfirmed && !receiptAlreadyInThread) {
+            tx.set(
+              threadRef,
+              {
+                ...baseThreadPayload,
+                lastMessage: receiptText,
+                lastMessageTime: nowIso,
+                unreadCount: 0,
+                clientUnreadCount: 0,
+                clientLastReadAt: nowIso,
+                artistUnreadCount: admin.firestore.FieldValue.increment(1),
+                messages: admin.firestore.FieldValue.arrayUnion(receiptMessage),
+              },
+              { merge: true }
+            );
+          } else {
+            tx.set(threadRef, baseThreadPayload, { merge: true });
+          }
+
+          if (!alreadyConfirmed && !receiptAlreadyInThread) {
+            tx.set(
+              threadRef.collection('messages').doc(receiptMsgId),
+              receiptMessage,
+              { merge: true }
+            );
+          }
 
           // Release temporary 10-minute checkout locks now that slot is permanently booked.
           if (slotLockId) {

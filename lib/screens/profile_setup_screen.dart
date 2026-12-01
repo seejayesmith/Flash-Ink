@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +29,7 @@ import '../widgets/skip_pill_button.dart';
 import '../widgets/fade_page_route.dart';
 import '../widgets/username_input_formatter.dart';
 import 'aesthetics_selection_screen.dart';
+import 'app_info_screen.dart';
 import 'client_backup_contact_screen.dart';
 
 ClientBackupContactMode? _resolveBackupContactMode(AuthService authService) {
@@ -88,6 +90,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   late final AuthService _authService = widget.authService ?? AuthService();
   final _usernameController = TextEditingController();
   final FocusNode _usernameFocusNode = FocusNode();
+  late final TapGestureRecognizer _termsTapRecognizer;
+  late final TapGestureRecognizer _privacyTapRecognizer;
+  bool _agreedToTerms = false;
   bool _isLoading = false;
   String? _usernameError;
   int _currentPage = 0;
@@ -99,6 +104,34 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   void initState() {
     super.initState();
     _usernameFocusNode.addListener(_handleUsernameFocusChange);
+    _termsTapRecognizer = TapGestureRecognizer()..onTap = _openTermsOfService;
+    _privacyTapRecognizer = TapGestureRecognizer()..onTap = _openPrivacyPolicy;
+  }
+
+  void _openTermsOfService() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const AppInfoScreen(
+          title: 'Terms of Service',
+          content:
+              'By using Flash.Ink, you agree to our platform terms, client verification requirements, and intellectual property protections for tattoo artists.',
+        ),
+      ),
+    );
+  }
+
+  void _openPrivacyPolicy() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const AppInfoScreen(
+          title: 'Privacy Policy',
+          content:
+              'Your personal identity, phone verification data, and payment information are strictly encrypted with TLS and AES-256 standards.',
+        ),
+      ),
+    );
   }
 
   void _handleUsernameFocusChange() {
@@ -116,6 +149,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   @override
   void dispose() {
+    _termsTapRecognizer.dispose();
+    _privacyTapRecognizer.dispose();
     _usernameFocusNode.removeListener(_handleUsernameFocusChange);
     _usernameFocusNode.dispose();
     _usernameController.dispose();
@@ -298,6 +333,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       return;
     }
 
+    if (!_agreedToTerms) {
+      FlashSnackBar.showError(
+        context,
+        'Please agree to the Terms of Service & Privacy Policy.',
+      );
+      return;
+    }
+
     final injectedDb = _resolveInjectedFirestore();
     final isTest =
         WidgetsBinding.instance.runtimeType.toString().contains('Test');
@@ -369,7 +412,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   Widget _buildUsernameStep() {
     return FlowPageLayout(
       title: 'Add a username',
-      subtitle: 'Build a report. Tell the artists who you are.',
+      subtitle: 'You can change this later',
       ctaText: 'Continue',
       ctaIcon: Icons.arrow_forward_rounded,
       onCtaPressed: _nextStep,
@@ -380,61 +423,133 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         unselectedBorderColor: const Color(0x33EEC200),
         unselectedBorderWidth: 1.0,
         padding: AppPadding.card,
-        child: TextField(
-          key: const Key('username_input_field'),
-          controller: _usernameController,
-          focusNode: _usernameFocusNode,
-          textInputAction: TextInputAction.done,
-          inputFormatters: [_UsernameInputFormatter()],
-          style: GoogleFonts.plusJakartaSans(
-            color: AppTheme.textPrimary,
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-          ),
-          onTap: () {
-            if (_usernameController.text.isEmpty) {
-              _usernameController.text = '@';
-              _usernameController.selection = const TextSelection.collapsed(offset: 1);
-            } else if (_usernameController.text == '@') {
-              _usernameController.selection = const TextSelection.collapsed(offset: 1);
-            }
-          },
-          onChanged: (val) {
-            if (_usernameError != null) {
-              setState(() => _usernameError = null);
-            }
-          },
-          decoration: InputDecoration(
-            hintText: '@OddMaree',
-            hintStyle: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFF4D5252),
-              fontSize: 16,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const Key('username_input_field'),
+              controller: _usernameController,
+              focusNode: _usernameFocusNode,
+              textInputAction: TextInputAction.done,
+              inputFormatters: [_UsernameInputFormatter()],
+              style: GoogleFonts.plusJakartaSans(
+                color: AppTheme.textPrimary,
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+              ),
+              onTap: () {
+                if (_usernameController.text.isEmpty) {
+                  _usernameController.text = '@';
+                  _usernameController.selection = const TextSelection.collapsed(offset: 1);
+                } else if (_usernameController.text == '@') {
+                  _usernameController.selection = const TextSelection.collapsed(offset: 1);
+                }
+              },
+              onChanged: (val) {
+                if (_usernameError != null) {
+                  setState(() => _usernameError = null);
+                }
+              },
+              decoration: InputDecoration(
+                hintText: '@username',
+                hintStyle: GoogleFonts.plusJakartaSans(
+                  color: const Color(0xFF4D5252),
+                  fontSize: 16,
+                ),
+                filled: true,
+                fillColor: const Color(0xFF141616).withAlpha(200),
+                errorText: _usernameError,
+                errorStyle: GoogleFonts.plusJakartaSans(
+                  color: const Color(0xFFEF4444),
+                  fontSize: 12,
+                ),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+                  borderSide: const BorderSide(color: Color(0xFF333737)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+                  borderSide: const BorderSide(color: Color(0xFF333737)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+                  borderSide: const BorderSide(color: AppTheme.gold, width: 1.5),
+                ),
+              ),
+              onSubmitted: (_) {
+                FocusScope.of(context).unfocus();
+                _nextStep();
+              },
             ),
-            filled: true,
-            fillColor: const Color(0xFF141616).withAlpha(200),
-            errorText: _usernameError,
-            errorStyle: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFFEF4444),
-              fontSize: 12,
+            const SizedBox(height: 16),
+            // Terms and Privacy Checkbox
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Checkbox(
+                    key: const Key('client_terms_checkbox'),
+                    value: _agreedToTerms,
+                    activeColor: const Color(0xFFEEC200),
+                    checkColor: const Color(0xFF121414),
+                    side: const BorderSide(color: Color(0xFF4D5252), width: 1.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    onChanged: (val) {
+                      final agreed = val ?? false;
+                      setState(() => _agreedToTerms = agreed);
+                      if (agreed) {
+                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        color: const Color(0xFFD8DDDD),
+                        height: 1.3,
+                      ),
+                      children: [
+                        const TextSpan(text: 'I agree to the '),
+                        TextSpan(
+                          text: 'Terms of Service',
+                          recognizer: _termsTapRecognizer,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            color: const Color(0xFFEEC200),
+                            fontWeight: FontWeight.w600,
+                            decoration: TextDecoration.underline,
+                            decorationColor: const Color(0xFFEEC200),
+                            height: 1.3,
+                          ),
+                        ),
+                        const TextSpan(text: ' and '),
+                        TextSpan(
+                          text: 'Privacy Policy',
+                          recognizer: _privacyTapRecognizer,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            color: const Color(0xFFEEC200),
+                            fontWeight: FontWeight.w600,
+                            decoration: TextDecoration.underline,
+                            decorationColor: const Color(0xFFEEC200),
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-              borderSide: const BorderSide(color: Color(0xFF333737)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-              borderSide: const BorderSide(color: Color(0xFF333737)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-              borderSide: const BorderSide(color: AppTheme.gold, width: 1.5),
-            ),
-          ),
-          onSubmitted: (_) {
-            FocusScope.of(context).unfocus();
-            _nextStep();
-          },
+          ],
         ),
       ),
     );
@@ -444,7 +559,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     final hasPhoto = _imageBytes != null;
     return FlowPageLayout(
       title: 'Add a profile photo',
-      subtitle: 'Show the community who you are!\nYou can always change this later.',
+      subtitle: 'Add an image to personalize your profile—you can change it anytime',
       bottomBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

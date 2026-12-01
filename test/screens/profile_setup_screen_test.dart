@@ -31,7 +31,7 @@ void main() {
   });
 
   group('ProfileSetupScreen Username Field Auto-@ Tests', () {
-    testWidgets('shows placeholder @OddMaree when empty', (WidgetTester tester) async {
+    testWidgets('shows placeholder @username when empty', (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: ProfileSetupScreen(),
@@ -39,7 +39,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('@OddMaree'), findsOneWidget);
+      expect(find.text('@username'), findsOneWidget);
       final textField = tester.widget<TextField>(find.byType(TextField));
       expect(textField.controller?.text, isEmpty);
     });
@@ -118,7 +118,7 @@ void main() {
       await tester.pump();
 
       expect(textField.controller?.text, isEmpty);
-      expect(find.text('@OddMaree'), findsOneWidget);
+      expect(find.text('@username'), findsOneWidget);
     });
 
     testWidgets('shows validation error if CONTINUE is tapped with only @', (WidgetTester tester) async {
@@ -138,7 +138,7 @@ void main() {
       expect(find.text('Please enter a username'), findsOneWidget);
     });
 
-    testWidgets('advances to photo step when valid username is entered', (WidgetTester tester) async {
+    testWidgets('blocks advancing when Terms checkbox is unchecked and advances once checked', (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: ProfileSetupScreen(),
@@ -150,6 +150,14 @@ void main() {
       await tester.pump();
       expect(find.text('@OddMaree'), findsWidgets);
 
+      // Tapping Continue without agreeing to Terms stays on username step
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add a profile photo'), findsNothing);
+
+      // Agree to Terms & Privacy and tap Continue
+      await tester.tap(find.byKey(const Key('client_terms_checkbox')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
@@ -181,7 +189,9 @@ void main() {
       await tester.enterText(find.byType(TextField), 'OddMaree');
       await tester.pump();
 
-      // Tap CONTINUE to advance to photo step
+      // Agree to Terms & Privacy and tap CONTINUE to advance to photo step
+      await tester.tap(find.byKey(const Key('client_terms_checkbox')));
+      await tester.pump();
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
@@ -192,7 +202,7 @@ void main() {
       expect(pills.currentStep, equals(2));
       expect(pills.totalSteps, equals(4));
       expect(find.text('Add a profile photo'), findsOneWidget);
-      expect(find.text('Show the community who you are!\nYou can always change this later.'), findsOneWidget);
+      expect(find.text('Add an image to personalize your profile—you can change it anytime'), findsOneWidget);
 
       // Verify keyboard was dismissed (no focused child)
       final FocusScopeNode currentScope = FocusScope.of(tester.element(find.text('Add a profile photo')));

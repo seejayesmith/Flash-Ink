@@ -14,6 +14,7 @@ import '../repositories/artist_repository.dart';
 import '../repositories/user_repository.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
+import '../services/notification_service.dart';
 import '../services/username_service.dart';
 
 /// Controls whether quarantined mock fixtures are injected (strictly `false` by default).
@@ -367,6 +368,141 @@ final activeAppModeProvider =
   ActiveAppModeNotifier.new,
 );
 
+/// Reactive set of bookmarked/saved flash piece IDs for the active user.
+/// Hydrates from `/users/{uid}.savedFlashIds` and persists toggles to Firestore.
+class SavedFlashIdsNotifier extends Notifier<Set<String>> {
+  String? _lastUid;
+  final Set<String> _addedLocally = <String>{};
+  final Set<String> _removedLocally = <String>{};
+
+  @override
+  Set<String> build() {
+    ref.watch(sessionEpochProvider);
+    final uid = ref.watch(activeUidProvider);
+    if (_lastUid != uid) {
+      _lastUid = uid;
+      _addedLocally.clear();
+      _removedLocally.clear();
+    }
+    final profile = ref.watch(currentUserProfileProvider).maybeWhen(
+          data: (u) => u,
+          orElse: () => null,
+        );
+    final merged = <String>{
+      ...?profile?.savedFlashIds,
+      ..._addedLocally,
+    }..removeAll(_removedLocally);
+    return merged;
+  }
+
+  Future<bool> toggle(String flashId) async {
+    final cleanId = flashId.trim();
+    if (cleanId.isEmpty) return false;
+    final isNowSaved = !state.contains(cleanId);
+    if (isNowSaved) {
+      _addedLocally.add(cleanId);
+      _removedLocally.remove(cleanId);
+      state = {...state, cleanId};
+    } else {
+      _removedLocally.add(cleanId);
+      _addedLocally.remove(cleanId);
+      state = {...state}..remove(cleanId);
+    }
+
+    final uid = ref.read(activeUidProvider);
+    if (uid != null && uid.isNotEmpty) {
+      await ref.read(userRepositoryProvider).setFlashPieceSaved(
+            uid,
+            flashId: cleanId,
+            isSaved: isNowSaved,
+          );
+    }
+    return isNowSaved;
+  }
+
+  Future<void> remove(String flashId) async {
+    final cleanId = flashId.trim();
+    if (cleanId.isEmpty) return;
+    _removedLocally.add(cleanId);
+    _addedLocally.remove(cleanId);
+    state = {...state}..remove(cleanId);
+
+    final uid = ref.read(activeUidProvider);
+    if (uid != null && uid.isNotEmpty) {
+      await ref.read(userRepositoryProvider).setFlashPieceSaved(
+            uid,
+            flashId: cleanId,
+            isSaved: false,
+          );
+    }
+  }
+}
+
+final savedFlashIdsProvider =
+    NotifierProvider<SavedFlashIdsNotifier, Set<String>>(
+  SavedFlashIdsNotifier.new,
+);
+
+/// Reactive set of favorited/followed artist IDs for the active user.
+/// Hydrates from `/users/{uid}.followedArtistIds` and persists toggles to Firestore.
+class SavedArtistIdsNotifier extends Notifier<Set<String>> {
+  String? _lastUid;
+  final Set<String> _addedLocally = <String>{};
+  final Set<String> _removedLocally = <String>{};
+
+  @override
+  Set<String> build() {
+    ref.watch(sessionEpochProvider);
+    final uid = ref.watch(activeUidProvider);
+    if (_lastUid != uid) {
+      _lastUid = uid;
+      _addedLocally.clear();
+      _removedLocally.clear();
+    }
+    final profile = ref.watch(currentUserProfileProvider).maybeWhen(
+          data: (u) => u,
+          orElse: () => null,
+        );
+    final merged = <String>{
+      ...?profile?.followedArtistIds,
+      ..._addedLocally,
+    }..removeAll(_removedLocally);
+    return merged;
+  }
+
+  bool isExplicitlyRemoved(String artistId) =>
+      _removedLocally.contains(artistId.trim());
+
+  Future<void> setSaved(String artistId, {required bool isSaved}) async {
+    final cleanId = artistId.trim();
+    if (cleanId.isEmpty) return;
+    if (isSaved) {
+      _addedLocally.add(cleanId);
+      _removedLocally.remove(cleanId);
+      state = {...state, cleanId};
+    } else {
+      _removedLocally.add(cleanId);
+      _addedLocally.remove(cleanId);
+      state = {...state}..remove(cleanId);
+    }
+
+    final uid = ref.read(activeUidProvider);
+    if (uid != null && uid.isNotEmpty) {
+      await NotificationService.syncFollowedArtist(
+        uid,
+        artistId: cleanId,
+        isFollowed: isSaved,
+        firestore: ref.read(firebaseFirestoreProvider),
+      );
+    }
+  }
+}
+
+final savedArtistIdsProvider =
+    NotifierProvider<SavedArtistIdsNotifier, Set<String>>(
+  SavedArtistIdsNotifier.new,
+);
+
 void _invalidateUserSession(void Function(ProviderOrFamily) invalidate) {
   invalidate(sessionEpochProvider);
   invalidate(authStateStreamProvider);
@@ -376,6 +512,8 @@ void _invalidateUserSession(void Function(ProviderOrFamily) invalidate) {
   invalidate(activeAppModeProvider);
   invalidate(liveGpsCoordinatesProvider);
   invalidate(effectiveClientCoordinatesProvider);
+  invalidate(savedFlashIdsProvider);
+  invalidate(savedArtistIdsProvider);
 }
 
 /// Explicitly invalidates all user-scoped Riverpod providers on sign-out.

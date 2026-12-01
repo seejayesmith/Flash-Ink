@@ -98,15 +98,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Enter username to advance to photo step
+      // Enter username, agree to Terms, and advance to photo step
       await tester.enterText(find.byType(TextField), 'OddMaree');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('client_terms_checkbox')));
       await tester.pump();
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
       // Verify title is "Add a profile photo"
       expect(find.text('Add a profile photo'), findsOneWidget);
-      expect(find.text('Show the community who you are!\nYou can always change this later.'), findsOneWidget);
+      expect(find.text('Add an image to personalize your profile—you can change it anytime'), findsOneWidget);
     });
 
     testWidgets('ClientAccountScreen displays photoURL when present on user', (tester) async {

@@ -150,7 +150,11 @@ class _ArtistCollectionsScreenState extends State<ArtistCollectionsScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => const MessagesScreen(),
+        builder: (_) => MessagesScreen(
+          isArtistView: true,
+          currentUidOverride:
+              _effectiveArtist.id.isNotEmpty ? _effectiveArtist.id : _authService.currentUser?.uid,
+        ),
       ),
     );
   }

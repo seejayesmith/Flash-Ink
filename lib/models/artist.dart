@@ -314,11 +314,17 @@ class Artist {
   /// Distance or location label formatted for compact metric stats pills
   /// (e.g., `'1.4 mi'` instead of `'1.4 mi away'`).
   String get statsDistanceLabel {
-    final raw = distance.isNotEmpty
-        ? distance
+    final trimmedDistance = distance.trim();
+    final raw = trimmedDistance.isNotEmpty
+        ? trimmedDistance
         : (location.isNotEmpty ? location : 'Location set');
     return DistanceCalculator.stripAwaySuffix(raw);
   }
+
+  /// Sub-label matching [statsDistanceLabel]: `'DISTANCE'` when a mileage
+  /// distance is available, or `'LOCATION'` when falling back to city/location.
+  String get statsDistanceCaption =>
+      distance.trim().isNotEmpty ? 'DISTANCE' : 'LOCATION';
 
   /// Resolved header banner image URL:
   /// 1. Explicit custom [bannerUrl] if set by the artist.

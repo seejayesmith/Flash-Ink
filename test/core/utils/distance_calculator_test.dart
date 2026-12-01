@@ -73,4 +73,19 @@ void main() {
       expect(artist.statsDistanceLabel, 'Location set');
     });
   });
+
+  group('Artist.statsDistanceCaption', () {
+    test('returns DISTANCE when artist has a distance string', () {
+      final artist = createTestArtist(distance: '1.4 mi away');
+      expect(artist.statsDistanceCaption, 'DISTANCE');
+    });
+
+    test('returns LOCATION when distance is empty and falling back to city', () {
+      final artist = createTestArtist(
+        distance: '',
+        location: 'Newberg, OR',
+      );
+      expect(artist.statsDistanceCaption, 'LOCATION');
+    });
+  });
 }

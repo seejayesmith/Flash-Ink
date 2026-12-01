@@ -8,6 +8,7 @@ import '../features/messages/domain/models/message_thread.dart';
 import '../models/artist_dashboard/artist_books_schedule.dart';
 import '../models/artist_dashboard/dashboard_appointment.dart';
 import '../repositories/artist_dashboard_repository.dart';
+import 'booking/chat_cloud_sync.dart';
 import 'booking_sync_service.dart';
 import 'chat_service.dart';
 import 'scheduling/touch_up_eligibility.dart';
@@ -314,13 +315,29 @@ class TouchUpService {
       final alreadyHasMsg =
           existing.messages.any((m) => m.id == receiptMessage.id);
       if (!alreadyHasMsg) {
-        threads[threadIdx] = existing.copyWith(
+        final mergedMessages = MessageThread.mergeMessages(
+          existing.messages,
+          [receiptMessage],
+        );
+        final readNow = DateTime.now();
+        final latestMsgTime = mergedMessages.last.timestamp;
+        final effectiveReadAt =
+            latestMsgTime.isAfter(readNow) ? latestMsgTime : readNow;
+        final updatedThread = existing.copyWith(
           lastMessage: receiptText,
-          lastMessageTime: receiptMessage.timestamp,
+          lastMessageTime: effectiveReadAt,
           clientUnreadCount: 0,
           artistUnreadCount: existing.artistUnreadCount + 1,
-          clientLastReadAt: DateTime.now(),
-          messages: [...existing.messages, receiptMessage],
+          clientLastReadAt: effectiveReadAt,
+          messages: mergedMessages,
+        );
+        threads.removeAt(threadIdx);
+        threads.insert(0, updatedThread);
+        ChatCloudSync.registerPendingLocalRead(
+          updatedThread.id,
+          isArtistView: false,
+          readAt: effectiveReadAt,
+          legacyThreadIds: updatedThread.mergedLegacyIds,
         );
         MessageThread.unreadUpdateNotifier.value++;
       }
@@ -366,7 +383,7 @@ class TouchUpService {
     if (explicitThreadId != null && explicitThreadId.trim().isNotEmpty) {
       return explicitThreadId.trim();
     }
-    final threads = MessageThread.activeThreads;
+    final threads = MessageThread.threadsForClient(clientId);
     for (final t in threads) {
       if (artistId.isNotEmpty && t.artistId.trim() == artistId) {
         return t.id;

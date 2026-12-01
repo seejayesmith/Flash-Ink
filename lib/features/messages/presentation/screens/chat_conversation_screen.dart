@@ -1,5 +1,8 @@
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
@@ -33,6 +36,7 @@ class ChatConversationScreen extends StatefulWidget {
   final List<ClientAppointment>? allAppointmentsOverride;
   final DateTime? nowOverride;
   final TouchUpService? touchUpService;
+  final FirebaseFirestore? firestore;
 
   const ChatConversationScreen({
     super.key,
@@ -42,6 +46,7 @@ class ChatConversationScreen extends StatefulWidget {
     this.allAppointmentsOverride,
     this.nowOverride,
     this.touchUpService,
+    this.firestore,
   });
 
   @override
@@ -56,6 +61,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   late List<ChatMessage> _messages;
   late MessageThread _thread;
   final Map<String, Uint8List> _localAttachmentBytes = {};
+  final Object _openThreadToken = Object();
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _messagesSub;
   bool _isUploadingAttachment = false;
   bool _hasDraftText = false;
 
@@ -64,14 +71,197 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     super.initState();
     _thread = widget.thread;
     _messages = List.from(widget.thread.messages);
+    MessageThread.activeOpenThreadId = _thread.id;
+    MessageThread.activeOpenThreadIsArtistView = widget.isArtistView;
+    MessageThread.activeOpenThreadToken = _openThreadToken;
+
     _messageFocusNode.addListener(_onFocusChange);
     _textController.addListener(_onTextChanged);
+    MessageThread.unreadUpdateNotifier.addListener(_onThreadStoreUpdated);
     ClientAppointment.appointmentsUpdateNotifier
         .addListener(_onAppointmentsUpdated);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      MessageThread.markThreadAsRead(widget.thread.id);
+      if (!mounted) return;
+      BookingSyncService.markThreadAsRead(
+        threadId: _thread.id,
+        isArtistView: widget.isArtistView,
+        legacyThreadIds: _thread.mergedLegacyIds,
+        seenThrough: _latestVisibleTimestamp(),
+        firestore: widget.firestore,
+      );
     });
+    _startThreadMessagesListener(_thread.id);
     _backfillSenderAvatarIfNeeded();
+  }
+
+  DateTime? _latestVisibleTimestamp([List<ChatMessage>? msgs]) {
+    final list = msgs ?? _messages;
+    DateTime? latest;
+    for (final m in list) {
+      if (latest == null || m.timestamp.isAfter(latest)) {
+        latest = m.timestamp;
+      }
+    }
+    return latest;
+  }
+
+  /// Generates a monotonic message timestamp safe under cross-device clock skew:
+  /// if the other participant's device clock was ahead of ours, our reply still
+  /// sorts chronologically after the message we just read.
+  DateTime _nextMonotonicTimestamp() {
+    final now = DateTime.now();
+    final latest = _latestVisibleTimestamp();
+    if (latest != null && !now.isAfter(latest)) {
+      return latest.add(const Duration(milliseconds: 1));
+    }
+    return now;
+  }
+
+  static bool _messagesDiffer(List<ChatMessage> a, List<ChatMessage> b) {
+    if (a.length != b.length) return true;
+    for (int i = 0; i < a.length; i++) {
+      final ma = a[i];
+      final mb = b[i];
+      if (ma.id != mb.id ||
+          ma.text != mb.text ||
+          ma.selectedProposalIndex != mb.selectedProposalIndex ||
+          ma.attachmentUrl != mb.attachmentUrl ||
+          ma.timestamp != mb.timestamp) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void _startThreadMessagesListener(String threadId) {
+    _messagesSub?.cancel();
+    _messagesSub = BookingSyncService.listenToThreadMessages(
+      threadId,
+      firestore: widget.firestore,
+      onMessages: (remoteMsgs) {
+        if (!mounted || remoteMsgs.isEmpty) return;
+        final prevIds = _messages.map((m) => m.id).toSet();
+        final merged = MessageThread.mergeMessages(_messages, remoteMsgs);
+        if (!_messagesDiffer(_messages, merged)) return;
+
+        final hasNewFromOther = remoteMsgs.any(
+          (m) =>
+              !prevIds.contains(m.id) &&
+              (widget.isArtistView ? !m.isFromArtist : m.isFromArtist),
+        );
+        final latest = merged.last;
+        final nextLastTime = latest.timestamp.isAfter(_thread.lastMessageTime)
+            ? latest.timestamp
+            : _thread.lastMessageTime;
+        final nextLastPreview =
+            latest.timestamp.isAfter(_thread.lastMessageTime) ||
+                    _thread.lastMessage.trim().isEmpty
+                ? latest.previewText
+                : _thread.lastMessage;
+        final updated = _thread.copyWith(
+          messages: merged,
+          lastMessage: nextLastPreview,
+          lastMessageTime: nextLastTime,
+        );
+
+        // Sync back into activeThreads so inbox preview & message state stay current.
+        final active = MessageThread.activeThreads;
+        final idx = active.indexWhere(
+          (t) => t.id == updated.id || t.mergedLegacyIds.contains(updated.id),
+        );
+        if (idx != -1) {
+          active[idx] = active[idx].copyWith(
+            messages: merged,
+            lastMessage: nextLastPreview,
+            lastMessageTime: nextLastTime,
+          );
+        }
+
+        final grew = merged.length > _messages.length;
+        setState(() {
+          _thread = updated;
+          _messages = merged;
+        });
+        if (idx != -1) {
+          MessageThread.unreadUpdateNotifier.value++;
+        }
+        if (grew) {
+          _scrollToBottom();
+        }
+        if (hasNewFromOther ||
+            updated.unreadCountFor(isArtistView: widget.isArtistView) > 0) {
+          BookingSyncService.markThreadAsRead(
+            threadId: updated.id,
+            isArtistView: widget.isArtistView,
+            legacyThreadIds: updated.mergedLegacyIds,
+            seenThrough: _latestVisibleTimestamp(merged),
+            firestore: widget.firestore,
+          );
+        }
+      },
+    );
+  }
+
+  void _onThreadStoreUpdated() {
+    if (!mounted) return;
+    final latest = MessageThread.findExistingThread(
+      threadId: _thread.id,
+      clientId: _thread.clientId,
+      artistId: _thread.artistId,
+    );
+    if (latest == null) return;
+
+    final mergedMsgs = MessageThread.mergeMessages(_messages, latest.messages);
+    final grew = mergedMsgs.length > _messages.length;
+    final msgsChanged = _messagesDiffer(_messages, mergedMsgs);
+    final idChanged = latest.id != _thread.id;
+
+    if (idChanged) {
+      MessageThread.activeOpenThreadId = latest.id;
+      MessageThread.activeOpenThreadToken = _openThreadToken;
+      _startThreadMessagesListener(latest.id);
+    }
+
+    if (latest.unreadCountFor(isArtistView: widget.isArtistView) > 0) {
+      BookingSyncService.markThreadAsRead(
+        threadId: latest.id,
+        isArtistView: widget.isArtistView,
+        legacyThreadIds: latest.mergedLegacyIds,
+        seenThrough: _latestVisibleTimestamp(mergedMsgs),
+        firestore: widget.firestore,
+      );
+    }
+
+    void applyUpdate() {
+      if (!mounted) return;
+      final refreshed = MessageThread.findExistingThread(
+            threadId: latest.id,
+            clientId: latest.clientId,
+            artistId: latest.artistId,
+          ) ??
+          latest;
+      setState(() {
+        _thread = refreshed.copyWith(messages: mergedMsgs);
+        _messages = mergedMsgs;
+      });
+      if (grew) {
+        _scrollToBottom();
+      }
+    }
+
+    if (msgsChanged ||
+        idChanged ||
+        latest.artistAvatar != _thread.artistAvatar ||
+        latest.clientAvatar != _thread.clientAvatar ||
+        latest.lastMessage != _thread.lastMessage) {
+      if (WidgetsBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => applyUpdate());
+      } else {
+        applyUpdate();
+      }
+    }
   }
 
   void _onAppointmentsUpdated() {
@@ -85,6 +275,17 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         oldWidget.isArtistView != widget.isArtistView) {
       _thread = widget.thread;
       _messages = List.from(widget.thread.messages);
+      MessageThread.activeOpenThreadId = _thread.id;
+      MessageThread.activeOpenThreadIsArtistView = widget.isArtistView;
+      MessageThread.activeOpenThreadToken = _openThreadToken;
+      _startThreadMessagesListener(_thread.id);
+      BookingSyncService.markThreadAsRead(
+        threadId: _thread.id,
+        isArtistView: widget.isArtistView,
+        legacyThreadIds: _thread.mergedLegacyIds,
+        seenThrough: _latestVisibleTimestamp(),
+        firestore: widget.firestore,
+      );
       _backfillSenderAvatarIfNeeded();
     }
   }
@@ -119,7 +320,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         widget.isArtistView && !UserAvatar.isValidUrl(_thread.artistAvatar);
     if (!needsClientAvatar && !needsArtistAvatar) return;
 
-    final resolvedPhoto = await BookingSyncService.resolveCurrentUserPhotoUrl();
+    final resolvedPhoto = await BookingSyncService.resolveCurrentUserPhotoUrl(
+      firestore: widget.firestore,
+    );
     if (resolvedPhoto.isEmpty || !mounted) return;
 
     final updated = needsClientAvatar
@@ -127,13 +330,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         : _thread.copyWith(artistAvatar: resolvedPhoto);
     _updateActiveThread(updated);
 
-    BookingSyncService.syncChatThreadToCloud(
-      updated,
-      clientId: updated.clientId,
-      artistId: updated.artistId,
-      clientName: updated.clientName,
-      clientAvatar: updated.clientAvatar,
-      artistAvatar: updated.artistAvatar,
+    BookingSyncService.syncChatAvatarOnly(
+      threadId: updated.id,
+      clientAvatar: needsClientAvatar ? resolvedPhoto : null,
+      artistAvatar: needsArtistAvatar ? resolvedPhoto : null,
+      firestore: widget.firestore,
     );
   }
 
@@ -161,6 +362,12 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   @override
   void dispose() {
+    _messagesSub?.cancel();
+    if (identical(MessageThread.activeOpenThreadToken, _openThreadToken)) {
+      MessageThread.activeOpenThreadId = null;
+      MessageThread.activeOpenThreadToken = null;
+    }
+    MessageThread.unreadUpdateNotifier.removeListener(_onThreadStoreUpdated);
     ClientAppointment.appointmentsUpdateNotifier
         .removeListener(_onAppointmentsUpdated);
     _messageFocusNode.removeListener(_onFocusChange);
@@ -178,14 +385,14 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     if (text.isEmpty) return;
 
     final senderId = BookingSyncService.resolveCurrentUid(
-      widget.isArtistView ? widget.thread.artistId : 'client_user',
+      widget.isArtistView ? _thread.artistId : 'client_user',
     );
     final newMessage = ChatMessage(
-      id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
+      id: MessageThread.generateMessageId('msg'),
       senderId: senderId,
-      senderName: widget.isArtistView ? widget.thread.artistName : 'You',
+      senderName: widget.isArtistView ? _thread.artistName : 'You',
       text: text,
-      timestamp: DateTime.now(),
+      timestamp: _nextMonotonicTimestamp(),
       isFromArtist: widget.isArtistView,
     );
 
@@ -193,8 +400,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       _messages.add(newMessage);
     });
     BookingSyncService.appendAndSyncChatMessage(
-      threadId: widget.thread.id,
+      threadId: _thread.id,
       message: newMessage,
+      firestore: widget.firestore,
     );
 
     _textController.clear();
@@ -582,14 +790,14 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     }
 
     setState(() => _isUploadingAttachment = true);
-    final msgId = 'msg_${DateTime.now().millisecondsSinceEpoch}';
+    final msgId = MessageThread.generateMessageId('msg');
     final senderId = BookingSyncService.resolveCurrentUid(
-      widget.isArtistView ? widget.thread.artistId : 'client_user',
+      widget.isArtistView ? _thread.artistId : 'client_user',
     );
     String attachmentUrl;
     try {
       attachmentUrl = await ChatService.uploadChatAttachment(
-        threadId: widget.thread.id,
+        threadId: _thread.id,
         bytes: bytes,
         fileName: fileName,
         contentType: mimeType,
@@ -606,9 +814,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     final newMessage = ChatMessage(
       id: msgId,
       senderId: senderId,
-      senderName: widget.isArtistView ? widget.thread.artistName : 'You',
+      senderName: widget.isArtistView ? _thread.artistName : 'You',
       text: caption,
-      timestamp: DateTime.now(),
+      timestamp: _nextMonotonicTimestamp(),
       isFromArtist: widget.isArtistView,
       type: isImage ? ChatMessageType.image : ChatMessageType.file,
       attachmentUrl: attachmentUrl,
@@ -628,8 +836,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       _messages.add(newMessage);
     });
     BookingSyncService.appendAndSyncChatMessage(
-      threadId: widget.thread.id,
+      threadId: _thread.id,
       message: newMessage,
+      firestore: widget.firestore,
     );
     _scrollToBottom();
   }
@@ -906,11 +1115,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   Text(
                     headerSubtitle,
                     style: GoogleFonts.plusJakartaSans(
-                      color: !widget.isArtistView && widget.thread.isOnline
+                      color: !widget.isArtistView && _thread.isOnline
                           ? const Color(0xFF4ADE80)
                           : AppTheme.navInactive,
                       fontSize: 11,
-                      fontWeight: !widget.isArtistView && widget.thread.isOnline
+                      fontWeight: !widget.isArtistView && _thread.isOnline
                           ? FontWeight.w600
                           : FontWeight.normal,
                     ),
@@ -968,7 +1177,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         child: Column(
           children: [
             // Context Banner (Flash piece or booking)
-            if (widget.thread.flashTitleContext != null)
+            if (_thread.flashTitleContext != null)
               GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onTap: _dismissKeyboard,
@@ -993,7 +1202,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                       ),
                       Expanded(
                         child: Text(
-                          widget.thread.flashTitleContext!,
+                          _thread.flashTitleContext!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.plusJakartaSans(

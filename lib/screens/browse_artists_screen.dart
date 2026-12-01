@@ -9,7 +9,6 @@ import '../models/user.dart';
 import '../providers/app_providers.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
-import '../services/notification_service.dart';
 import '../theme/app_buttons.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -83,7 +82,6 @@ class _BrowseArtistsContent extends ConsumerStatefulWidget {
 class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
   AuthService get _authService =>
       widget.authService ?? ref.read(authServiceProvider);
-  final Map<String, bool> _favoriteOverrides = <String, bool>{};
   String? _lastObservedUid;
   int _activeNavIndex = 0;
 
@@ -96,6 +94,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
 
   // Filter selection state
   bool _filterBooksOpen = false;
+  bool _filterFavorited = false;
   bool _filterQueerArtists = false;
   bool _filterFemale = false;
   bool _filterBipoc = false;
@@ -109,6 +108,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
   bool get _hasActiveFilters =>
       _searchQuery.isNotEmpty ||
       _filterBooksOpen ||
+      _filterFavorited ||
       _filterQueerArtists ||
       _filterFemale ||
       _filterBipoc ||
@@ -121,6 +121,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
   int get _activeFilterCount {
     int count = 0;
     if (_filterBooksOpen) count++;
+    if (_filterFavorited) count++;
     if (_filterQueerArtists) count++;
     if (_filterFemale) count++;
     if (_filterBipoc) count++;
@@ -136,13 +137,17 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
     required List<Artist> source,
     required GeoPointCoords? clientCoords,
     required UserProfile? userProfile,
+    required Set<String> savedArtistIds,
+    required SavedArtistIdsNotifier savedArtistNotifier,
   }) {
     final query = _searchQuery.trim().toLowerCase();
 
     final filtered = source.map((artist) {
-      final favOverride = _favoriteOverrides[artist.id];
-      return favOverride != null
-          ? artist.copyWith(isFavorited: favOverride)
+      final isFavorited = savedArtistIds.contains(artist.id) ||
+          (artist.isFavorited &&
+              !savedArtistNotifier.isExplicitlyRemoved(artist.id));
+      return isFavorited != artist.isFavorited
+          ? artist.copyWith(isFavorited: isFavorited)
           : artist;
     }).where((artist) {
       if (query.isNotEmpty) {
@@ -155,6 +160,9 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
         if (!matchesQuery) return false;
       }
       if (_filterBooksOpen && !artist.isBooksOpen) {
+        return false;
+      }
+      if (_filterFavorited && !artist.isFavorited) {
         return false;
       }
       if (_filterQueerArtists) {
@@ -278,19 +286,12 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
     if (!authenticated || !mounted) return;
 
     final nextFavorited = !targetArtist.isFavorited;
-    setState(() {
-      _favoriteOverrides[targetArtist.id] = nextFavorited;
-    });
 
-    final uid = _authService.currentUser?.uid;
-    if (uid != null && uid.isNotEmpty) {
-      NotificationService.syncFollowedArtist(
-        uid,
-        artistId: targetArtist.id,
-        isFollowed: nextFavorited,
-      );
-    }
+    await ref
+        .read(savedArtistIdsProvider.notifier)
+        .setSaved(targetArtist.id, isSaved: nextFavorited);
 
+    if (!mounted) return;
     FlashSnackBar.showInfo(
       context,
       nextFavorited
@@ -327,11 +328,12 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
     final activeUid = ref.watch(activeUidProvider);
     if (_lastObservedUid != activeUid) {
       _lastObservedUid = activeUid;
-      _favoriteOverrides.clear();
       _userCity = null;
     }
 
     final artistsAsync = ref.watch(artistsWithDistanceProvider);
+    final savedArtistIds = ref.watch(savedArtistIdsProvider);
+    final savedArtistNotifier = ref.read(savedArtistIdsProvider.notifier);
     final userProfile = ref.watch(currentUserProfileProvider).maybeWhen(
           data: (u) => u,
           orElse: () => null,
@@ -404,6 +406,8 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                         source: allArtists,
                         clientCoords: clientCoords,
                         userProfile: userProfile,
+                        savedArtistIds: savedArtistIds,
+                        savedArtistNotifier: savedArtistNotifier,
                       );
 
                       if (displayArtists.isEmpty) {
@@ -670,10 +674,21 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
           ),
           AppGaps.gapSm,
 
-          // Filled Yellow "Queer Artists" Chip with Rainbow Emoji/Icon
+          // Filled Yellow "Favorited" Chip
+          _buildFilledChip(
+            key: const Key('filter_chip_favorited'),
+            icon: _filterFavorited
+                ? Icons.favorite_rounded
+                : Icons.favorite_border_rounded,
+            label: 'Favorited',
+            isActive: _filterFavorited,
+            onTap: () => setState(() => _filterFavorited = !_filterFavorited),
+          ),
+          AppGaps.gapSm,
+
+          // Filled Yellow "Queer Artists" Chip
           _buildFilledChip(
             key: const Key('filter_chip_queer_artists'),
-            emoji: '🌈',
             label: 'Queer Artists',
             isActive: _filterQueerArtists,
             onTap: () => setState(() => _filterQueerArtists = !_filterQueerArtists),
@@ -683,7 +698,6 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
           // Filled Yellow "Female" Chip
           _buildFilledChip(
             key: const Key('filter_chip_female'),
-            emoji: '♀️',
             label: 'Female',
             isActive: _filterFemale,
             onTap: () => setState(() => _filterFemale = !_filterFemale),
@@ -693,7 +707,6 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
           // Filled Yellow "BIPOC" Chip
           _buildFilledChip(
             key: const Key('filter_chip_bipoc'),
-            emoji: '✊🏾',
             label: 'BIPOC',
             isActive: _filterBipoc,
             onTap: () => setState(() => _filterBipoc = !_filterBipoc),
@@ -703,7 +716,6 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
           // Filled Yellow "Silent Appt" Chip
           _buildFilledChip(
             key: const Key('filter_chip_silent_appointment'),
-            emoji: '🤫',
             label: 'Silent Appt',
             isActive: _filterSilentAppointment,
             onTap: () => setState(() => _filterSilentAppointment = !_filterSilentAppointment),
@@ -734,6 +746,8 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
     required bool hasAnyArtistsInDb,
   }) {
     final isFilterEmpty = _hasActiveFilters || hasAnyArtistsInDb;
+    final isFavoritedOnlyEmpty =
+        _filterFavorited && _activeFilterCount == 1 && _searchQuery.trim().isEmpty;
 
     return Center(
       child: Padding(
@@ -755,16 +769,20 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                 border: Border.all(color: const Color(0xFF383B3B)),
               ),
               child: Icon(
-                isFilterEmpty
-                    ? Icons.search_off_rounded
-                    : Icons.auto_awesome_outlined,
+                isFavoritedOnlyEmpty
+                    ? Icons.favorite_border_rounded
+                    : (isFilterEmpty
+                        ? Icons.search_off_rounded
+                        : Icons.auto_awesome_outlined),
                 color: const Color(0xFFEEC200),
                 size: 32,
               ),
             ),
             const SizedBox(height: 16),
             Text(
-              isFilterEmpty ? 'No Artists Found' : 'No Artists Available Yet',
+              isFavoritedOnlyEmpty
+                  ? 'No Favorited Artists Yet'
+                  : (isFilterEmpty ? 'No Artists Found' : 'No Artists Available Yet'),
               style: GoogleFonts.plusJakartaSans(
                 color: const Color(0xFFF9FAFA),
                 fontSize: 18,
@@ -773,9 +791,11 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
             ),
             const SizedBox(height: 8),
             Text(
-              isFilterEmpty
-                  ? 'No artists match your active filter criteria.\nTry clearing or adjusting your filters.'
-                  : 'Onboarded artists will appear here automatically in real time as soon as their profiles go live.',
+              isFavoritedOnlyEmpty
+                  ? 'Tap the heart on any artist card to save them to your favorites and filter them here.'
+                  : (isFilterEmpty
+                      ? 'No artists match your active filter criteria.\nTry clearing or adjusting your filters.'
+                      : 'Onboarded artists will appear here automatically in real time as soon as their profiles go live.'),
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 color: const Color(0xFF919696),
@@ -799,6 +819,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                     _searchController.clear();
                     _searchQuery = '';
                     _filterBooksOpen = false;
+                    _filterFavorited = false;
                     _filterQueerArtists = false;
                     _filterFemale = false;
                     _filterBipoc = false;
@@ -828,6 +849,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
   /// Solid matte dark sheet modal for advanced filtering
   void _showFilterModal() {
     bool tempBooksOpen = _filterBooksOpen;
+    bool tempFavorited = _filterFavorited;
     bool tempQueerArtists = _filterQueerArtists;
     bool tempFemale = _filterFemale;
     bool tempBipoc = _filterBipoc;
@@ -908,6 +930,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                           onPressed: () {
                             setModalState(() {
                               tempBooksOpen = false;
+                              tempFavorited = false;
                               tempQueerArtists = false;
                               tempFemale = false;
                               tempBipoc = false;
@@ -1012,7 +1035,14 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                     ),
                     const SizedBox(height: 8),
                     _buildModalSwitchTile(
-                      emoji: '🌈',
+                      icon: Icons.favorite_rounded,
+                      title: 'Favorited Artists Only',
+                      subtitle: 'Show only artists you have favorited',
+                      value: tempFavorited,
+                      onChanged: (val) => setModalState(() => tempFavorited = val),
+                    ),
+                    const SizedBox(height: 8),
+                    _buildModalSwitchTile(
                       title: 'Queer & LGBTQ+ Artists',
                       subtitle: 'Highlight LGBTQ+ community artists',
                       value: tempQueerArtists,
@@ -1020,7 +1050,6 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                     ),
                     const SizedBox(height: 8),
                     _buildModalSwitchTile(
-                      emoji: '♀️',
                       title: 'Female Artists',
                       subtitle: 'Highlight female and women-owned artists',
                       value: tempFemale,
@@ -1028,7 +1057,6 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                     ),
                     const SizedBox(height: 8),
                     _buildModalSwitchTile(
-                      emoji: '✊🏾',
                       title: 'BIPOC Artists',
                       subtitle: 'Black, Indigenous, & People of Color artists',
                       value: tempBipoc,
@@ -1036,7 +1064,6 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                     ),
                     const SizedBox(height: 8),
                     _buildModalSwitchTile(
-                      emoji: '🤫',
                       title: 'Silent Appointments',
                       subtitle: 'Artists offering quiet, low-interaction sessions',
                       value: tempSilentAppointment,
@@ -1077,7 +1104,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                         Text(
                           tempMaxDeposit >= 200 ? 'Any' : '\$${tempMaxDeposit.round()}',
                           style: GoogleFonts.plusJakartaSans(
-                            color: const Color(0xFFEEC200),
+                            color: const Color(0xFFF9FAFA),
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
                           ),
@@ -1115,7 +1142,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                         Text(
                           tempMaxPrice >= 800 ? 'Any' : '\$${tempMaxPrice.round()}',
                           style: GoogleFonts.plusJakartaSans(
-                            color: const Color(0xFFEEC200),
+                            color: const Color(0xFFF9FAFA),
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
                           ),
@@ -1148,6 +1175,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                       onPressed: () {
                         setState(() {
                           _filterBooksOpen = tempBooksOpen;
+                          _filterFavorited = tempFavorited;
                           _filterQueerArtists = tempQueerArtists;
                           _filterFemale = tempFemale;
                           _filterBipoc = tempBipoc;
@@ -1338,7 +1366,6 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
 
   static Widget _buildModalSwitchTile({
     IconData? icon,
-    String? emoji,
     required String title,
     required String subtitle,
     required bool value,
@@ -1361,10 +1388,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
           ),
           child: Row(
             children: [
-              if (emoji != null) ...[
-                Text(emoji, style: const TextStyle(fontSize: 18)),
-                const SizedBox(width: 12),
-              ] else if (icon != null) ...[
+              if (icon != null) ...[
                 Icon(
                   icon,
                   size: 20,
@@ -1453,7 +1477,6 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
   Widget _buildFilledChip({
     Key? key,
     IconData? icon,
-    String? emoji,
     required String label,
     required bool isActive,
     required VoidCallback onTap,
@@ -1474,10 +1497,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (emoji != null) ...[
-              Text(emoji, style: const TextStyle(fontSize: 14)),
-              const SizedBox(width: 6),
-            ] else if (icon != null) ...[
+            if (icon != null) ...[
               Icon(
                 icon,
                 size: 16,

@@ -218,7 +218,9 @@ class _BooksOpenOptionsModalState extends State<BooksOpenOptionsModal> {
             borderSideColor: const Color(0xFF38BDF8).withAlpha(120),
             onTap: () {
               Navigator.pop(context);
-              ArtistDashboardRepository.openBooksPublicly();
+              ArtistDashboardRepository.openBooksPublicly(
+                notifyWaitlist: _notifyWaitlistOnPublic,
+              );
               widget.onPublicOpenSelected();
             },
           ),

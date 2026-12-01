@@ -126,22 +126,47 @@ void main() {
       expect(find.descendant(of: scrollFinder, matching: ctaFinder), findsOneWidget);
     });
 
-    testWidgets('ClientAestheticsScreen: CTA is inline inside SingleChildScrollView (Option C)', (tester) async {
+    testWidgets('ClientAestheticsScreen: matches onboarding visual card grid with pinned bottom CTA', (tester) async {
+      tester.view.physicalSize = const Size(430, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      List<String>? savedResult;
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
           home: ClientAestheticsScreen(
-            initialAesthetics: ['blackwork', 'fine_line'],
+            initialAesthetics: const ['blackwork', 'fine_line'],
+            onSave: (selected) async {
+              savedResult = selected;
+            },
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      final scrollFinder = find.byType(SingleChildScrollView);
+      final scrollFinder = find.byType(CustomScrollView);
       expect(scrollFinder, findsOneWidget);
 
+      // Verify onboarding-style visual cards render with pre-selected checkmarks
+      expect(find.text('Choose your aesthetics'), findsOneWidget);
+      expect(find.text('TRADITIONAL'), findsOneWidget);
+      expect(find.text('FINE LINE'), findsOneWidget);
+      expect(find.text('BLACKWORK'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+
+      // CTA is pinned outside CustomScrollView (matching onboarding AestheticsSelectionScreen)
       final ctaFinder = find.byKey(const Key('account_save_aesthetics_button'));
       expect(ctaFinder, findsOneWidget);
-      expect(find.descendant(of: scrollFinder, matching: ctaFinder), findsOneWidget);
+      expect(find.descendant(of: scrollFinder, matching: ctaFinder), findsNothing);
+
+      // Toggle an additional aesthetic card and save
+      await tester.tap(find.byKey(const Key('client_aesthetic_card_traditional')));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.check_circle), findsNWidgets(3));
+
+      await tester.tap(ctaFinder);
+      await tester.pumpAndSettle();
+      expect(savedResult, equals(['blackwork', 'fineline', 'traditional']));
     });
 
     testWidgets('ArtistEditProfileScreen: CTA is inline inside SingleChildScrollView (Option C)', (tester) async {

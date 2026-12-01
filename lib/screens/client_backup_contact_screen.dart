@@ -395,10 +395,10 @@ class _ClientBackupContactScreenState extends State<ClientBackupContactScreen> {
         ? 'Add a backup email'
         : (_awaitingOtp ? 'Enter verification code' : 'Add a backup phone');
     final String subtitleText = isEmailMode
-        ? 'Recover your account anytime and receive booking receipts—no extra password needed.'
+        ? 'Recover your account anytime and receive booking receipts—no extra password needed'
         : (_awaitingOtp
-            ? 'Enter the 6-digit code sent to ${_pendingDisplayPhone ?? _pendingPhoneE164 ?? 'your phone'}.'
-            : 'Add a phone number to protect your account and get SMS appointment reminders.');
+            ? 'Enter the 6-digit code sent to ${_pendingDisplayPhone ?? _pendingPhoneE164 ?? 'your phone'}'
+            : 'Add a phone number to protect your account and get SMS appointment reminders');
 
     return PinnedBottomActionScaffold(
       backgroundColor: const Color(0xFF121414),

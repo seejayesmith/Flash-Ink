@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flash_ink/core/mock/mock_data_config.dart';
 import 'package:flash_ink/models/artist.dart';
+import 'package:flash_ink/models/user.dart';
+import 'package:flash_ink/providers/app_providers.dart';
 import 'package:flash_ink/screens/browse_artists_screen.dart';
 
 void main() {
@@ -48,6 +51,7 @@ void main() {
       expect(find.text('Sort by'), findsOneWidget);
       expect(find.text('Filters'), findsOneWidget);
       expect(find.text('Books Open'), findsOneWidget);
+      expect(find.text('Favorited'), findsOneWidget);
       expect(find.text('Queer Artists'), findsOneWidget);
       expect(find.text('Female'), findsOneWidget);
       expect(find.text('BIPOC'), findsOneWidget);
@@ -79,10 +83,15 @@ void main() {
       expect(find.text('Fine Line'), findsOneWidget);
       expect(find.text('AVAILABILITY & IDENTITY'), findsOneWidget);
       expect(find.text('Books Open Only'), findsOneWidget);
+      expect(find.text('Favorited Artists Only'), findsOneWidget);
       expect(find.text('Queer & LGBTQ+ Artists'), findsOneWidget);
       expect(find.text('Female Artists'), findsOneWidget);
       expect(find.text('BIPOC Artists'), findsOneWidget);
       expect(find.text('Silent Appointments'), findsOneWidget);
+      expect(find.text('🌈'), findsNothing);
+      expect(find.text('♀️'), findsNothing);
+      expect(find.text('✊🏾'), findsNothing);
+      expect(find.text('🤫'), findsNothing);
       expect(find.text('Nearby (Local Artists)'), findsOneWidget);
       expect(find.text('PRICING & DEPOSIT'), findsOneWidget);
       expect(find.text('Apply Filters'), findsOneWidget);
@@ -251,13 +260,98 @@ void main() {
       await tester.tap(find.byKey(const Key('filter_chip_bipoc')));
       await tester.pumpAndSettle();
 
-      // Tap Silent Appt filter chip
-      await tester.tap(find.byKey(const Key('filter_chip_silent_appointment')));
+      // Tap Silent Appt filter chip (scroll chip carousel if needed)
+      final silentChip = find.byKey(const Key('filter_chip_silent_appointment'));
+      await tester.ensureVisible(silentChip);
+      await tester.pumpAndSettle();
+      await tester.tap(silentChip);
       await tester.pumpAndSettle();
 
       // Silent Appt artists: Oddmaree, Elena Surova, Marcus Vex.
       expect(find.text('Oddmaree'), findsOneWidget);
     });
+
+    testWidgets(
+      'Tapping Favorited chip with no favorites shows empty state and Reset Filters restores feed',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: BrowseArtistsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Oddmaree'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('filter_chip_favorited')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('No Favorited Artists Yet'), findsOneWidget);
+        expect(find.text('Filters (1)'), findsOneWidget);
+        expect(find.text('Reset Filters'), findsOneWidget);
+
+        await tester.tap(find.text('Reset Filters'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Oddmaree'), findsOneWidget);
+        expect(find.text('Filters'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Favorited filter hydrates from persisted followedArtistIds and filters feed via chip and modal',
+      (tester) async {
+        final targetArtist = Artist.mockArtists[1]; // Kian Forreal
+        final profile = UserProfile(
+          uid: 'client_123',
+          email: 'client@example.com',
+          createdAt: DateTime(2026, 1, 1),
+          followedArtistIds: [targetArtist.id],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              activeUidProvider.overrideWithValue(profile.uid),
+              currentUserProfileProvider.overrideWith(
+                (ref) => Stream<UserProfile?>.value(profile),
+              ),
+            ],
+            child: const MaterialApp(
+              home: BrowseArtistsScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Initially Oddmaree is the top card
+        expect(find.text('Oddmaree'), findsOneWidget);
+
+        // Tap Favorited chip -> only persisted followed artist (Kian Forreal) matches
+        await tester.tap(find.byKey(const Key('filter_chip_favorited')));
+        await tester.pumpAndSettle();
+
+        expect(find.text(targetArtist.name), findsOneWidget);
+        expect(find.text('Oddmaree'), findsNothing);
+        expect(find.text('Filters (1)'), findsOneWidget);
+
+        // Open Filters modal and toggle Favorited Artists Only off
+        await tester.tap(find.byKey(const Key('filters_chip')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Favorited Artists Only'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Apply Filters'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Apply Filters'));
+        await tester.pumpAndSettle();
+
+        // All artists restored
+        expect(find.text('Oddmaree'), findsOneWidget);
+        expect(find.text('Filters'), findsOneWidget);
+      },
+    );
   });
 
   group('SnappingScrollPhysics Tests', () {

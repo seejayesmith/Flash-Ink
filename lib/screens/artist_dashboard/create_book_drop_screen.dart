@@ -5,6 +5,7 @@ import '../../models/artist.dart';
 import '../../models/artist_dashboard/book_drop.dart';
 import '../../repositories/artist_dashboard_repository.dart';
 import '../../models/waitlist_entry.dart';
+import '../../services/booking_sync_service.dart';
 import '../../services/stripe_service.dart';
 import '../../theme/app_buttons.dart';
 import '../../theme/app_radius.dart';
@@ -185,10 +186,11 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
     ArtistDashboardRepository.isPaused = false;
     ArtistDashboardRepository.bookingMode = BookingMode.drops;
     ArtistDashboardRepository.currentBookDrop = newDrop;
-    ArtistDashboardRepository.booksSchedule = ArtistDashboardRepository.booksSchedule.copyWith(
+    final updatedSchedule = ArtistDashboardRepository.booksSchedule.copyWith(
       isBooksOpen: _launchImmediately,
       isEarlyAccessOnly: _enableEarlyAccess && _launchImmediately,
       earlyAccessEndsAt: newDrop.earlyAccessEndsAt,
+      clearEarlyAccessEndsAt: !_enableEarlyAccess,
       earlyAccessHours: _earlyAccessHours,
       startTime: _startTime,
       endTime: _endTime,
@@ -200,7 +202,25 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
     );
 
     if (_enableEarlyAccess && _launchImmediately) {
-      ArtistDashboardRepository.sendEarlyAccessToWaitlist(hours: _earlyAccessHours);
+      ArtistDashboardRepository.booksSchedule = updatedSchedule;
+      ArtistDashboardRepository.sendEarlyAccessToWaitlist(
+        hours: _earlyAccessHours,
+        artistId: widget.artist?.id,
+      );
+    } else if (_launchImmediately) {
+      ArtistDashboardRepository.booksSchedule = updatedSchedule;
+      ArtistDashboardRepository.openBooksPublicly(artistId: widget.artist?.id);
+    } else {
+      final resolvedArtistId =
+          widget.artist?.id ?? BookingSyncService.resolveCurrentUid('');
+      if (resolvedArtistId.isNotEmpty) {
+        ArtistDashboardRepository.updateBooksSchedule(
+          updatedSchedule,
+          artistId: resolvedArtistId,
+        );
+      } else {
+        ArtistDashboardRepository.booksSchedule = updatedSchedule;
+      }
     }
 
     setState(() {

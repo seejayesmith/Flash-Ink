@@ -19,6 +19,7 @@ class ArtistBooksSchedule {
   final bool isEarlyAccessOnly;
   final DateTime? earlyAccessEndsAt;
   final int earlyAccessHours;
+  final bool notifyWaitlistOnPublic;
   final DateTime bookingWindowStart;
   final DateTime bookingWindowEnd;
   final bool hasBookingWindow; // false = Always Open (no date limit)
@@ -50,6 +51,7 @@ class ArtistBooksSchedule {
     this.isEarlyAccessOnly = false,
     this.earlyAccessEndsAt,
     this.earlyAccessHours = 24,
+    this.notifyWaitlistOnPublic = true,
     required this.bookingWindowStart,
     required this.bookingWindowEnd,
     this.hasBookingWindow = true,
@@ -215,6 +217,7 @@ class ArtistBooksSchedule {
     DateTime? earlyAccessEndsAt,
     bool clearEarlyAccessEndsAt = false,
     int? earlyAccessHours,
+    bool? notifyWaitlistOnPublic,
     DateTime? bookingWindowStart,
     DateTime? bookingWindowEnd,
     bool? hasBookingWindow,
@@ -249,6 +252,8 @@ class ArtistBooksSchedule {
           ? null
           : (earlyAccessEndsAt ?? this.earlyAccessEndsAt),
       earlyAccessHours: earlyAccessHours ?? this.earlyAccessHours,
+      notifyWaitlistOnPublic:
+          notifyWaitlistOnPublic ?? this.notifyWaitlistOnPublic,
       bookingWindowStart: bookingWindowStart ?? this.bookingWindowStart,
       bookingWindowEnd: bookingWindowEnd ?? this.bookingWindowEnd,
       hasBookingWindow: hasBookingWindow ?? this.hasBookingWindow,
@@ -288,6 +293,7 @@ class ArtistBooksSchedule {
       'isEarlyAccessOnly': isEarlyAccessOnly,
       'earlyAccessEndsAt': earlyAccessEndsAt?.toIso8601String(),
       'earlyAccessHours': earlyAccessHours,
+      'notifyWaitlistOnPublic': notifyWaitlistOnPublic,
       'bookingWindowStart': bookingWindowStart.toIso8601String(),
       'bookingWindowEnd': bookingWindowEnd.toIso8601String(),
       'hasBookingWindow': hasBookingWindow,
@@ -329,6 +335,7 @@ class ArtistBooksSchedule {
           ? DateTime.tryParse(map['earlyAccessEndsAt'] as String)
           : null,
       earlyAccessHours: (map['earlyAccessHours'] as num?)?.toInt() ?? 24,
+      notifyWaitlistOnPublic: map['notifyWaitlistOnPublic'] as bool? ?? true,
       bookingWindowStart: map['bookingWindowStart'] != null
           ? DateTime.tryParse(map['bookingWindowStart'] as String) ??
               DateTime(2026, 10, 1)

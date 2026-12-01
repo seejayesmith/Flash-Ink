@@ -6,6 +6,7 @@ import '../theme/app_buttons.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import 'flash_image.dart';
+import 'flash_status_badge.dart';
 import 'adaptive_glass_container.dart';
 import 'animated_favorite_button.dart';
 import 'guest_auth_prompt_bottom_sheet.dart';
@@ -277,12 +278,19 @@ class FlashCard extends StatelessWidget {
               ),
             ),
 
-            // Top-Left: Availability Status Badge
-            Positioned(
-              top: 12,
-              left: 12,
-              child: _buildStatusBadge(),
-            ),
+            // Top-Left: Edition / Claimed Badge (shown for 1 of 1 and Claimed pieces only)
+            if (FlashStatusBadge.shouldShow(
+              isClaimed: flash.isClaimed,
+              isExclusive: flash.isExclusive,
+            ))
+              Positioned(
+                top: 12,
+                left: 12,
+                child: FlashStatusBadge(
+                  isClaimed: flash.isClaimed,
+                  isExclusive: flash.isExclusive,
+                ),
+              ),
 
             // Top-Right: Quick Favorite Button
             Positioned(
@@ -308,71 +316,6 @@ class FlashCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  /// Status badge overlay: AVAILABLE, CLAIMED, REPEATABLE
-  Widget _buildStatusBadge() {
-    Color bg;
-    Color border;
-    Color text;
-    String label;
-    IconData icon;
-
-    switch (flash.status) {
-      case FlashStatus.claimed:
-        bg = const Color(0xFF261919).withAlpha(230);
-        border = const Color(0xFF7A3535);
-        text = const Color(0xFFF87171);
-        label = 'CLAIMED (1/1)';
-        icon = Icons.lock_outline;
-        break;
-      case FlashStatus.repeatable:
-        bg = const Color(0xFF15222E).withAlpha(230);
-        border = const Color(0xFF2B5B84);
-        text = const Color(0xFF38BDF8);
-        label = 'REPEATABLE';
-        icon = Icons.all_inclusive;
-        break;
-      case FlashStatus.available:
-        bg = const Color(0xFF1A2218).withAlpha(230);
-        border = const Color(0xFF436938);
-        text = const Color(0xFF4ADE80);
-        label = flash.isExclusive ? 'EXCLUSIVE' : 'AVAILABLE';
-        icon = Icons.check_circle_outline;
-        break;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-        border: Border.all(color: border, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(80),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: text),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: GoogleFonts.plusJakartaSans(
-              color: text,
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.6,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -575,25 +518,15 @@ void showFlashBookingSheet(
                           ],
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1A2218),
-                          borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                          border: Border.all(color: const Color(0xFF436938)),
+                      if (FlashStatusBadge.shouldShow(
+                        isClaimed: flash.isClaimed,
+                        isExclusive: flash.isExclusive,
+                      ))
+                        FlashStatusBadge(
+                          isClaimed: flash.isClaimed,
+                          isExclusive: flash.isExclusive,
+                          compact: true,
                         ),
-                        child: Text(
-                          flash.isClaimed
-                              ? 'CLAIMED'
-                              : (flash.isExclusive ? 'EXCLUSIVE' : flash.status.label.toUpperCase()),
-                          style: GoogleFonts.plusJakartaSans(
-                            color: const Color(0xFF4ADE80),
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 16),

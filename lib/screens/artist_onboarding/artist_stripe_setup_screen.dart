@@ -219,7 +219,7 @@ class _ArtistStripeSetupScreenState extends State<ArtistStripeSetupScreen>
       skipText: 'Skip',
       title: 'Connect Stripe\nto get paid',
       subtitle:
-          'Link an existing Stripe account or create a new one so clients can securely pay booking deposits.',
+          'Link an existing Stripe account or create a new one so clients can securely pay booking deposits',
       backgroundOverlay:
           const TattooBackgroundWrapper(child: SizedBox.expand()),
       bottomBar: Column(

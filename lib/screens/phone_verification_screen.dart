@@ -450,7 +450,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
               ),
               AppGaps.gapSm,
               Text(
-                'We\'ve sent a 6-digit verification code to ${widget.phoneNumber}.',
+                'We\'ve sent a 6-digit verification code to ${widget.phoneNumber}',
                 style: GoogleFonts.plusJakartaSans(
                   color: const Color(0xFF919696),
                   fontSize: 15,

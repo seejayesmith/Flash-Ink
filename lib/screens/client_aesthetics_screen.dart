@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_buttons.dart';
+import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
-import '../widgets/adaptive_glass_container.dart';
+import '../widgets/aesthetic_style_grid.dart';
 import '../widgets/flash_glass_app_bar.dart';
-import '../widgets/pinned_bottom_action_scaffold.dart';
 
 class ClientAestheticsScreen extends StatefulWidget {
   final List<String> initialAesthetics;
@@ -23,30 +24,40 @@ class _ClientAestheticsScreenState extends State<ClientAestheticsScreen> {
   late final List<String> _selectedAesthetics;
   bool _isSaving = false;
 
-  final List<Map<String, dynamic>> _availableStyles = const [
-    {'id': 'traditional', 'label': 'Traditional', 'icon': Icons.anchor},
-    {'id': 'fineline', 'label': 'Fine Line', 'icon': Icons.gesture},
-    {'id': 'japanese', 'label': 'Japanese', 'icon': Icons.water},
-    {'id': 'blackwork', 'label': 'Blackwork', 'icon': Icons.contrast},
-    {'id': 'watercolor', 'label': 'Watercolor', 'icon': Icons.palette_outlined},
-    {'id': 'realism', 'label': 'Realism', 'icon': Icons.visibility_outlined},
-    {'id': 'neotraditional', 'label': 'Neo-Traditional', 'icon': Icons.auto_awesome_outlined},
-  ];
-
   @override
   void initState() {
     super.initState();
-    _selectedAesthetics = List<String>.from(widget.initialAesthetics);
+    final validIds = kClientAestheticOptions.map((o) => o.id).toSet();
+    final normalized = <String>[];
+    for (final raw in widget.initialAesthetics) {
+      final id = normalizeAestheticId(raw);
+      if (validIds.contains(id) && !normalized.contains(id)) {
+        normalized.add(id);
+      }
+    }
+    _selectedAesthetics = normalized;
+  }
+
+  void _toggleAesthetic(String id) {
+    setState(() {
+      if (_selectedAesthetics.contains(id)) {
+        _selectedAesthetics.remove(id);
+      } else {
+        _selectedAesthetics.add(id);
+      }
+    });
   }
 
   Future<void> _handleSave() async {
+    if (_selectedAesthetics.isEmpty) return;
     setState(() => _isSaving = true);
     try {
+      final result = List<String>.from(_selectedAesthetics);
       if (widget.onSave != null) {
-        await widget.onSave!(_selectedAesthetics);
+        await widget.onSave!(result);
       }
       if (mounted) {
-        Navigator.pop(context, _selectedAesthetics);
+        Navigator.pop(context, result);
       }
     } finally {
       if (mounted) {
@@ -57,11 +68,17 @@ class _ClientAestheticsScreenState extends State<ClientAestheticsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return PinnedBottomActionScaffold(
-      backgroundColor: const Color(0xFF121414),
+    return Scaffold(
+      backgroundColor: Colors.black,
       extendBodyBehindAppBar: true,
-      inlineCTA: true,
+      resizeToAvoidBottomInset: false,
       appBar: FlashGlassAppBar(
+        leading: IconButton(
+          key: const Key('client_aesthetics_back_button'),
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back, color: Color(0xFFF9FAFA)),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
         title: Text(
           'Aesthetic Preferences',
           style: GoogleFonts.plusJakartaSans(
@@ -71,85 +88,143 @@ class _ClientAestheticsScreenState extends State<ClientAestheticsScreen> {
           ),
         ),
       ),
-      ctaKey: const Key('account_save_aesthetics_button'),
-      ctaText: 'Save Aesthetics',
-      onCtaPressed: _handleSave,
-      isCtaLoading: _isSaving,
-      child: AdaptiveGlassContainer(
-                useGradient: false,
-                borderRadius: 20.0,
-                padding: const EdgeInsets.all(20.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Select Your Aesthetics',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: AppTheme.textPrimary,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
+      body: Stack(
+        children: [
+          // Background subtle tattoo texture matching onboarding aesthetics selection
+          Positioned(
+            top: 0,
+            left: 0,
+            width: MediaQuery.sizeOf(context).width,
+            height: MediaQuery.sizeOf(context).height,
+            child: Image.asset(
+              'assets/images/tattoo_setup.png',
+              fit: BoxFit.cover,
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            width: MediaQuery.sizeOf(context).width,
+            height: MediaQuery.sizeOf(context).height,
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withAlpha(235),
+                    Colors.black.withAlpha(160),
+                    Colors.black.withAlpha(160),
+                    Colors.black.withAlpha(220),
+                  ],
+                  stops: const [0.0, 0.25, 0.60, 1.0],
+                ),
+              ),
+            ),
+          ),
+          Column(
+            children: [
+              SizedBox(
+                height: MediaQuery.paddingOf(context).top + kToolbarHeight,
+              ),
+              Expanded(
+                child: CustomScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.screenMargin,
+                        AppSpacing.headerTop,
+                        AppSpacing.screenMargin,
+                        AppSpacing.headerContentGap,
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Tailors your flash recommendations and artist matching.',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: const Color(0xFF919696),
-                        fontSize: 13,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: _availableStyles.map((style) {
-                        final id = style['id'] as String;
-                        final isSelected = _selectedAesthetics.contains(id);
-                        return ChoiceChip(
-                          label: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                style['icon'] as IconData,
-                                size: 16,
-                                color: isSelected ? AppTheme.onyxBackground : AppTheme.gold,
+                      sliver: SliverToBoxAdapter(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Choose your aesthetics',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: const Color(0xFFF9FAFA),
+                                fontSize: 34,
+                                fontWeight: FontWeight.w800,
+                                height: 1.15,
                               ),
-                              const SizedBox(width: 8),
-                              Text(style['label'] as String),
-                            ],
-                          ),
-                          selected: isSelected,
-                          selectedColor: AppTheme.gold,
-                          backgroundColor: const Color(0xFF141616),
-                          labelStyle: GoogleFonts.plusJakartaSans(
-                            color: isSelected ? AppTheme.onyxBackground : AppTheme.textPrimary,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                          side: BorderSide(
-                            color: isSelected ? AppTheme.gold : AppTheme.darkBorder,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                _selectedAesthetics.add(id);
-                              } else {
-                                if (_selectedAesthetics.length > 1) {
-                                  _selectedAesthetics.remove(id);
-                                }
-                              }
-                            });
+                            ),
+                            AppGaps.headerTitleSubtitle,
+                            Text(
+                              'Select styles to curate your personalized feed and artist recommendations',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: const Color(0xFF919696),
+                                fontSize: 15,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.screenMargin,
+                        0,
+                        AppSpacing.screenMargin,
+                        AppSpacing.spaceLg,
+                      ),
+                      sliver: SliverGrid(
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: AppSpacing.spaceMd,
+                          mainAxisSpacing: AppSpacing.spaceMd,
+                          childAspectRatio: 0.82,
+                        ),
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) {
+                            final option = kClientAestheticOptions[index];
+                            final isSelected =
+                                _selectedAesthetics.contains(option.id);
+
+                            return AestheticStyleCard(
+                              key: Key('client_aesthetic_card_${option.id}'),
+                              option: option,
+                              isSelected: isSelected,
+                              onTap: () => _toggleAesthetic(option.id),
+                            );
                           },
-                        );
-                      }).toList(),
+                          childCount: kClientAestheticOptions.length,
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.screenMargin,
+                  12,
+                  AppSpacing.screenMargin,
+                  MediaQuery.paddingOf(context).bottom +
+                      AppSpacing.ctaBottomPadding,
+                ),
+                child: AppButtons.primaryCTA(
+                  key: const Key('account_save_aesthetics_button'),
+                  isLoading: _isSaving,
+                  onPressed:
+                      _selectedAesthetics.isEmpty ? null : _handleSave,
+                  text: 'Save Aesthetics',
+                  backgroundColor: _selectedAesthetics.isEmpty
+                      ? const Color(0xFF4D5252)
+                      : const Color(0xFFEEC200),
+                  foregroundColor: _selectedAesthetics.isEmpty
+                      ? const Color(0xFF919696)
+                      : const Color(0xFF121414),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
