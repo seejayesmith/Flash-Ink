@@ -7,6 +7,7 @@ import '../providers/app_providers.dart';
 import '../services/username_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/adaptive_glass_container.dart';
+import '../widgets/app_underlined_field.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../widgets/pinned_bottom_action_scaffold.dart';
 import '../widgets/username_input_formatter.dart';
@@ -177,15 +178,7 @@ class _ClientEditProfileScreenState extends State<ClientEditProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Username (@handle)',
-              style: GoogleFonts.plusJakartaSans(
-                color: const Color(0xFF919696),
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
+            const AppFieldLabel('Username (@handle)'),
             TextField(
               key: const Key('account_edit_username_input'),
               controller: _usernameController,
@@ -195,23 +188,14 @@ class _ClientEditProfileScreenState extends State<ClientEditProfileScreen> {
                   setState(() => _usernameError = null);
                 }
               },
-              style: GoogleFonts.plusJakartaSans(color: AppTheme.textPrimary),
-              decoration: InputDecoration(
+              style: GoogleFonts.plusJakartaSans(
+                color: AppTheme.textPrimary,
+                fontSize: 15,
+              ),
+              decoration: AppInputDecoration.underlined(
                 prefixText: '@',
-                prefixStyle: GoogleFonts.plusJakartaSans(color: AppTheme.gold),
-                filled: true,
-                fillColor: const Color(0xFF141616),
                 hintText: 'yourhandle',
-                hintStyle: const TextStyle(color: Color(0xFF4D5252)),
                 errorText: _usernameError,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppTheme.darkBorder),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppTheme.gold),
-                ),
               ),
             ),
           ],

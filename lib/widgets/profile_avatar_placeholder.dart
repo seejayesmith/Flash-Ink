@@ -154,27 +154,122 @@ class ProfileAvatarPlaceholder extends StatelessWidget {
     final bool hasImage = imageBytes != null || hasUrl;
 
     if (!hasImage) {
-      return GestureDetector(
+      return Semantics(
+        container: true,
+        button: true,
+        label: 'Add profile photo',
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: SizedBox(
+            width: dashedRingDiameter,
+            height: dashedRingDiameter,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Outer dashed circular ring
+                CustomPaint(
+                  size: Size(dashedRingDiameter, dashedRingDiameter),
+                  painter: const DashedCirclePainter(
+                    color: Color(0xFF383C3C),
+                    strokeWidth: 1.5,
+                    dashLength: 6.0,
+                    gapLength: 5.0,
+                  ),
+                ),
+
+                // Inner avatar circle with camera icon placeholder
+                Container(
+                  width: diameter,
+                  height: diameter,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFF1E2020),
+                    border: Border.all(
+                      color: const Color(0xFF333737),
+                      width: 2.0,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(60),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.camera_alt_outlined,
+                    size: 56,
+                    color: Color(0xFF8C9191),
+                  ),
+                ),
+
+                // Plus (+) circular badge
+                Positioned(
+                  bottom: 8,
+                  right: 8,
+                  child: Semantics(
+                    container: true,
+                    button: true,
+                    label: 'Upload profile photo',
+                    child: GestureDetector(
+                      onTap: onBadgeTap ?? onTap,
+                      behavior: HitTestBehavior.opaque,
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: AppTheme.gold,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: const Color(0xFF121414),
+                                width: 3.0,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withAlpha(120),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.add,
+                              color: Color(0xFF121414),
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Photo is selected: clean circular preview with solid border and edit badge
+    return Semantics(
+      container: true,
+      button: true,
+      label: 'Change profile photo',
+      child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: SizedBox(
-          width: dashedRingDiameter,
-          height: dashedRingDiameter,
+          width: diameter + 20,
+          height: diameter + 20,
           child: Stack(
             alignment: Alignment.center,
             children: [
-              // Outer dashed circular ring
-              CustomPaint(
-                size: Size(dashedRingDiameter, dashedRingDiameter),
-                painter: const DashedCirclePainter(
-                  color: Color(0xFF383C3C),
-                  strokeWidth: 1.5,
-                  dashLength: 6.0,
-                  gapLength: 5.0,
-                ),
-              ),
-
-              // Inner avatar circle with camera icon placeholder
               Container(
                 width: diameter,
                 height: diameter,
@@ -182,146 +277,85 @@ class ProfileAvatarPlaceholder extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: const Color(0xFF1E2020),
                   border: Border.all(
-                    color: const Color(0xFF333737),
-                    width: 2.0,
+                    color: AppTheme.gold,
+                    width: 2.5,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withAlpha(60),
+                      color: AppTheme.gold.withAlpha(40),
                       blurRadius: 16,
+                      spreadRadius: 2,
+                    ),
+                    BoxShadow(
+                      color: Colors.black.withAlpha(140),
+                      blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
                   ],
                 ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.camera_alt_outlined,
-                  size: 56,
-                  color: Color(0xFF8C9191),
+                child: ClipOval(
+                  child: imageBytes != null
+                      ? Image.memory(
+                          imageBytes!,
+                          width: diameter,
+                          height: diameter,
+                          fit: BoxFit.cover,
+                        )
+                      : FlashImage(
+                          urlOrPath: imageUrl!,
+                          width: diameter,
+                          height: diameter,
+                          fit: BoxFit.cover,
+                        ),
                 ),
               ),
 
-              // Plus (+) circular badge
+              // Edit icon badge
               Positioned(
-                bottom: 10,
-                right: 10,
-                child: GestureDetector(
-                  onTap: onBadgeTap ?? onTap,
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppTheme.gold,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0xFF121414),
-                        width: 3.0,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withAlpha(120),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
+                bottom: 2,
+                right: 2,
+                child: Semantics(
+                  container: true,
+                  button: true,
+                  label: 'Edit profile photo',
+                  child: GestureDetector(
+                    onTap: onBadgeTap ?? onTap,
+                    behavior: HitTestBehavior.opaque,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: AppTheme.gold,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFF121414),
+                              width: 3.0,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withAlpha(120),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.edit_outlined,
+                            color: Color(0xFF121414),
+                            size: 20,
+                          ),
                         ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.add,
-                      color: Color(0xFF121414),
-                      size: 24,
+                      ),
                     ),
                   ),
                 ),
               ),
             ],
           ),
-        ),
-      );
-    }
-
-    // Photo is selected: clean circular preview with solid border and edit badge
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: diameter + 20,
-        height: diameter + 20,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: diameter,
-              height: diameter,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF1E2020),
-                border: Border.all(
-                  color: AppTheme.gold,
-                  width: 2.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.gold.withAlpha(40),
-                    blurRadius: 16,
-                    spreadRadius: 2,
-                  ),
-                  BoxShadow(
-                    color: Colors.black.withAlpha(140),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: ClipOval(
-                child: imageBytes != null
-                    ? Image.memory(
-                        imageBytes!,
-                        width: diameter,
-                        height: diameter,
-                        fit: BoxFit.cover,
-                      )
-                    : FlashImage(
-                        urlOrPath: imageUrl!,
-                        width: diameter,
-                        height: diameter,
-                        fit: BoxFit.cover,
-                      ),
-              ),
-            ),
-
-            // Edit icon badge
-            Positioned(
-              bottom: 4,
-              right: 4,
-              child: GestureDetector(
-                onTap: onBadgeTap ?? onTap,
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppTheme.gold,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: const Color(0xFF121414),
-                      width: 3.0,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withAlpha(120),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.edit_outlined,
-                    color: Color(0xFF121414),
-                    size: 20,
-                  ),
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );

@@ -96,7 +96,7 @@ class ExploreStudio {
   }) {
     final photoUrl = marker.imageUrl ??
         (marker.photoReference != null && placesService != null
-            ? placesService.buildPhotoUrl(marker.photoReference, maxWidth: 800)
+            ? placesService.buildPhotoUrl(marker.photoReference)
             : null);
 
     return ExploreStudio(

@@ -407,5 +407,138 @@ void main() {
       );
       expect(fakeFunctions.invocations.last.data['bookingId'], 'INK-CANCEL-1');
     });
+
+    test(
+        'uses server-generated bookingId in StripePaymentResponse and releaseCheckoutLock on cancel',
+        () async {
+      MockDataConfig.debugOverride = false;
+      final fakeFunctions = _FakePaymentFunctions()
+        ..handler = (name, data) {
+          if (name == 'createPaymentIntent') {
+            return {
+              'clientSecret': 'pi_srv_secret',
+              'id': 'pi_srv_1',
+              'bookingId': 'INK-SERVER999',
+            };
+          }
+          if (name == 'releaseCheckoutLock') {
+            return {'released': true, 'bookingId': data['bookingId']};
+          }
+          return const {};
+        };
+
+      final successService = StripeService(
+        functions: fakeFunctions,
+        isStripeConfiguredOverride: true,
+        paymentSheetPresenter: ({
+          required String clientSecret,
+          String? customerEmail,
+          String? customerName,
+        }) async {},
+      );
+
+      final successResponse = await successService.presentDepositPaymentSheet(
+        amountInDollars: 75.0,
+        flashTitle: 'Peony Flash',
+        flashId: 'flash_peony',
+        artistId: 'artist_42',
+        bookingId: 'INK-CLIENT-STALE',
+        selectedDate: '2026-12-05',
+        selectedTimeSlot: '3:00 PM',
+      );
+      expect(successResponse.isSuccess, isTrue);
+      expect(successResponse.bookingId, 'INK-SERVER999');
+
+      fakeFunctions.invocations.clear();
+      final cancelService = StripeService(
+        functions: fakeFunctions,
+        isStripeConfiguredOverride: true,
+        paymentSheetPresenter: ({
+          required String clientSecret,
+          String? customerEmail,
+          String? customerName,
+        }) async {
+          throw const StripeException(
+            error: LocalizedErrorMessage(
+              code: FailureCode.Canceled,
+              message: 'User canceled payment sheet',
+            ),
+          );
+        },
+      );
+
+      final cancelResponse = await cancelService.presentDepositPaymentSheet(
+        amountInDollars: 75.0,
+        flashTitle: 'Peony Flash',
+        flashId: 'flash_peony',
+        artistId: 'artist_42',
+        bookingId: 'INK-CLIENT-STALE',
+        selectedDate: '2026-12-05',
+        selectedTimeSlot: '3:00 PM',
+      );
+      expect(cancelResponse.isCanceled, isTrue);
+      expect(
+        fakeFunctions.invocations.last.data['bookingId'],
+        'INK-SERVER999',
+      );
+    });
+
+    test(
+        'releases checkout lock on non-cancel StripeException failures using server bookingId',
+        () async {
+      MockDataConfig.debugOverride = false;
+      final fakeFunctions = _FakePaymentFunctions()
+        ..handler = (name, data) {
+          if (name == 'createPaymentIntent') {
+            return {
+              'clientSecret': 'pi_fail_secret',
+              'id': 'pi_fail_1',
+              'bookingId': 'INK-SERVER-FAIL1',
+            };
+          }
+          if (name == 'releaseCheckoutLock') {
+            return {'released': true, 'bookingId': data['bookingId']};
+          }
+          return const {};
+        };
+
+      final service = StripeService(
+        functions: fakeFunctions,
+        isStripeConfiguredOverride: true,
+        paymentSheetPresenter: ({
+          required String clientSecret,
+          String? customerEmail,
+          String? customerName,
+        }) async {
+          throw const StripeException(
+            error: LocalizedErrorMessage(
+              code: FailureCode.Failed,
+              message: '3DS authentication failed',
+            ),
+          );
+        },
+      );
+
+      final response = await service.presentDepositPaymentSheet(
+        amountInDollars: 75.0,
+        flashTitle: 'Peony Flash',
+        flashId: 'flash_peony',
+        artistId: 'artist_42',
+        bookingId: 'INK-CLIENT-STALE',
+        selectedDate: '2026-12-05',
+        selectedTimeSlot: '3:00 PM',
+      );
+
+      expect(response.isFailed, isTrue);
+      expect(response.errorMessage, '3DS authentication failed');
+      expect(
+        fakeFunctions.invocations.map((i) => i.name).toList(),
+        ['createPaymentIntent', 'releaseCheckoutLock'],
+      );
+      expect(
+        fakeFunctions.invocations.last.data['bookingId'],
+        'INK-SERVER-FAIL1',
+      );
+    });
   });
 }

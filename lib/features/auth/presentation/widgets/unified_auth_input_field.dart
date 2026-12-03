@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../../theme/app_radius.dart';
-import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../../widgets/app_underlined_field.dart';
 
 /// Represents the detected identifier type in the unified authentication field.
 enum AuthInputType {
@@ -127,15 +126,7 @@ class _UnifiedAuthInputFieldState extends State<UnifiedAuthInputField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Email or Phone Number',
-          style: GoogleFonts.plusJakartaSans(
-            color: AppTheme.textPrimary,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        AppGaps.gapXs,
+        const AppFieldLabel('Email or Phone Number'),
         TextFormField(
           key: const Key('unified_auth_input_field'),
           controller: widget.controller,
@@ -147,6 +138,7 @@ class _UnifiedAuthInputFieldState extends State<UnifiedAuthInputField> {
           textInputAction: TextInputAction.done,
           autocorrect: false,
           enableSuggestions: false,
+          cursorColor: AppTheme.textPrimary,
           style: GoogleFonts.plusJakartaSans(
             color: AppTheme.textPrimary,
             fontSize: 15,
@@ -158,18 +150,14 @@ class _UnifiedAuthInputFieldState extends State<UnifiedAuthInputField> {
           },
           onFieldSubmitted: widget.onFieldSubmitted,
           onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-          decoration: InputDecoration(
+          decoration: AppInputDecoration.underlined(
             hintText: 'Email or mobile number',
-            hintStyle: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFF4D5252),
-              fontSize: 15,
-            ),
             suffixIcon: widget.controller.text.isNotEmpty && widget.enabled
                 ? IconButton(
                     key: const Key('unified_auth_clear_button'),
+                    tooltip: 'Clear',
                     icon: const Icon(
                       Icons.close,
-                      color: Color(0xFF919696),
                       size: 18,
                     ),
                     onPressed: () {
@@ -181,32 +169,6 @@ class _UnifiedAuthInputFieldState extends State<UnifiedAuthInputField> {
                     },
                   )
                 : null,
-            filled: true,
-            fillColor: AppTheme.onyxBackground,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.spaceMd,
-              vertical: AppSpacing.spaceMd,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: AppBorderRadius.md,
-              borderSide: const BorderSide(color: Color(0xFF262929)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: AppBorderRadius.md,
-              borderSide: const BorderSide(color: Color(0xFF262929)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: AppBorderRadius.md,
-              borderSide: const BorderSide(color: AppTheme.gold, width: 1.5),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: AppBorderRadius.md,
-              borderSide: const BorderSide(color: Color(0xFFEF4444)),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: AppBorderRadius.md,
-              borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
-            ),
           ),
         ),
       ],

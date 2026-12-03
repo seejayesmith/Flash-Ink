@@ -215,10 +215,15 @@ class _ArtistProfilePhotoScreenState extends State<ArtistProfilePhotoScreen> {
             'updatedAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true)).timeout(timeoutDuration);
 
-          await db.collection('artists').doc(user.uid).set({
+          final artistDoc = db.collection('artists').doc(user.uid);
+          final existingArtistSnap =
+              await artistDoc.get().timeout(timeoutDuration);
+          await artistDoc.set({
             'id': user.uid,
             'avatarUrl': photoUrl,
             'photoUrl': photoUrl,
+            if (!existingArtistSnap.exists) 'isBooksOpen': false,
+            if (!existingArtistSnap.exists) 'profileCompleted': false,
             'updatedAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true)).timeout(timeoutDuration);
         } catch (storageError) {

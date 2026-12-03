@@ -224,7 +224,10 @@ class _StudioMapScreenContentState
     }
   }
 
-  Future<void> _fetchNearbyStudios(LatLng center) async {
+  Future<void> _fetchNearbyStudios(
+    LatLng center, {
+    bool forceRefresh = false,
+  }) async {
     if (!_placesService.hasApiKey) return;
 
     setState(() {
@@ -238,6 +241,7 @@ class _StudioMapScreenContentState
       final results = await _placesService.searchNearbyTattooStudios(
         latitude: center.latitude,
         longitude: center.longitude,
+        forceRefresh: forceRefresh,
       );
       if (mounted) {
         setState(() {
@@ -663,24 +667,31 @@ class _StudioMapScreenContentState
                 Row(
                   children: [
                     if (Navigator.of(context).canPop()) ...[
-                      Material(
-                        color: AppTheme.onyxContainer.withAlpha(245),
-                        shape: const CircleBorder(
-                          side: BorderSide(color: AppTheme.darkBorder, width: 1.2),
-                        ),
-                        elevation: 4,
-                        shadowColor: Colors.black.withAlpha(110),
-                        child: InkWell(
-                          key: const Key('studio_map_back_button'),
-                          customBorder: const CircleBorder(),
-                          onTap: () => Navigator.of(context).pop(),
-                          child: const SizedBox(
-                            width: 46,
-                            height: 46,
-                            child: Icon(
-                              Icons.arrow_back_rounded,
-                              color: AppTheme.textPrimary,
-                              size: 20,
+                      Semantics(
+                        button: true,
+                        label: 'Back',
+                        child: Tooltip(
+                          message: 'Back',
+                          child: Material(
+                            color: AppTheme.onyxContainer.withAlpha(245),
+                            shape: const CircleBorder(
+                              side: BorderSide(color: AppTheme.darkBorder, width: 1.2),
+                            ),
+                            elevation: 4,
+                            shadowColor: Colors.black.withAlpha(110),
+                            child: InkWell(
+                              key: const Key('studio_map_back_button'),
+                              customBorder: const CircleBorder(),
+                              onTap: () => Navigator.of(context).pop(),
+                              child: const SizedBox(
+                                width: 48,
+                                height: 48,
+                                child: Icon(
+                                  Icons.arrow_back_rounded,
+                                  color: AppTheme.textPrimary,
+                                  size: 20,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -689,13 +700,11 @@ class _StudioMapScreenContentState
                     ],
                     Expanded(
                       child: Container(
-                        height: 46,
+                        height: 48,
                         decoration: BoxDecoration(
                           color: AppTheme.onyxContainer.withAlpha(245),
                           borderRadius:
                               BorderRadius.circular(AppRadius.radiusFull),
-                          border:
-                              Border.all(color: AppTheme.darkBorder, width: 1.2),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withAlpha(110),
@@ -703,6 +712,12 @@ class _StudioMapScreenContentState
                               offset: const Offset(0, 4),
                             ),
                           ],
+                        ),
+                        foregroundDecoration: BoxDecoration(
+                          borderRadius:
+                              BorderRadius.circular(AppRadius.radiusFull),
+                          border:
+                              Border.all(color: AppTheme.darkBorder, width: 1.2),
                         ),
                         child: TextField(
                           key: const Key('studio_map_search_field'),
@@ -728,8 +743,8 @@ class _StudioMapScreenContentState
                               size: 20,
                             ),
                             prefixIconConstraints: const BoxConstraints(
-                              minWidth: 44,
-                              minHeight: 46,
+                              minWidth: 48,
+                              minHeight: 48,
                             ),
                             suffixIcon: (_isAutocompleteLoading ||
                                     _isLoadingPlaces)
@@ -749,6 +764,12 @@ class _StudioMapScreenContentState
                                         key: const Key(
                                           'studio_map_clear_search_button',
                                         ),
+                                        tooltip: 'Clear search',
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 48,
+                                          minHeight: 48,
+                                        ),
                                         icon: const Icon(
                                           Icons.close_rounded,
                                           color: AppTheme.navInactive,
@@ -762,34 +783,48 @@ class _StudioMapScreenContentState
                                         },
                                       )
                                     : null),
+                            suffixIconConstraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
                             border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
                             contentPadding: EdgeInsets.zero,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Material(
-                      color: AppTheme.onyxContainer.withAlpha(245),
-                      shape: const CircleBorder(
-                        side: BorderSide(
-                          color: AppTheme.darkBorder,
-                          width: 1.2,
-                        ),
-                      ),
-                      elevation: 4,
-                      shadowColor: Colors.black.withAlpha(110),
-                      child: InkWell(
-                        key: const Key('studio_map_my_location_button'),
-                        customBorder: const CircleBorder(),
-                        onTap: () => _centerOnUserLocation(silent: false),
-                        child: const SizedBox(
-                          width: 46,
-                          height: 46,
-                          child: Icon(
-                            Icons.my_location_rounded,
-                            color: AppTheme.gold,
-                            size: 20,
+                    Semantics(
+                      button: true,
+                      label: 'Center on my location',
+                      child: Tooltip(
+                        message: 'My location',
+                        child: Material(
+                          color: AppTheme.onyxContainer.withAlpha(245),
+                          shape: const CircleBorder(
+                            side: BorderSide(
+                              color: AppTheme.darkBorder,
+                              width: 1.2,
+                            ),
+                          ),
+                          elevation: 4,
+                          shadowColor: Colors.black.withAlpha(110),
+                          child: InkWell(
+                            key: const Key('studio_map_my_location_button'),
+                            customBorder: const CircleBorder(),
+                            onTap: () => _centerOnUserLocation(silent: false),
+                            child: const SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Icon(
+                                Icons.my_location_rounded,
+                                color: AppTheme.gold,
+                                size: 20,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -798,7 +833,7 @@ class _StudioMapScreenContentState
                 ),
 
                 // Filter Chips Row
-                const SizedBox(height: 10),
+                const SizedBox(height: 2),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -806,34 +841,50 @@ class _StudioMapScreenContentState
                       final isSelected = _activeFilter == filter;
                       return Padding(
                         padding: const EdgeInsets.only(right: 8),
-                        child: GestureDetector(
-                          key: Key('studio_map_filter_${filter.name}'),
-                          onTap: () => setState(() => _activeFilter = filter),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 7,
+                        child: Semantics(
+                          button: true,
+                          selected: isSelected,
+                          label: filter.label,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
                             ),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppTheme.gold
-                                  : AppTheme.onyxContainer.withAlpha(235),
-                              borderRadius:
-                                  BorderRadius.circular(AppRadius.radiusFull),
-                              border: Border.all(
-                                color: isSelected
-                                    ? AppTheme.gold
-                                    : AppTheme.darkBorder,
-                              ),
-                            ),
-                            child: Text(
-                              filter.label,
-                              style: GoogleFonts.plusJakartaSans(
-                                color: isSelected
-                                    ? AppTheme.onyxBackground
-                                    : AppTheme.textPrimary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                            child: GestureDetector(
+                              key: Key('studio_map_filter_${filter.name}'),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => setState(() => _activeFilter = filter),
+                              child: Center(
+                                widthFactor: 1.0,
+                                heightFactor: 1.0,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? AppTheme.gold
+                                        : AppTheme.onyxContainer.withAlpha(235),
+                                    borderRadius:
+                                        BorderRadius.circular(AppRadius.radiusFull),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? AppTheme.gold
+                                          : AppTheme.darkBorder,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    filter.label,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: isSelected
+                                          ? AppTheme.onyxBackground
+                                          : AppTheme.textPrimary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -845,40 +896,70 @@ class _StudioMapScreenContentState
 
                 // Search This Area Floating Pill
                 if (_showSearchAreaButton) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 2),
                   Center(
-                    child: Material(
-                      color: AppTheme.gold,
-                      borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                      elevation: 4,
-                      child: InkWell(
-                        key: const Key('search_this_area_button'),
-                        borderRadius:
-                            BorderRadius.circular(AppRadius.radiusFull),
-                        onTap: () => _fetchNearbyStudios(_cameraTarget),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.refresh_rounded,
-                                color: AppTheme.onyxBackground,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Search this area',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: AppTheme.onyxBackground,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
+                    child: Semantics(
+                      button: true,
+                      label: 'Search this area',
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        child: Material(
+                          type: MaterialType.transparency,
+                          borderRadius:
+                              BorderRadius.circular(AppRadius.radiusFull),
+                          child: InkWell(
+                            key: const Key('search_this_area_button'),
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.radiusFull),
+                            onTap: () => _fetchNearbyStudios(
+                              _cameraTarget,
+                              forceRefresh: true,
+                            ),
+                            child: Center(
+                              widthFactor: 1.0,
+                              heightFactor: 1.0,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.gold,
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.radiusFull,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withAlpha(80),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.refresh_rounded,
+                                      color: AppTheme.onyxBackground,
+                                      size: 16,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'Search this area',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        color: AppTheme.onyxBackground,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -936,6 +1017,7 @@ class _StudioMapScreenContentState
                           final item = _predictions[index];
                           return ListTile(
                             key: Key('studio_map_prediction_$index'),
+                            minTileHeight: 48,
                             dense: true,
                             leading: const Icon(
                               Icons.place_outlined,
@@ -1027,13 +1109,18 @@ class _StudioMapPreviewCard extends StatelessWidget {
     final resolvedThumb = (studio.imageUrl != null &&
             studio.imageUrl!.isNotEmpty)
         ? studio.imageUrl!
-        : (placesService.buildPhotoUrl(studio.photoReference, maxWidth: 400) ??
+        : (placesService.buildPhotoUrl(studio.photoReference) ??
             '');
 
-    return GestureDetector(
-      key: Key('studio_preview_card_${studio.id}'),
-      onTap: onTap,
-      child: Container(
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '${studio.name}, ${studio.isPrivateStudio ? "Private Studio" : studio.address}',
+      child: GestureDetector(
+        key: Key('studio_preview_card_${studio.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
         width: 280,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
@@ -1157,6 +1244,7 @@ class _StudioMapPreviewCard extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }

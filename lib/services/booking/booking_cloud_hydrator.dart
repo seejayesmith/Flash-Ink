@@ -936,13 +936,15 @@ class BookingCloudHydrator {
 
     if (startSessionEpoch != _sessionEpoch) return;
 
-    // 1. Hydrate artist_schedules (BooksSchedule + Waitlist)
+    // 1. Hydrate artist_schedules (BooksSchedule)
+    Map<String, dynamic>? legacySchedData;
     try {
       final schedDoc =
           await db.collection('artist_schedules').doc(cleanArtistId).get();
       if (startSessionEpoch != _sessionEpoch) return;
       if (schedDoc.exists && schedDoc.data() != null) {
         final data = schedDoc.data()!;
+        legacySchedData = data;
         var loadedSchedule = ArtistBooksSchedule.fromMap(data);
         if (!ArtistDashboardRepository.stripePayoutsReady &&
             loadedSchedule.isBooksOpen) {
@@ -952,13 +954,6 @@ class BookingCloudHydrator {
           );
         }
         ArtistDashboardRepository.booksSchedule = loadedSchedule;
-        if (data['waitlistEntries'] is List) {
-          final parsedWaitlist = (data['waitlistEntries'] as List)
-              .whereType<Map>()
-              .map((m) => WaitlistEntry.fromMap(Map<String, dynamic>.from(m)))
-              .toList();
-          ArtistDashboardRepository.liveWaitlistEntries = parsedWaitlist;
-        }
         changed = true;
       } else {
         final fallbackSchedule =
@@ -971,6 +966,41 @@ class BookingCloudHydrator {
           ArtistDashboardRepository.booksSchedule = fallbackSchedule;
           changed = true;
         }
+      }
+    } catch (_) {}
+
+    if (startSessionEpoch != _sessionEpoch) return;
+
+    // 1b. Hydrate private VIP waitlist from `artists/{artistId}/private/waitlist`,
+    // falling back to legacy `artist_schedules/{artistId}.waitlistEntries` only
+    // if the private waitlist doc does not exist yet.
+    try {
+      final privateWaitlistDoc = await db
+          .collection('artists')
+          .doc(cleanArtistId)
+          .collection('private')
+          .doc('waitlist')
+          .get();
+      if (startSessionEpoch != _sessionEpoch) return;
+
+      if (privateWaitlistDoc.exists && privateWaitlistDoc.data() != null) {
+        final privateData = privateWaitlistDoc.data()!;
+        if (privateData['waitlistEntries'] is List) {
+          final parsedWaitlist = (privateData['waitlistEntries'] as List)
+              .whereType<Map>()
+              .map((m) => WaitlistEntry.fromMap(Map<String, dynamic>.from(m)))
+              .toList();
+          ArtistDashboardRepository.liveWaitlistEntries = parsedWaitlist;
+          changed = true;
+        }
+      } else if (legacySchedData != null &&
+          legacySchedData['waitlistEntries'] is List) {
+        final parsedWaitlist = (legacySchedData['waitlistEntries'] as List)
+            .whereType<Map>()
+            .map((m) => WaitlistEntry.fromMap(Map<String, dynamic>.from(m)))
+            .toList();
+        ArtistDashboardRepository.liveWaitlistEntries = parsedWaitlist;
+        changed = true;
       }
     } catch (_) {}
 

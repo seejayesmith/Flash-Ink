@@ -183,19 +183,17 @@ class _MessagesScreenState extends State<MessagesScreen> {
                           }
                         },
                         icon: const Icon(
-                        Icons.arrow_back_ios_new,
-                        color: AppTheme.textPrimary,
-                        size: 20,
-                      ),
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(
-                        minWidth: 40,
-                        minHeight: 40,
-                      ),
-                      tooltip: 'Back',
-                    )
-                  : null,
+                          Icons.arrow_back_ios_new,
+                          color: AppTheme.textPrimary,
+                          size: 20,
+                        ),
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        tooltip: 'Back',
+                      )
+                    : null,
               title: 'Messages',
               titleAccessory: _totalUnreadCount > 0
                   ? Container(
@@ -227,7 +225,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 vertical: AppSpacing.spaceXs,
               ),
               child: Container(
-                height: 46,
+                constraints: const BoxConstraints(minHeight: 48),
                 decoration: BoxDecoration(
                   color: AppTheme.cardBackground,
                   borderRadius: BorderRadius.circular(AppRadius.radiusFull),
@@ -257,9 +255,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     prefixIcon: const Icon(Icons.search,
                         color: AppTheme.gold, size: 20),
                     prefixIconConstraints:
-                        const BoxConstraints(minWidth: 48, minHeight: 46),
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
                     border: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.only(right: 16),
                   ),
                 ),
               ),
@@ -285,6 +286,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
+                excludeFromSemantics: true,
                 onTap: _dismissKeyboard,
                 child: filtered.isEmpty
                     ? ClientEmptyState(

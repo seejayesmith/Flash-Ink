@@ -127,9 +127,13 @@ class _ArtistSetPriceScreenState extends State<ArtistSetPriceScreen> {
         ctaKey: const Key('continue_price_button'),
         onCtaPressed: () => _proceedToFlashUpload(),
         renderInternalHeaderAndCTA: false,
-        child: AdaptiveGlassContainer(
-          useGradient: false,
-          key: const Key('price_display_card'),
+        child: Semantics(
+          button: true,
+          label:
+              'Minimum deposit amount, ${hasInput ? _controller.text : '100'} dollars. Tap to edit.',
+          child: AdaptiveGlassContainer(
+            useGradient: false,
+            key: const Key('price_display_card'),
           borderRadius: 16,
           isSelected: _isFocused,
           onTap: () => _focusNode.requestFocus(),
@@ -189,6 +193,7 @@ class _ArtistSetPriceScreenState extends State<ArtistSetPriceScreen> {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 }

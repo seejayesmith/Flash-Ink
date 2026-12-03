@@ -483,6 +483,10 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
         ),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
             onPressed: () => Navigator.of(dialogCtx).pop(false),
             child: Text(
               'Cancel',
@@ -493,6 +497,8 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.gold,
               foregroundColor: AppTheme.onyxBackground,
+              minimumSize: const Size(48, 48),
+              tapTargetSize: MaterialTapTargetSize.padded,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -557,6 +563,10 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
           actions: [
             TextButton(
               key: const Key('delete_account_cancel_button'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: Text(
                 'Cancel',
@@ -572,6 +582,8 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFEF4444),
                 foregroundColor: Colors.white,
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -773,6 +785,8 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
         scrolledUnderElevation: 0,
         leading: IconButton(
           key: const Key('account_back_button'),
+          tooltip: 'Back',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(
             Icons.arrow_back_ios_new_rounded,
             color: AppTheme.textPrimary,
@@ -1047,97 +1061,129 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
           Row(
             children: [
               // Avatar with Gold Border, Silhouette fallback, and Edit Badge
-              Stack(
-                children: [
-                  GestureDetector(
-                    key: const Key('client_avatar_image_button'),
-                    onTap: _handleEditPhoto,
-                    child: Container(
-                      width: 76,
-                      height: 76,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppTheme.gold,
-                          width: 2.0,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.gold.withAlpha(50),
-                            blurRadius: 8,
-                            spreadRadius: 1,
-                          ),
-                        ],
-                      ),
-                      child: ClipOval(
-                        child: _isUploadingPhoto
-                            ? Container(
-                                color: const Color(0xFF262929),
-                                child: const Center(
-                                  child: SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.5,
-                                      valueColor: AlwaysStoppedAnimation<Color>(AppTheme.gold),
-                                    ),
-                                  ),
+              SizedBox(
+                width: 88,
+                height: 88,
+                child: Stack(
+                  children: [
+                    Align(
+                      alignment: Alignment.topLeft,
+                      child: Semantics(
+                        container: true,
+                        button: true,
+                        label: 'Edit profile photo',
+                        child: GestureDetector(
+                          key: const Key('client_avatar_image_button'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _handleEditPhoto,
+                          child: Container(
+                            width: 76,
+                            height: 76,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppTheme.gold,
+                                width: 2.0,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppTheme.gold.withAlpha(50),
+                                  blurRadius: 8,
+                                  spreadRadius: 1,
                                 ),
-                              )
-                            : (_photoUrl != null && _photoUrl!.isNotEmpty)
-                                ? Image.network(
-                                    _photoUrl!,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) {
-                                      return Container(
-                                        color: const Color(0xFF262929),
-                                        child: const Center(
-                                          child: Icon(
-                                            Icons.person_outline,
-                                            color: AppTheme.gold,
-                                            size: 40,
+                              ],
+                            ),
+                            child: ClipOval(
+                              child: _isUploadingPhoto
+                                  ? Container(
+                                      color: const Color(0xFF262929),
+                                      child: const Center(
+                                        child: SizedBox(
+                                          width: 24,
+                                          height: 24,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.5,
+                                            valueColor:
+                                                AlwaysStoppedAnimation<Color>(
+                                              AppTheme.gold,
+                                            ),
                                           ),
                                         ),
-                                      );
-                                    },
-                                  )
-                                : Container(
-                                    color: const Color(0xFF262929),
-                                    child: const Center(
-                                      child: Icon(
-                                        Icons.person_outline,
-                                        color: AppTheme.gold,
-                                        size: 40,
                                       ),
-                                    ),
+                                    )
+                                  : (_photoUrl != null && _photoUrl!.isNotEmpty)
+                                      ? Image.network(
+                                          _photoUrl!,
+                                          fit: BoxFit.cover,
+                                          errorBuilder:
+                                              (context, error, stackTrace) {
+                                            return Container(
+                                              color: const Color(0xFF262929),
+                                              child: const Center(
+                                                child: Icon(
+                                                  Icons.person_outline,
+                                                  color: AppTheme.gold,
+                                                  size: 40,
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                        )
+                                      : Container(
+                                          color: const Color(0xFF262929),
+                                          child: const Center(
+                                            child: Icon(
+                                              Icons.person_outline,
+                                              color: AppTheme.gold,
+                                              size: 40,
+                                            ),
+                                          ),
+                                        ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      child: Semantics(
+                        container: true,
+                        button: true,
+                        label: 'Change profile photo',
+                        child: GestureDetector(
+                          key: const Key('client_account_avatar_edit'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _handleEditPhoto,
+                          child: SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.gold,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppTheme.onyxBackground,
+                                    width: 2,
                                   ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: GestureDetector(
-                      key: const Key('client_account_avatar_edit'),
-                      onTap: _handleEditPhoto,
-                      child: Container(
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          color: AppTheme.gold,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppTheme.onyxBackground, width: 2),
-                        ),
-                        child: const Icon(
-                          Icons.camera_alt_outlined,
-                          size: 13,
-                          color: AppTheme.onyxBackground,
+                                ),
+                                child: const Icon(
+                                  Icons.camera_alt_outlined,
+                                  size: 13,
+                                  color: AppTheme.onyxBackground,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 4),
 
               // Username, Email, and Badges
               Expanded(
@@ -1178,13 +1224,19 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                             color: AppTheme.gold,
                           ),
                           const SizedBox(width: 6),
-                          Text(
-                            'COLLECTOR • VERIFIED',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: AppTheme.gold,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.6,
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'COLLECTOR • VERIFIED',
+                                maxLines: 1,
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: AppTheme.gold,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -1202,16 +1254,21 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
 
           // Stat counters
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildStatPillar(
-                '${ClientAppointment.activeUpcoming.length}',
-                'Upcoming Bookings',
+              Expanded(
+                child: _buildStatPillar(
+                  '${ClientAppointment.activeUpcoming.length}',
+                  'Upcoming Bookings',
+                ),
               ),
               Container(width: 1, height: 26, color: AppTheme.statDivider),
-              _buildStatPillar('${_readSavedFlashCount()}', 'Saved Pieces'),
+              Expanded(
+                child: _buildStatPillar('${_readSavedFlashCount()}', 'Saved Pieces'),
+              ),
               Container(width: 1, height: 26, color: AppTheme.statDivider),
-              _buildStatPillar('${_aesthetics.length}', 'Aesthetics'),
+              Expanded(
+                child: _buildStatPillar('${_aesthetics.length}', 'Aesthetics'),
+              ),
             ],
           ),
         ],
@@ -1230,26 +1287,32 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
   }
 
   Widget _buildStatPillar(String count, String label) {
-    return Column(
-      children: [
-        Text(
-          count,
-          style: GoogleFonts.plusJakartaSans(
-            color: AppTheme.textPrimary,
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(
+        children: [
+          Text(
+            count,
+            style: GoogleFonts.plusJakartaSans(
+              color: AppTheme.textPrimary,
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            color: const Color(0xFF919696),
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
+          const SizedBox(height: 2),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(
+              color: const Color(0xFF919696),
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1282,9 +1345,14 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _buildSectionHeader('MY AESTHETICS'),
+            Expanded(child: _buildSectionHeader('MY AESTHETICS')),
+            const SizedBox(width: 8),
             TextButton.icon(
               key: const Key('account_edit_aesthetics_button'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
               onPressed: _showAestheticsSelectorModal,
               icon: const Icon(Icons.tune, color: AppTheme.gold, size: 14),
               label: Text(
@@ -1416,31 +1484,33 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
     required bool value,
     required ValueChanged<bool> onChanged,
   }) {
-    return Material(
-      color: Colors.transparent,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        leading: Icon(icon, color: AppTheme.gold, size: 20),
-        title: Text(
-          title,
-          style: GoogleFonts.plusJakartaSans(
-            color: AppTheme.textPrimary,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
+    return MergeSemantics(
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          leading: Icon(icon, color: AppTheme.gold, size: 20),
+          title: Text(
+            title,
+            style: GoogleFonts.plusJakartaSans(
+              color: AppTheme.textPrimary,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: GoogleFonts.plusJakartaSans(
-            color: const Color(0xFF919696),
-            fontSize: 12,
+          subtitle: Text(
+            subtitle,
+            style: GoogleFonts.plusJakartaSans(
+              color: const Color(0xFF919696),
+              fontSize: 12,
+            ),
           ),
+          trailing: FlashSwitch(
+            value: value,
+            onChanged: onChanged,
+          ),
+          onTap: () => onChanged(!value),
         ),
-        trailing: FlashSwitch(
-          value: value,
-          onChanged: onChanged,
-        ),
-        onTap: () => onChanged(!value),
       ),
     );
   }
@@ -1465,6 +1535,8 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
           ),
         ),
         style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
           padding: const EdgeInsets.symmetric(vertical: 14),
           backgroundColor: AppTheme.onyxContainer,
           side: const BorderSide(color: AppTheme.goldBorder, width: 1.2),
@@ -1505,6 +1577,8 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                 ),
               ),
         style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
           padding: const EdgeInsets.symmetric(vertical: 14),
           backgroundColor: const Color(0x11EF4444),
           side: const BorderSide(color: Color(0x55EF4444), width: 1.0),

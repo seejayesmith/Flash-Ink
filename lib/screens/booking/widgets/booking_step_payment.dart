@@ -282,21 +282,30 @@ class BookingStepPayment extends StatelessWidget {
   }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            color: color ?? const Color(0xFFC0C5C5),
-            fontSize: 13,
-            fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
+        Flexible(
+          flex: 3,
+          child: Text(
+            label,
+            style: GoogleFonts.plusJakartaSans(
+              color: color ?? const Color(0xFFC0C5C5),
+              fontSize: 13,
+              fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
+            ),
           ),
         ),
-        Text(
-          value,
-          style: GoogleFonts.plusJakartaSans(
-            color: color ?? AppTheme.textPrimary,
-            fontSize: isBold ? 16 : 14,
-            fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+        const SizedBox(width: 12),
+        Flexible(
+          flex: 2,
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: GoogleFonts.plusJakartaSans(
+              color: color ?? AppTheme.textPrimary,
+              fontSize: isBold ? 16 : 14,
+              fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+            ),
           ),
         ),
       ],

@@ -130,8 +130,13 @@ class BookingRequest {
       category: map['category']?.toString() ?? 'Custom Design',
       sketchImageUrl: map['sketchImageUrl']?.toString() ?? '',
       referenceImageUrls: parsedRefs,
-      estimatedPrice: (map['estimatedPrice'] as num?)?.toInt() ?? 300,
-      deposit: (map['deposit'] as num?)?.toInt() ?? 80,
+      estimatedPrice:
+          ((map['estimatedPrice'] ?? map['clientEstimatedPrice']) as num?)
+                  ?.toInt() ??
+              300,
+      deposit: ((map['deposit'] ?? map['clientSuggestedDeposit']) as num?)
+              ?.toInt() ??
+          80,
       size: map['size']?.toString() ?? 'Medium (4"-7")',
       isSilentAppointment: map['isSilentAppointment'] == true,
       artistName: map['artistName']?.toString() ?? 'Artist',

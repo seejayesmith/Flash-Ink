@@ -18,6 +18,69 @@ class TrendingStudiosSection extends StatelessWidget {
     this.onStudioTap,
   });
 
+  static Widget _buildHeaderRow(String title, int count) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          title,
+          style: GoogleFonts.plusJakartaSans(
+            color: AppTheme.navInactive,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.9,
+          ),
+        ),
+        Text(
+          '$count Studios',
+          style: GoogleFonts.plusJakartaSans(
+            color: AppTheme.gold,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Builds lazy sliver widgets for a [CustomScrollView] so off-screen
+  /// studio cards (and their network photos) are only mounted as scrolled into view.
+  static List<Widget> buildSlivers({
+    String title = 'TRENDING SHOPS & STUDIOS',
+    required List<ExploreStudio> studios,
+    ValueChanged<ExploreStudio>? onStudioTap,
+  }) {
+    if (studios.isEmpty) return const [];
+
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenGutter),
+        sliver: SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeaderRow(title, studios.length),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenGutter),
+        sliver: SliverList.builder(
+          itemCount: studios.length,
+          itemBuilder: (context, index) {
+            final studio = studios[index];
+            return StudioCard(
+              studio: studio,
+              onTap: onStudioTap != null ? () => onStudioTap(studio) : null,
+            );
+          },
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     if (studios.isEmpty) return const SizedBox.shrink();
@@ -27,28 +90,7 @@ class TrendingStudiosSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                title,
-                style: GoogleFonts.plusJakartaSans(
-                  color: AppTheme.navInactive,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.9,
-                ),
-              ),
-              Text(
-                '${studios.length} Studios',
-                style: GoogleFonts.plusJakartaSans(
-                  color: AppTheme.gold,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
+          _buildHeaderRow(title, studios.length),
           const SizedBox(height: 12),
           ListView.builder(
             shrinkWrap: true,

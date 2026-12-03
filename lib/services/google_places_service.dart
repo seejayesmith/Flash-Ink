@@ -1,13 +1,49 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import '../models/google_place_models.dart';
 import '../models/studio_information.dart';
 import 'places/tattoo_place_classifier.dart';
 
+class _CachedPlacesEntry<T> {
+  final T value;
+  final DateTime expiresAt;
+
+  _CachedPlacesEntry(this.value, Duration ttl)
+      : expiresAt = DateTime.now().add(ttl);
+
+  bool get isExpired => DateTime.now().isAfter(expiresAt);
+}
+
 class GooglePlacesService {
   static const String kBodyArtServiceType =
       TattooPlaceClassifier.kBodyArtServiceType;
+
+  static const int kDefaultPhotoMaxWidth = 800;
+
+  static const double kDefaultNearbyRadiusMeters = 15000;
+
+  static const int _maxCacheEntries = 50;
+
+  static const Duration _cacheTtl = Duration(minutes: 10);
+
+  static final Map<String, _CachedPlacesEntry<List<GooglePlaceStudioSummary>>>
+      _nearbyCache = {};
+  static final Map<String, _CachedPlacesEntry<GooglePlaceStudioDetails>>
+      _detailsCache = {};
+  static final Map<String, Future<List<GooglePlaceStudioSummary>>>
+      _nearbyInFlight = {};
+  static final Map<String, Future<GooglePlaceStudioDetails>>
+      _detailsInFlight = {};
+
+  @visibleForTesting
+  static void clearSharedCache() {
+    _nearbyCache.clear();
+    _detailsCache.clear();
+    _nearbyInFlight.clear();
+    _detailsInFlight.clear();
+  }
 
   static const Set<String> tattooPlaceTypes =
       TattooPlaceClassifier.tattooPlaceTypes;
@@ -17,10 +53,30 @@ class GooglePlacesService {
 
   final http.Client _client;
   final String? _explicitApiKey;
+  final bool? _explicitEnablePhotos;
+  final bool _useSharedCache;
 
-  GooglePlacesService({http.Client? client, String? apiKey})
-      : _client = client ?? http.Client(),
-        _explicitApiKey = apiKey;
+  GooglePlacesService({
+    http.Client? client,
+    String? apiKey,
+    bool? enablePhotos,
+    bool? useSharedCache,
+  })  : _client = client ?? http.Client(),
+        _explicitApiKey = apiKey,
+        _explicitEnablePhotos = enablePhotos,
+        _useSharedCache = useSharedCache ?? (client == null);
+
+  bool get photosEnabled {
+    final explicit = _explicitEnablePhotos;
+    if (explicit != null) return explicit;
+    try {
+      final disabled = dotenv.env['DISABLE_GOOGLE_PLACES_PHOTOS']
+          ?.trim()
+          .toLowerCase();
+      if (disabled == 'true') return false;
+    } catch (_) {}
+    return true;
+  }
 
   String? get apiKey {
     if (_explicitApiKey != null) {
@@ -66,14 +122,30 @@ class GooglePlacesService {
     return key;
   }
 
+  /// Returns `true` when [url] points to a Google Places Photo endpoint
+  /// (either Places API (New) `/media` or Legacy `/maps/api/place/photo`).
+  static bool isGooglePlacesPhotoUrl(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || !uri.hasScheme) return false;
+    return (uri.host == 'places.googleapis.com' &&
+            uri.path.endsWith('/media')) ||
+        (uri.host == 'maps.googleapis.com' &&
+            uri.path == '/maps/api/place/photo');
+  }
+
   /// Constructs a displayable HTTP URL for either a legacy `photo_reference`
   /// or a Places API (New) photo resource name (`places/.../photos/...`).
-  String? buildPhotoUrl(String? photoReference, {int maxWidth = 800}) {
+  String? buildPhotoUrl(
+    String? photoReference, {
+    int maxWidth = kDefaultPhotoMaxWidth,
+  }) {
     if (photoReference == null || photoReference.trim().isEmpty) return null;
     final ref = photoReference.trim();
     if (ref.startsWith('http://') || ref.startsWith('https://')) {
+      if (!photosEnabled && isGooglePlacesPhotoUrl(ref)) return null;
       return ref;
     }
+    if (!photosEnabled) return null;
     final key = apiKey;
     if (key == null || key.isEmpty) return null;
 
@@ -356,72 +428,125 @@ class GooglePlacesService {
     );
   }
 
+  Future<T> _getCachedOrFetch<T>({
+    required Map<String, _CachedPlacesEntry<T>> cache,
+    required Map<String, Future<T>> inFlight,
+    required String cacheKey,
+    required Future<T> Function() fetcher,
+    bool forceRefresh = false,
+  }) async {
+    if (_useSharedCache && !forceRefresh) {
+      final cached = cache[cacheKey];
+      if (cached != null) {
+        if (!cached.isExpired) return cached.value;
+        cache.remove(cacheKey);
+      }
+      final existingFuture = inFlight[cacheKey];
+      if (existingFuture != null) {
+        return existingFuture;
+      }
+    }
+
+    final future = fetcher();
+    if (_useSharedCache && !forceRefresh) {
+      inFlight[cacheKey] = future;
+    }
+
+    try {
+      final result = await future;
+      if (_useSharedCache) {
+        cache.removeWhere((_, entry) => entry.isExpired);
+        while (
+            cache.length >= _maxCacheEntries && !cache.containsKey(cacheKey)) {
+          cache.remove(cache.keys.first);
+        }
+        cache[cacheKey] = _CachedPlacesEntry<T>(result, _cacheTtl);
+      }
+      return result;
+    } finally {
+      if (identical(inFlight[cacheKey], future)) {
+        inFlight.remove(cacheKey);
+      }
+    }
+  }
+
   /// Discovers nearby tattoo studios around [latitude], [longitude] within [radiusMeters].
   Future<List<GooglePlaceStudioSummary>> searchNearbyTattooStudios({
     required double latitude,
     required double longitude,
-    double radiusMeters = 8000,
+    double radiusMeters = kDefaultNearbyRadiusMeters,
     String keyword = 'tattoo studio',
+    bool forceRefresh = false,
   }) async {
     final key = _requireApiKey();
     final effectiveKeyword =
         TattooPlaceClassifier.ensureTattooSearchQuery(keyword);
+    final cacheKey =
+        '${latitude.toStringAsFixed(2)},${longitude.toStringAsFixed(2)}:${radiusMeters.round()}:${effectiveKeyword.toLowerCase()}';
 
-    final uri = Uri.https(
-      'maps.googleapis.com',
-      '/maps/api/place/nearbysearch/json',
-      {
-        'location': '$latitude,$longitude',
-        'radius': '${radiusMeters.round()}',
-        'keyword': effectiveKeyword,
-        'key': key,
+    return _getCachedOrFetch<List<GooglePlaceStudioSummary>>(
+      cache: _nearbyCache,
+      inFlight: _nearbyInFlight,
+      cacheKey: cacheKey,
+      forceRefresh: forceRefresh,
+      fetcher: () async {
+        final uri = Uri.https(
+          'maps.googleapis.com',
+          '/maps/api/place/nearbysearch/json',
+          {
+            'location': '$latitude,$longitude',
+            'radius': '${radiusMeters.round()}',
+            'keyword': effectiveKeyword,
+            'key': key,
+          },
+        );
+
+        final response = await _client.get(uri);
+        if (response.statusCode == 403) {
+          return _searchTattooStudiosTextV1(
+            textQuery: effectiveKeyword,
+            key: key,
+            latitude: latitude,
+            longitude: longitude,
+            radiusMeters: radiusMeters,
+          );
+        }
+        if (response.statusCode != 200) {
+          throw Exception(
+            'Failed to search nearby studios: HTTP ${response.statusCode}',
+          );
+        }
+
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final status = data['status']?.toString();
+        if (status == 'REQUEST_DENIED') {
+          return _searchTattooStudiosTextV1(
+            textQuery: effectiveKeyword,
+            key: key,
+            latitude: latitude,
+            longitude: longitude,
+            radiusMeters: radiusMeters,
+          );
+        }
+        if (status != 'OK' && status != 'ZERO_RESULTS') {
+          final errorMsg =
+              data['error_message']?.toString() ?? status ?? 'Unknown error';
+          throw Exception('Google Nearby Search error: $errorMsg');
+        }
+
+        final results = data['results'] as List<dynamic>? ?? const [];
+        return results
+            .whereType<Map>()
+            .map(
+              (r) => GooglePlaceStudioSummary.tryFromLegacyJson(
+                Map<String, dynamic>.from(r),
+              ),
+            )
+            .whereType<GooglePlaceStudioSummary>()
+            .where(isTattooStudioSummary)
+            .toList(growable: false);
       },
     );
-
-    final response = await _client.get(uri);
-    if (response.statusCode == 403) {
-      return _searchTattooStudiosTextV1(
-        textQuery: effectiveKeyword,
-        key: key,
-        latitude: latitude,
-        longitude: longitude,
-        radiusMeters: radiusMeters,
-      );
-    }
-    if (response.statusCode != 200) {
-      throw Exception(
-        'Failed to search nearby studios: HTTP ${response.statusCode}',
-      );
-    }
-
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    final status = data['status']?.toString();
-    if (status == 'REQUEST_DENIED') {
-      return _searchTattooStudiosTextV1(
-        textQuery: effectiveKeyword,
-        key: key,
-        latitude: latitude,
-        longitude: longitude,
-        radiusMeters: radiusMeters,
-      );
-    }
-    if (status != 'OK' && status != 'ZERO_RESULTS') {
-      final errorMsg =
-          data['error_message']?.toString() ?? status ?? 'Unknown error';
-      throw Exception('Google Nearby Search error: $errorMsg');
-    }
-
-    final results = data['results'] as List<dynamic>? ?? const [];
-    return results
-        .whereType<Map>()
-        .map(
-          (r) => GooglePlaceStudioSummary.tryFromLegacyJson(
-            Map<String, dynamic>.from(r),
-          ),
-        )
-        .whereType<GooglePlaceStudioSummary>()
-        .where(isTattooStudioSummary)
-        .toList(growable: false);
   }
 
   /// Performs a freeform text search strictly scoped to tattoo shops/studios.
@@ -556,7 +681,10 @@ class GooglePlacesService {
   }
 
   /// Fetches rich Google Place Details for rendering inside `StudioPlaceDetailsSheet`.
-  Future<GooglePlaceStudioDetails> getRichPlaceDetails(String placeId) async {
+  Future<GooglePlaceStudioDetails> getRichPlaceDetails(
+    String placeId, {
+    bool forceRefresh = false,
+  }) async {
     final trimmedId = placeId.trim();
     if (trimmedId.isEmpty) {
       throw ArgumentError('placeId must not be empty');
@@ -564,40 +692,48 @@ class GooglePlacesService {
 
     final key = _requireApiKey();
 
-    final uri = Uri.https(
-      'maps.googleapis.com',
-      '/maps/api/place/details/json',
-      {
-        'place_id': trimmedId,
-        'fields':
-            'name,formatted_address,formatted_phone_number,international_phone_number,website,url,geometry,rating,user_ratings_total,opening_hours,photos,reviews,editorial_summary,types',
-        'key': key,
+    return _getCachedOrFetch<GooglePlaceStudioDetails>(
+      cache: _detailsCache,
+      inFlight: _detailsInFlight,
+      cacheKey: trimmedId,
+      forceRefresh: forceRefresh,
+      fetcher: () async {
+        final uri = Uri.https(
+          'maps.googleapis.com',
+          '/maps/api/place/details/json',
+          {
+            'place_id': trimmedId,
+            'fields':
+                'name,formatted_address,formatted_phone_number,international_phone_number,website,url,geometry,rating,user_ratings_total,opening_hours,photos,reviews,editorial_summary,types',
+            'key': key,
+          },
+        );
+
+        final response = await _client.get(uri);
+        if (response.statusCode == 403) {
+          return _getRichPlaceDetailsV1(trimmedId, key);
+        }
+        if (response.statusCode != 200) {
+          throw Exception(
+            'Failed to fetch rich place details: HTTP ${response.statusCode}',
+          );
+        }
+
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final status = data['status']?.toString();
+        if (status == 'REQUEST_DENIED') {
+          return _getRichPlaceDetailsV1(trimmedId, key);
+        }
+        if (status != 'OK') {
+          final errorMsg =
+              data['error_message']?.toString() ?? status ?? 'Unknown error';
+          throw Exception('Google Place Details error: $errorMsg');
+        }
+
+        final result = data['result'] as Map<String, dynamic>? ?? {};
+        return GooglePlaceStudioDetails.fromLegacyJson(trimmedId, result);
       },
     );
-
-    final response = await _client.get(uri);
-    if (response.statusCode == 403) {
-      return _getRichPlaceDetailsV1(trimmedId, key);
-    }
-    if (response.statusCode != 200) {
-      throw Exception(
-        'Failed to fetch rich place details: HTTP ${response.statusCode}',
-      );
-    }
-
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    final status = data['status']?.toString();
-    if (status == 'REQUEST_DENIED') {
-      return _getRichPlaceDetailsV1(trimmedId, key);
-    }
-    if (status != 'OK') {
-      final errorMsg =
-          data['error_message']?.toString() ?? status ?? 'Unknown error';
-      throw Exception('Google Place Details error: $errorMsg');
-    }
-
-    final result = data['result'] as Map<String, dynamic>? ?? {};
-    return GooglePlaceStudioDetails.fromLegacyJson(trimmedId, result);
   }
 
   Future<GooglePlaceStudioDetails> _getRichPlaceDetailsV1(

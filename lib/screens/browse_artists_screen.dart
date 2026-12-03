@@ -372,7 +372,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                 // Filter Chips Row (Sticky)
                 _buildFilterRow(),
 
-                AppGaps.gapSm,
+                const SizedBox(height: 4),
 
                 // Snapping Artist Feed
                 Expanded(
@@ -480,8 +480,14 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
   Widget _buildHeader(String? avatarUrl) {
     return FlashTabHeader(
       title: 'Browse Artists',
-      action: GestureDetector(
-        key: const Key('client_avatar_button'),
+      action: Semantics(
+        button: true,
+        label: 'Account settings',
+        child: Tooltip(
+          message: 'Account',
+          child: GestureDetector(
+            key: const Key('client_avatar_button'),
+            behavior: HitTestBehavior.opaque,
             onTap: () async {
               await Navigator.push(
                 context,
@@ -496,47 +502,55 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                 setState(() {});
               }
             },
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: const Color(0xFF4D4530),
-                  width: 1.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withAlpha(80),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: ClipOval(
-                child: UserAvatar.isValidUrl(avatarUrl)
-                    ? FlashImage(
-                        urlOrPath: avatarUrl!,
-                        width: 40,
-                        height: 40,
-                        fit: BoxFit.cover,
-                        errorWidget: const Center(
-                          child: Icon(
-                            Icons.person,
-                            size: 22,
-                          ),
-                        ),
-                      )
-                    : const Center(
-                        child: Icon(
-                          Icons.person,
-                          size: 22,
-                        ),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: const Color(0xFF4D4530),
+                      width: 1.5,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(80),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
                       ),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: UserAvatar.isValidUrl(avatarUrl)
+                        ? FlashImage(
+                            urlOrPath: avatarUrl!,
+                            width: 40,
+                            height: 40,
+                            fit: BoxFit.cover,
+                            errorWidget: const Center(
+                              child: Icon(
+                                Icons.person,
+                                size: 22,
+                              ),
+                            ),
+                          )
+                        : const Center(
+                            child: Icon(
+                              Icons.person,
+                              size: 22,
+                            ),
+                          ),
+                  ),
+                ),
               ),
             ),
           ),
-        );
+        ),
+      ),
+    );
   }
 
   /// Sticky Search Bar: Dark rounded pill container matching Explore design language
@@ -547,9 +561,12 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
         vertical: AppSpacing.spaceXs,
       ),
       child: Container(
-        height: 46,
+        height: 48,
         decoration: BoxDecoration(
           color: AppTheme.cardBackground,
+          borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+        ),
+        foregroundDecoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.radiusFull),
           border: Border.all(color: AppTheme.cardBorder, width: 1.2),
         ),
@@ -573,9 +590,12 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
               fontSize: 13,
             ),
             prefixIcon: const Icon(Icons.search, color: AppTheme.gold, size: 20),
-            prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 46),
+            prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             suffixIcon: _searchController.text.isNotEmpty
                 ? IconButton(
+                    tooltip: 'Clear search',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                     icon: const Icon(Icons.close, color: AppTheme.navInactive, size: 18),
                     onPressed: () {
                       setState(() {
@@ -585,8 +605,11 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                     },
                   )
                 : null,
-            suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 46),
+            suffixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            disabledBorder: InputBorder.none,
             contentPadding: EdgeInsets.zero,
           ),
         ),
@@ -601,36 +624,47 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
     final sortLabel = _sortOption.shortLabel;
 
     return SizedBox(
-      height: 44,
+      height: 48,
       child: Row(
         children: [
           // Pinned borderless "Sort" button with up/down arrow and selected sort label
           Padding(
             padding: const EdgeInsets.only(left: AppSpacing.screenGutter),
-            child: InkWell(
-              key: const Key('sort_by_chip'),
-              onTap: _showSortModal,
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.swap_vert_rounded,
-                      size: 20,
-                      color: Color(0xFFF9FAFA),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      sortLabel,
-                      style: GoogleFonts.plusJakartaSans(
-                        color: const Color(0xFFF9FAFA),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+            child: Semantics(
+              button: true,
+              label: 'Sort artists, currently ${_sortOption.label}',
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: InkWell(
+                  key: const Key('sort_by_chip'),
+                  onTap: _showSortModal,
+                  borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+                  child: Center(
+                    widthFactor: 1.0,
+                    heightFactor: 1.0,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.swap_vert_rounded,
+                            size: 20,
+                            color: Color(0xFFF9FAFA),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            sortLabel,
+                            style: GoogleFonts.plusJakartaSans(
+                              color: const Color(0xFFF9FAFA),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -809,6 +843,8 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF262929),
                   foregroundColor: const Color(0xFFEEC200),
+                  minimumSize: const Size(48, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded,
                   side: const BorderSide(color: Color(0xFFEEC200)),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -927,6 +963,10 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                           ),
                         ),
                         TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            tapTargetSize: MaterialTapTargetSize.padded,
+                          ),
                           onPressed: () {
                             setModalState(() {
                               tempBooksOpen = false;
@@ -964,49 +1004,67 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                         letterSpacing: 1.0,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 4),
                     Wrap(
                       spacing: 8,
-                      runSpacing: 8,
+                      runSpacing: 0,
                       children: availableStyles.map((style) {
                         final isSelected = tempSelectedStyles.contains(style);
-                        return GestureDetector(
-                          onTap: () {
-                            setModalState(() {
-                              if (isSelected) {
-                                tempSelectedStyles.remove(style);
-                              } else {
-                                tempSelectedStyles.add(style);
-                              }
-                            });
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
+                        return Semantics(
+                          button: true,
+                          selected: isSelected,
+                          label: style,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
                             ),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? const Color(0xFFEEC200)
-                                  : const Color(0xFF262929),
-                              borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                              border: Border.all(
-                                color: isSelected
-                                    ? const Color(0xFFEEC200)
-                                    : const Color(0xFF383B3B),
-                                width: 1.0,
-                              ),
-                            ),
-                            child: Text(
-                              style,
-                              style: GoogleFonts.plusJakartaSans(
-                                color: isSelected
-                                    ? const Color(0xFF121414)
-                                    : const Color(0xFFF9FAFA),
-                                fontSize: 13,
-                                fontWeight: isSelected
-                                    ? FontWeight.bold
-                                    : FontWeight.w500,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                setModalState(() {
+                                  if (isSelected) {
+                                    tempSelectedStyles.remove(style);
+                                  } else {
+                                    tempSelectedStyles.add(style);
+                                  }
+                                });
+                              },
+                              child: Center(
+                                widthFactor: 1.0,
+                                heightFactor: 1.0,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? const Color(0xFFEEC200)
+                                        : const Color(0xFF262929),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.radiusFull,
+                                    ),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? const Color(0xFFEEC200)
+                                          : const Color(0xFF383B3B),
+                                      width: 1.0,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    style,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: isSelected
+                                          ? const Color(0xFF121414)
+                                          : const Color(0xFFF9FAFA),
+                                      fontSize: 13,
+                                      fontWeight: isSelected
+                                          ? FontWeight.bold
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -1124,6 +1182,8 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                         min: 50.0,
                         max: 200.0,
                         divisions: 15,
+                        semanticFormatterCallback: (val) =>
+                            val >= 200 ? 'Any deposit' : '\$${val.round()} max deposit',
                         onChanged: (val) => setModalState(() => tempMaxDeposit = val),
                       ),
                     ),
@@ -1162,6 +1222,8 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                         min: 100.0,
                         max: 800.0,
                         divisions: 14,
+                        semanticFormatterCallback: (val) =>
+                            val >= 800 ? 'Any price' : '\$${val.round()} max piece price',
                         onChanged: (val) => setModalState(() => tempMaxPrice = val),
                       ),
                     ),
@@ -1255,6 +1317,10 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                   ),
                   if (_sortOption != ArtistSortOption.recommended)
                     TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                      ),
                       onPressed: () {
                         setState(() {
                           _sortOption = ArtistSortOption.recommended;
@@ -1294,19 +1360,24 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8.0),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      key: Key('sort_option_${option.name}'),
-                      onTap: () {
-                        setState(() {
-                          _sortOption = option;
-                        });
-                        Navigator.pop(modalContext);
-                      },
-                      borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Semantics(
+                    button: true,
+                    selected: isSelected,
+                    label: option.label,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        key: Key('sort_option_${option.name}'),
+                        onTap: () {
+                          setState(() {
+                            _sortOption = option;
+                          });
+                          Navigator.pop(modalContext);
+                        },
+                        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                         decoration: BoxDecoration(
                           color: isSelected ? const Color(0xFF262312) : const Color(0xFF262929),
                           borderRadius: BorderRadius.circular(AppRadius.radiusMd),
@@ -1353,6 +1424,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                       ),
                     ),
                   ),
+                ),
                 );
               }),
             ],
@@ -1371,58 +1443,61 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
     required bool value,
     required ValueChanged<bool> onChanged,
   }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => onChanged(!value),
-        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFF262929),
-            borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-            border: Border.all(
-              color: value ? const Color(0xFFEEC200).withAlpha(120) : const Color(0xFF383B3B),
-              width: 1.0,
+    return MergeSemantics(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => onChanged(!value),
+          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF262929),
+              borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+              border: Border.all(
+                color: value ? const Color(0xFFEEC200).withAlpha(120) : const Color(0xFF383B3B),
+                width: 1.0,
+              ),
             ),
-          ),
-          child: Row(
-            children: [
-              if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 20,
-                  color: value ? const Color(0xFFEEC200) : const Color(0xFF919696),
+            child: Row(
+              children: [
+                if (icon != null) ...[
+                  Icon(
+                    icon,
+                    size: 20,
+                    color: value ? const Color(0xFFEEC200) : const Color(0xFF919696),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: GoogleFonts.plusJakartaSans(
+                          color: const Color(0xFFF9FAFA),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        subtitle,
+                        style: GoogleFonts.plusJakartaSans(
+                          color: const Color(0xFF919696),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: 12),
+                FlashSwitch(
+                  value: value,
+                  onChanged: onChanged,
+                ),
               ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: GoogleFonts.plusJakartaSans(
-                        color: const Color(0xFFF9FAFA),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: GoogleFonts.plusJakartaSans(
-                        color: const Color(0xFF919696),
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              FlashSwitch(
-                value: value,
-                onChanged: onChanged,
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1437,37 +1512,50 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
     required bool isActive,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      key: key,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isActive ? const Color(0xFF262929) : const Color(0xFF1E2020),
-          borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-          border: Border.all(
-            color: isActive ? const Color(0xFFEEC200) : const Color(0xFF383B3B),
-            width: 1.5,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isActive ? const Color(0xFFEEC200) : const Color(0xFFF9FAFA),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: GoogleFonts.plusJakartaSans(
-                color: isActive ? const Color(0xFFEEC200) : const Color(0xFFF9FAFA),
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+    return Semantics(
+      button: true,
+      selected: isActive,
+      label: label,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: GestureDetector(
+          key: key,
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: isActive ? const Color(0xFF262929) : const Color(0xFF1E2020),
+                borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                border: Border.all(
+                  color: isActive ? const Color(0xFFEEC200) : const Color(0xFF383B3B),
+                  width: 1.5,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 16,
+                    color: isActive ? const Color(0xFFEEC200) : const Color(0xFFF9FAFA),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: isActive ? const Color(0xFFEEC200) : const Color(0xFFF9FAFA),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1481,39 +1569,52 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
     required bool isActive,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      key: key,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isActive ? const Color(0xFFEEC200) : const Color(0xFF1E2020),
-          borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-          border: Border.all(
-            color: isActive ? const Color(0xFFEEC200) : const Color(0xFF383B3B),
-            width: 1.5,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(
-                icon,
-                size: 16,
-                color: isActive ? const Color(0xFF121414) : const Color(0xFFF9FAFA),
+    return Semantics(
+      button: true,
+      selected: isActive,
+      label: label,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: GestureDetector(
+          key: key,
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: isActive ? const Color(0xFFEEC200) : const Color(0xFF1E2020),
+                borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                border: Border.all(
+                  color: isActive ? const Color(0xFFEEC200) : const Color(0xFF383B3B),
+                  width: 1.5,
+                ),
               ),
-              const SizedBox(width: 6),
-            ],
-            Text(
-              label,
-              style: GoogleFonts.plusJakartaSans(
-                color: isActive ? const Color(0xFF121414) : const Color(0xFFF9FAFA),
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(
+                      icon,
+                      size: 16,
+                      color: isActive ? const Color(0xFF121414) : const Color(0xFFF9FAFA),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(
+                    label,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: isActive ? const Color(0xFF121414) : const Color(0xFFF9FAFA),
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

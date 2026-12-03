@@ -224,7 +224,6 @@ class AuthRecoveryService {
       await db.collection('users').doc(effectiveUid).set({
         'uid': effectiveUid,
         'phoneNumber': formattedPhone,
-        'phoneVerified': true,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     }

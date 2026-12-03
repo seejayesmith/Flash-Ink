@@ -6,6 +6,7 @@ import '../services/auth_service.dart';
 import '../theme/app_buttons.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_theme.dart';
+import 'app_underlined_field.dart';
 import 'flash_snack_bar.dart';
 import 'inline_verification_shared.dart';
 import 'phone_number_input_formatter.dart';
@@ -359,7 +360,7 @@ class _InlinePhoneVerificationTileState
                     fontWeight: FontWeight.bold,
                     letterSpacing: null,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 4),
                   TextButton(
                     key: const Key('change_phone_button'),
                     onPressed: _startInlineFlow,
@@ -368,8 +369,8 @@ class _InlinePhoneVerificationTileState
                         horizontal: 6,
                         vertical: 2,
                       ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      minimumSize: const Size(48, 30),
+                      tapTargetSize: MaterialTapTargetSize.padded,
                     ),
                     child: Text(
                       'Change',
@@ -404,8 +405,8 @@ class _InlinePhoneVerificationTileState
                     borderRadius: BorderRadius.circular(8),
                     side: const BorderSide(color: AppTheme.gold, width: 0.8),
                   ),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: const Size(48, 32),
+                  tapTargetSize: MaterialTapTargetSize.padded,
                 ),
               ),
         onTap: _startInlineFlow,
@@ -428,37 +429,41 @@ class _InlinePhoneVerificationTileState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.phone_outlined,
-                    color: AppTheme.gold,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    _isCodeSent
-                        ? 'Enter OTP Code'
-                        : (hasVerifiedPhone
-                            ? 'Change Phone Number'
-                            : 'Add Phone Number'),
-                    style: GoogleFonts.plusJakartaSans(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.phone_outlined,
+                      color: AppTheme.gold,
+                      size: 18,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        _isCodeSent
+                            ? 'Enter OTP Code'
+                            : (hasVerifiedPhone
+                                ? 'Change Phone Number'
+                                : 'Add Phone Number'),
+                        style: GoogleFonts.plusJakartaSans(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               IconButton(
                 key: const Key('inline_phone_cancel_button'),
+                tooltip: 'Close',
                 icon: const Icon(
                   Icons.close,
                   color: AppTheme.navInactive,
                   size: 18,
                 ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 onPressed: _cancelInlineFlow,
               ),
             ],
@@ -473,11 +478,13 @@ class _InlinePhoneVerificationTileState
               ),
             ),
             const SizedBox(height: 10),
+            const AppFieldLabel('Phone Number'),
             TextField(
               key: const Key('inline_phone_input_field'),
               controller: _phoneController,
               keyboardType: TextInputType.phone,
               enabled: !_isSendingCode,
+              cursorColor: AppTheme.textPrimary,
               style: GoogleFonts.plusJakartaSans(
                 color: Colors.white,
                 fontSize: 15,
@@ -485,17 +492,6 @@ class _InlinePhoneVerificationTileState
               inputFormatters: const [PhoneNumberInputFormatter()],
               decoration: buildInlineVerificationInputDecoration(
                 hintText: '(555) 000-0000',
-                hintStyle: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFF6E7474),
-                  fontSize: 15,
-                ),
-                borderRadius: AppRadius.radiusSm,
-                borderColor: AppTheme.darkBorder,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                includeBaseBorder: true,
               ),
             ),
             if (_errorMessage != null) ...[
@@ -522,12 +518,14 @@ class _InlinePhoneVerificationTileState
               ),
             ),
             const SizedBox(height: 10),
+            const AppFieldLabel('Verification Code'),
             TextField(
               key: const Key('inline_phone_otp_field'),
               controller: _otpController,
               keyboardType: TextInputType.number,
               maxLength: 6,
               enabled: !_isVerifying,
+              cursorColor: AppTheme.textPrimary,
               style: GoogleFonts.plusJakartaSans(
                 color: Colors.white,
                 fontSize: 18,
@@ -537,17 +535,6 @@ class _InlinePhoneVerificationTileState
               decoration: buildInlineVerificationInputDecoration(
                 counterText: '',
                 hintText: '••••••',
-                hintStyle: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFF6E7474),
-                  letterSpacing: 4,
-                ),
-                borderRadius: AppRadius.radiusSm,
-                borderColor: AppTheme.darkBorder,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                includeBaseBorder: true,
               ),
               onSubmitted: (_) => _verifyOtp(),
             ),

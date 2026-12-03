@@ -337,7 +337,6 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
     if (details != null && details.photoReferences.isNotEmpty) {
       final url = _placesService.buildPhotoUrl(
         details.photoReferences.first,
-        maxWidth: 1000,
       );
       if (url != null && url.isNotEmpty) return url;
     }
@@ -346,7 +345,6 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
         widget.studio.photoReference!.isNotEmpty) {
       final url = _placesService.buildPhotoUrl(
         widget.studio.photoReference,
-        maxWidth: 1000,
       );
       if (url != null && url.isNotEmpty) return url;
     }
@@ -432,30 +430,40 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
     required String tooltip,
     required VoidCallback onTap,
   }) {
-    return SizedBox(
-      width: 42,
-      height: 42,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: buttonKey,
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-          child: Tooltip(
-            message: tooltip,
-            child: Ink(
-              decoration: BoxDecoration(
-                color: const Color(0xFF222525).withAlpha(190),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppTheme.actionButtonBorder,
-                  width: 0.9,
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Material(
+            type: MaterialType.transparency,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: buttonKey,
+              onTap: onTap,
+              customBorder: const CircleBorder(),
+              child: Center(
+                child: Ink(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF222525).withAlpha(190),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppTheme.actionButtonBorder,
+                      width: 0.9,
+                    ),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: iconColor,
+                    size: 19,
+                  ),
                 ),
-              ),
-              child: Icon(
-                icon,
-                color: iconColor,
-                size: 19,
               ),
             ),
           ),
@@ -552,32 +560,45 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
           statusBarIconBrightness: Brightness.light,
           statusBarBrightness: Brightness.dark,
         ),
-        leadingWidth: AppSpacing.spaceMd + 44.0,
+        leadingWidth: AppSpacing.spaceMd + 45.0,
         leading: Padding(
-          padding: const EdgeInsets.only(left: AppSpacing.spaceMd),
+          padding: const EdgeInsets.only(left: AppSpacing.spaceMd - 3),
           child: Center(
-            child: SizedBox(
-              width: 42,
-              height: 42,
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  key: const Key('studio_back_button'),
-                  onTap: () => Navigator.of(context).maybePop(),
-                  borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                  child: Ink(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF222525).withAlpha(190),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppTheme.actionButtonBorder,
-                        width: 0.9,
+            child: Semantics(
+              button: true,
+              label: 'Back',
+              child: Tooltip(
+                message: 'Back',
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const Key('studio_back_button'),
+                      onTap: () => Navigator.of(context).maybePop(),
+                      customBorder: const CircleBorder(),
+                      child: Center(
+                        child: Ink(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF222525).withAlpha(190),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppTheme.actionButtonBorder,
+                              width: 0.9,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.arrow_back,
+                            color: AppTheme.textPrimary,
+                            size: 20,
+                          ),
+                        ),
                       ),
-                    ),
-                    child: const Icon(
-                      Icons.arrow_back,
-                      color: AppTheme.textPrimary,
-                      size: 20,
                     ),
                   ),
                 ),
@@ -587,7 +608,7 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: AppSpacing.spaceMd),
+            padding: const EdgeInsets.only(right: AppSpacing.spaceMd - 3),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -598,7 +619,7 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
                   tooltip: 'Share Shop',
                   onTap: () => _handleShare(studioName),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 2),
                 _buildCircleBarButton(
                   buttonKey: const Key('studio_favorite_button'),
                   icon: isStudioFavorited ? Icons.favorite : Icons.favorite_border,
@@ -996,39 +1017,47 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.star_rounded,
-                                color: AppTheme.gold,
-                                size: 19,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                rating != null
-                                    ? rating.toStringAsFixed(1)
-                                    : 'New',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: Colors.white,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  height: 1.1,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.star_rounded,
+                                  color: AppTheme.gold,
+                                  size: 19,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 4),
+                                Text(
+                                  rating != null
+                                      ? rating.toStringAsFixed(1)
+                                      : 'New',
+                                  maxLines: 1,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                           const SizedBox(height: 5),
-                          Text(
-                            reviewsCount != null && reviewsCount > 0
-                                ? '$reviewsCount REVIEWS'
-                                : 'RATING',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: AppTheme.navInactive,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.6,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              reviewsCount != null && reviewsCount > 0
+                                  ? '$reviewsCount REVIEWS'
+                                  : 'RATING',
+                              maxLines: 1,
+                              style: GoogleFonts.plusJakartaSans(
+                                color: AppTheme.navInactive,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.6,
+                              ),
                             ),
                           ),
                         ],
@@ -1045,23 +1074,31 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            '$artistCount',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              height: 1.1,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '$artistCount',
+                              maxLines: 1,
+                              style: GoogleFonts.plusJakartaSans(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                height: 1.1,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 5),
-                          Text(
-                            'ARTISTS',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: AppTheme.navInactive,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.6,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'ARTISTS',
+                              maxLines: 1,
+                              style: GoogleFonts.plusJakartaSans(
+                                color: AppTheme.navInactive,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.6,
+                              ),
                             ),
                           ),
                         ],
@@ -1078,23 +1115,31 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            compactDistance,
-                            style: GoogleFonts.plusJakartaSans(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              height: 1.1,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              compactDistance,
+                              maxLines: 1,
+                              style: GoogleFonts.plusJakartaSans(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                height: 1.1,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 5),
-                          Text(
-                            'DISTANCE',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: AppTheme.navInactive,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.6,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'DISTANCE',
+                              maxLines: 1,
+                              style: GoogleFonts.plusJakartaSans(
+                                color: AppTheme.navInactive,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.6,
+                              ),
                             ),
                           ),
                         ],
@@ -1177,48 +1222,59 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
     required String label,
     required VoidCallback onTap,
   }) {
-    return Material(
-      key: key,
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1B1E1E),
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        key: key,
+        color: Colors.transparent,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: InkWell(
+            onTap: onTap,
             borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-            border: Border.all(
-              color: const Color(0xFF2B3030),
-              width: 1,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                color: AppTheme.gold,
-                size: 15,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.center,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: GoogleFonts.plusJakartaSans(
-                      color: AppTheme.textPrimary,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
+            child: Center(
+              widthFactor: 1.0,
+              heightFactor: 1.0,
+              child: Ink(
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1B1E1E),
+                  borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                  border: Border.all(
+                    color: const Color(0xFF2B3030),
+                    width: 1,
                   ),
                 ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      color: AppTheme.gold,
+                      size: 15,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.center,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.textPrimary,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1292,49 +1348,56 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InkWell(
-            key: const Key('studio_profile_hours_toggle'),
-            onTap: () => setState(() => _hoursExpanded = !_hoursExpanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.schedule_rounded,
-                    color: AppTheme.gold,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Shop Hours',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: AppTheme.textPrimary,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
+          Semantics(
+            button: true,
+            label: 'Shop Hours, ${_hoursExpanded ? "expanded" : "collapsed"}',
+            child: InkWell(
+              key: const Key('studio_profile_hours_toggle'),
+              onTap: () => setState(() => _hoursExpanded = !_hoursExpanded),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.schedule_rounded,
+                        color: AppTheme.gold,
+                        size: 18,
                       ),
-                    ),
-                  ),
-                  if (openNow != null) ...[
-                    Text(
-                      openNow ? 'Open now' : 'Closed',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: openNow
-                            ? AppTheme.switchActive
-                            : AppTheme.favoriteActive,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Shop Hours',
+                          style: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.textPrimary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  Icon(
-                    _hoursExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    color: AppTheme.navInactive,
+                      if (openNow != null) ...[
+                        Text(
+                          openNow ? 'Open now' : 'Closed',
+                          style: GoogleFonts.plusJakartaSans(
+                            color: openNow
+                                ? AppTheme.switchActive
+                                : AppTheme.favoriteActive,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Icon(
+                        _hoursExpanded
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        color: AppTheme.navInactive,
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -1586,6 +1649,9 @@ class _StudioResidentArtistCard extends StatelessWidget {
                 iconSize: 20,
                 backgroundColor: Colors.transparent,
                 inactiveBorderColor: const Color(0xFF474C4C),
+                semanticLabel: isFavorited
+                    ? 'Remove ${artist.name} from favorites'
+                    : 'Favorite ${artist.name}',
               ),
             ],
           ),
@@ -1610,34 +1676,42 @@ class _StudioResidentArtistCard extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.star_rounded,
-                            color: AppTheme.gold,
-                            size: 17,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            artist.rating.toStringAsFixed(1),
-                            style: GoogleFonts.plusJakartaSans(
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.star_rounded,
                               color: AppTheme.gold,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                              size: 17,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 3),
+                            Text(
+                              artist.rating.toStringAsFixed(1),
+                              maxLines: 1,
+                              style: GoogleFonts.plusJakartaSans(
+                                color: AppTheme.gold,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        'RATING',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.navInactive,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.6,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'RATING',
+                          maxLines: 1,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.navInactive,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.6,
+                          ),
                         ),
                       ),
                     ],
@@ -1654,22 +1728,30 @@ class _StudioResidentArtistCard extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        '${artist.availablePieces}',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${artist.availablePieces}',
+                          maxLines: 1,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        'AVAIL PIECES',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.navInactive,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.6,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'AVAIL PIECES',
+                          maxLines: 1,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.navInactive,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.6,
+                          ),
                         ),
                       ),
                     ],
@@ -1686,22 +1768,30 @@ class _StudioResidentArtistCard extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        '\$${artist.minDeposit}',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '\$${artist.minDeposit}',
+                          maxLines: 1,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        'MIN DEPOSIT',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.navInactive,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.6,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'MIN DEPOSIT',
+                          maxLines: 1,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.navInactive,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.6,
+                          ),
                         ),
                       ),
                     ],
@@ -1748,9 +1838,12 @@ class _StudioResidentArtistCard extends StatelessWidget {
   }
 
   Widget _buildFlashPreviewCard(BuildContext context, FlashArtwork flash) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return Semantics(
+      button: true,
+      label: '${flash.title}, deposit \$${flash.deposit}',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
         onTap: () {
           if (onFlashTap != null) {
             onFlashTap!(flash);
@@ -1854,6 +1947,7 @@ class _StudioResidentArtistCard extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

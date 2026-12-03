@@ -260,28 +260,33 @@ class _ProposalOptionsMessageTileState
                   // Quote recap
                   if (widget.message.estimatedTotalPrice != null ||
                       widget.message.receiptAmount != null) ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        if (widget.message.estimatedTotalPrice != null)
-                          Text(
-                            'Est. Total: \$${widget.message.estimatedTotalPrice}',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: AppTheme.textPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: 12,
+                        runSpacing: 4,
+                        children: [
+                          if (widget.message.estimatedTotalPrice != null)
+                            Text(
+                              'Est. Total: \$${widget.message.estimatedTotalPrice}',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: AppTheme.textPrimary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                        if (widget.message.receiptAmount != null)
-                          Text(
-                            'Deposit: \$${widget.message.receiptAmount!.round()}',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: AppTheme.gold,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
+                          if (widget.message.receiptAmount != null)
+                            Text(
+                              'Deposit: \$${widget.message.receiptAmount!.round()}',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: AppTheme.gold,
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -309,101 +314,120 @@ class _ProposalOptionsMessageTileState
                         isConfirmed ? isChosenConfirmed : _isOptionAvailable(opt);
                     final isSelected =
                         !isConfirmed && isAvailable && _selectedIndex == idx;
+                    final canSelect = !(widget.isArtistView ||
+                        isConfirmed ||
+                        !isAvailable ||
+                        _isConfirming);
+                    final statusLabel = isChosenConfirmed
+                        ? 'Confirmed'
+                        : (!isAvailable && !isConfirmed
+                            ? 'Taken'
+                            : (isSelected ? 'Selected' : 'Available'));
 
                     return Padding(
                       padding: EdgeInsets.only(
                         bottom: idx == options.length - 1 ? 0 : 8,
                       ),
-                      child: InkWell(
-                        key: Key('proposal_option_$idx'),
-                        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                        onTap: (widget.isArtistView ||
-                                isConfirmed ||
-                                !isAvailable ||
-                                _isConfirming)
-                            ? null
-                            : () => setState(() => _selectedIndex = idx),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 11,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isChosenConfirmed
-                                ? const Color(0x1F4ADE80)
-                                : (isSelected
-                                    ? const Color(0x24EEC200)
-                                    : const Color(0xFF171A1A)),
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.radiusMd),
-                            border: Border.all(
-                              color: isChosenConfirmed
-                                  ? _confirmedGreen
-                                  : (isSelected
-                                      ? AppTheme.gold
-                                      : const Color(0xFF2C2F30)),
-                              width: isSelected || isChosenConfirmed ? 1.4 : 1,
+                      child: Semantics(
+                        button: true,
+                        enabled: canSelect,
+                        selected: isSelected || isChosenConfirmed,
+                        excludeSemantics: true,
+                        label:
+                            '${_formatOptionDate(opt.date)} at ${opt.timeSlot}, $statusLabel',
+                        child: InkWell(
+                          key: Key('proposal_option_$idx'),
+                          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+                          onTap: !canSelect
+                              ? null
+                              : () => setState(() => _selectedIndex = idx),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 11,
                             ),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                isChosenConfirmed
-                                    ? Icons.check_circle_rounded
-                                    : (!isAvailable && !isConfirmed
-                                        ? Icons.block_rounded
-                                        : (isSelected
-                                            ? Icons.radio_button_checked_rounded
-                                            : Icons
-                                                .radio_button_unchecked_rounded)),
-                                size: 18,
+                            decoration: BoxDecoration(
+                              color: isChosenConfirmed
+                                  ? const Color(0x1F4ADE80)
+                                  : (isSelected
+                                      ? const Color(0x24EEC200)
+                                      : const Color(0xFF171A1A)),
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.radiusMd),
+                              border: Border.all(
                                 color: isChosenConfirmed
                                     ? _confirmedGreen
-                                    : (!isAvailable && !isConfirmed
-                                        ? const Color(0xFF6B7272)
-                                        : (isSelected
-                                            ? AppTheme.gold
-                                            : AppTheme.navInactive)),
+                                    : (isSelected
+                                        ? AppTheme.gold
+                                        : const Color(0xFF2C2F30)),
+                                width: isSelected || isChosenConfirmed ? 1.4 : 1,
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  '${_formatOptionDate(opt.date)} • ${opt.timeSlot}',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    color: isChosenConfirmed
-                                        ? _confirmedGreen
-                                        : (!isAvailable && !isConfirmed
-                                            ? const Color(0xFF6B7272)
-                                            : AppTheme.textPrimary),
-                                    fontSize: 13,
-                                    fontWeight: isSelected || isChosenConfirmed
-                                        ? FontWeight.bold
-                                        : FontWeight.w600,
-                                    decoration: !isAvailable && !isConfirmed
-                                        ? TextDecoration.lineThrough
-                                        : null,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  isChosenConfirmed
+                                      ? Icons.check_circle_rounded
+                                      : (!isAvailable && !isConfirmed
+                                          ? Icons.block_rounded
+                                          : (isSelected
+                                              ? Icons.radio_button_checked_rounded
+                                              : Icons
+                                                  .radio_button_unchecked_rounded)),
+                                  size: 18,
+                                  color: isChosenConfirmed
+                                      ? _confirmedGreen
+                                      : (!isAvailable && !isConfirmed
+                                          ? const Color(0xFF6B7272)
+                                          : (isSelected
+                                              ? AppTheme.gold
+                                              : AppTheme.navInactive)),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    '${_formatOptionDate(opt.date)} • ${opt.timeSlot}',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: isChosenConfirmed
+                                          ? _confirmedGreen
+                                          : (!isAvailable && !isConfirmed
+                                              ? const Color(0xFF6B7272)
+                                              : AppTheme.textPrimary),
+                                      fontSize: 13,
+                                      fontWeight: isSelected || isChosenConfirmed
+                                          ? FontWeight.bold
+                                          : FontWeight.w600,
+                                      decoration: !isAvailable && !isConfirmed
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              if (isChosenConfirmed)
-                                Text(
-                                  'Confirmed',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    color: _confirmedGreen,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
+                                if (isChosenConfirmed) ...[
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Confirmed',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: _confirmedGreen,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
-                                )
-                              else if (!isAvailable && !isConfirmed)
-                                Text(
-                                  'Taken',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    color: const Color(0xFFF87171),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
+                                ] else if (!isAvailable && !isConfirmed) ...[
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Taken',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: const Color(0xFFF87171),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
-                                ),
-                            ],
+                                ],
+                              ],
+                            ),
                           ),
                         ),
                       ),

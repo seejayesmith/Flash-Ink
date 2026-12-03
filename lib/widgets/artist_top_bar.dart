@@ -54,18 +54,22 @@ class ArtistTopBar extends StatelessWidget {
           children: [
             leadingWidget ??
                 (onLogoTap != null
-                    ? GestureDetector(
-                        key: logoKey,
-                        behavior: HitTestBehavior.opaque,
-                        onTap: onLogoTap,
-                        child: const SizedBox(
-                          width: 56,
-                          height: 43,
-                          child: Padding(
-                            padding: EdgeInsets.only(left: 16),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: FlashMarkIcon(size: 36),
+                    ? Semantics(
+                        button: true,
+                        label: 'Home',
+                        child: GestureDetector(
+                          key: logoKey,
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onLogoTap,
+                          child: const SizedBox(
+                            width: 56,
+                            height: 48,
+                            child: Padding(
+                              padding: EdgeInsets.only(left: 16),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: FlashMarkIcon(size: 36),
+                              ),
                             ),
                           ),
                         ),
@@ -80,76 +84,105 @@ class ArtistTopBar extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                GestureDetector(
-                  key: messagesKey ?? const Key('top_action_messages_button'),
-                  onTap: onMessagesTap,
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E2121),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0xFF333737),
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      clipBehavior: Clip.none,
-                      children: [
-                        const Icon(
-                          Icons.chat_bubble_outline_rounded,
-                          color: Color(0xFFEEC200),
-                          size: 20,
-                        ),
-                        if (unreadCount > 0)
-                          Positioned(
-                            top: -2,
-                            right: -2,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFEEC200),
-                                borderRadius:
-                                    BorderRadius.circular(AppRadius.radiusSm),
-                              ),
-                              constraints: const BoxConstraints(
-                                minWidth: 14,
-                                minHeight: 14,
-                              ),
-                              child: Text(
-                                '$unreadCount',
-                                style: const TextStyle(
-                                  color: AppTheme.onyxBackground,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
+                Semantics(
+                  button: true,
+                  label: unreadCount > 0
+                      ? 'Messages ($unreadCount unread)'
+                      : 'Messages',
+                  child: GestureDetector(
+                    key: messagesKey ?? const Key('top_action_messages_button'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onMessagesTap,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1E2121),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFF333737),
+                              width: 1.2,
                             ),
                           ),
-                      ],
+                          child: Stack(
+                            alignment: Alignment.center,
+                            clipBehavior: Clip.none,
+                            children: [
+                              const Icon(
+                                Icons.chat_bubble_outline_rounded,
+                                color: Color(0xFFEEC200),
+                                size: 20,
+                              ),
+                              if (unreadCount > 0)
+                                Positioned(
+                                  top: -2,
+                                  right: -2,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEEC200),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.radiusSm,
+                                      ),
+                                    ),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 14,
+                                      minHeight: 14,
+                                    ),
+                                    child: Text(
+                                      '$unreadCount',
+                                      style: const TextStyle(
+                                        color: AppTheme.onyxBackground,
+                                        fontSize: 8,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                GestureDetector(
-                  key: avatarKey ?? const Key('top_action_avatar_button'),
-                  onTap: onAvatarTap,
-                  child: Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0xFFEEC200).withAlpha(120),
-                        width: 1.5,
+                const SizedBox(width: 4),
+                Semantics(
+                  button: true,
+                  label: 'Account and profile',
+                  child: GestureDetector(
+                    key: avatarKey ?? const Key('top_action_avatar_button'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onAvatarTap,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      child: Center(
+                        widthFactor: 1.0,
+                        heightFactor: 1.0,
+                        child: Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFFEEC200).withAlpha(120),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: avatarChild,
+                        ),
                       ),
                     ),
-                    child: avatarChild,
                   ),
                 ),
               ],

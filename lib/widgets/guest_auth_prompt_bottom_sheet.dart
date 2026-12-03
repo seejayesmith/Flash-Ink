@@ -6,6 +6,7 @@ import '../theme/app_buttons.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import 'adaptive_glass_container.dart';
+import 'app_underlined_field.dart';
 import 'fade_page_route.dart';
 import 'social_auth_buttons.dart';
 
@@ -350,52 +351,24 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        TextFormField(
+                        AppUnderlinedTextField(
+                          label: 'Email Address',
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
-                          style: const TextStyle(color: Color(0xFFF9FAFA), fontSize: 14),
+                          hintText: 'Email address',
+                          prefixIcon: Icons.email_outlined,
                           validator: (v) =>
                               (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
-                          decoration: InputDecoration(
-                            hintText: 'Email address',
-                            hintStyle: const TextStyle(color: Color(0xFF4D5252), fontSize: 13),
-                            prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFF919696), size: 18),
-                            filled: true,
-                            fillColor: const Color(0xFF151818),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            border: OutlineInputBorder(
-                              borderRadius: AppBorderRadius.md,
-                              borderSide: const BorderSide(color: Color(0xFF2D3131)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: AppBorderRadius.md,
-                              borderSide: const BorderSide(color: Color(0xFFEEC200)),
-                            ),
-                          ),
                         ),
-                        AppGaps.gapSm,
-                        TextFormField(
+                        AppGaps.gapMd,
+                        AppUnderlinedTextField(
+                          label: 'Password',
                           controller: _passwordController,
-                          obscureText: true,
-                          style: const TextStyle(color: Color(0xFFF9FAFA), fontSize: 14),
+                          hintText: 'Password',
+                          prefixIcon: Icons.lock_outline_rounded,
+                          isPassword: true,
                           validator: (v) =>
                               (v == null || v.length < 6) ? 'Password must be at least 6 characters' : null,
-                          decoration: InputDecoration(
-                            hintText: 'Password',
-                            hintStyle: const TextStyle(color: Color(0xFF4D5252), fontSize: 13),
-                            prefixIcon: const Icon(Icons.lock_outline_rounded, color: Color(0xFF919696), size: 18),
-                            filled: true,
-                            fillColor: const Color(0xFF151818),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            border: OutlineInputBorder(
-                              borderRadius: AppBorderRadius.md,
-                              borderSide: const BorderSide(color: Color(0xFF2D3131)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: AppBorderRadius.md,
-                              borderSide: const BorderSide(color: Color(0xFFEEC200)),
-                            ),
-                          ),
                         ),
                         AppGaps.gapMd,
                         AppButtons.primaryCTA(
@@ -408,6 +381,10 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
                         AppGaps.gapSm,
                         Center(
                           child: TextButton(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              tapTargetSize: MaterialTapTargetSize.padded,
+                            ),
                             onPressed: _isLoading
                                 ? null
                                 : () {
@@ -435,10 +412,16 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
 
                 // "Maybe Later" Cancel Option
                 Center(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 4,
                     children: [
                       TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                        ),
                         onPressed: _isLoading ? null : () => Navigator.of(context).pop(false),
                         child: Text(
                           'Maybe Later',
@@ -451,6 +434,10 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
                       ),
                       const Text('•', style: TextStyle(color: Color(0xFF4D5252))),
                       TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                        ),
                         onPressed: _isLoading
                             ? null
                             : () {

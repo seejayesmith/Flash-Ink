@@ -25,7 +25,7 @@ class SkipPillButton extends StatelessWidget {
         foregroundColor: const Color(0xFFD8DDDD), // Soft off-white text
         shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        minimumSize: Size.zero,
+        minimumSize: const Size(48, 30),
         tapTargetSize: MaterialTapTargetSize.padded,
       ),
       child: Text(

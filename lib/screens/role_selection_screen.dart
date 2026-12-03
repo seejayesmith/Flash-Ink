@@ -40,8 +40,12 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
     required IconData icon,
   }) {
     final isSelected = _selectedRole == role;
-    return AdaptiveGlassContainer(
-      margin: EdgeInsets.only(bottom: role == 'artist' ? 0 : AppSpacing.spaceMd),
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '$title. ${description.replaceAll('\n', ' ')}',
+      child: AdaptiveGlassContainer(
+        margin: EdgeInsets.only(bottom: role == 'artist' ? 0 : AppSpacing.spaceMd),
       padding: AppPadding.card,
       borderRadius: 16.0,
       isSelected: isSelected,
@@ -107,7 +111,8 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
           ),
         ],
       ),
-    );
+    ),
+  );
   }
 
   @override

@@ -175,6 +175,7 @@ class _EarlyAccessOutreachSheetState extends State<EarlyAccessOutreachSheet> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Close',
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close_rounded, color: Color(0xFF8C9191)),
                 ),
@@ -226,8 +227,8 @@ class _EarlyAccessOutreachSheetState extends State<EarlyAccessOutreachSheet> {
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: Color(0xFFEEC200)),
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(48, 48),
+                          tapTargetSize: MaterialTapTargetSize.padded,
                         ),
                         child: Text(
                           'Open Now',

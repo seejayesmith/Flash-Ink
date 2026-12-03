@@ -73,6 +73,7 @@ class BookingStepConfirmation extends StatelessWidget {
         const SizedBox(height: 18),
         Text(
           'Flash Claimed & Booked!',
+          textAlign: TextAlign.center,
           style: GoogleFonts.plusJakartaSans(
             color: AppTheme.textPrimary,
             fontSize: 22,
@@ -196,6 +197,8 @@ class BookingStepConfirmation extends StatelessWidget {
                 ),
           label: Text(
             addedToCalendar ? 'Added to Calendar' : 'Add to Calendar',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.plusJakartaSans(
               color: addedToCalendar
                   ? const Color(0xFF4ADE80)
@@ -215,6 +218,7 @@ class BookingStepConfirmation extends StatelessWidget {
                   : AppTheme.gold,
             ),
             minimumSize: const Size.fromHeight(44),
+            tapTargetSize: MaterialTapTargetSize.padded,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.radiusMd),
             ),

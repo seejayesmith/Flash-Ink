@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/adaptive_glass_container.dart';
+import '../widgets/app_underlined_field.dart';
 import '../widgets/fade_page_route.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../widgets/flash_snack_bar.dart';
@@ -299,11 +300,16 @@ class _ClientBackupContactScreenState extends State<ClientBackupContactScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (widget.mode == ClientBackupContactMode.phone && _awaitingOtp)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
             children: [
               TextButton(
                 key: const Key('client_backup_change_number_button'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
                 onPressed: _isLoading ? null : _resetToPhoneEntry,
                 child: Text(
                   'Change Number',
@@ -314,9 +320,12 @@ class _ClientBackupContactScreenState extends State<ClientBackupContactScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
               TextButton(
                 key: const Key('client_backup_resend_code_button'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
                 onPressed: (_isLoading || _resendCooldown > 0)
                     ? null
                     : () => _sendPhoneOtp(isResend: true),
@@ -337,6 +346,10 @@ class _ClientBackupContactScreenState extends State<ClientBackupContactScreen> {
           ),
         TextButton(
           key: const Key('client_backup_skip_button'),
+          style: TextButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            tapTargetSize: MaterialTapTargetSize.padded,
+          ),
           onPressed: _isLoading ? null : _skipToAesthetics,
           child: Text(
             'Skip for Now',
@@ -351,37 +364,51 @@ class _ClientBackupContactScreenState extends State<ClientBackupContactScreen> {
     );
   }
 
-  InputDecoration _buildFieldDecoration({
+  Widget _buildUnderlinedField({
+    required Key fieldKey,
     required String label,
     required String hint,
     required IconData icon,
+    required TextEditingController controller,
+    required TextInputType keyboardType,
+    bool autocorrect = true,
+    List<TextInputFormatter>? inputFormatters,
+    TextAlign textAlign = TextAlign.start,
+    TextStyle? style,
+    required ValueChanged<String> onSubmitted,
   }) {
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      labelStyle: GoogleFonts.plusJakartaSans(
-        color: const Color(0xFF919696),
-        fontSize: 13,
-      ),
-      hintStyle: GoogleFonts.plusJakartaSans(
-        color: const Color(0xFF6B7280),
-        fontSize: 14,
-      ),
-      prefixIcon: Icon(icon, color: AppTheme.gold, size: 20),
-      filled: true,
-      fillColor: Colors.black.withAlpha(90),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: Colors.white.withAlpha(30)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppTheme.gold, width: 1.5),
-      ),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 16,
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppFieldLabel(label),
+        TextField(
+          key: fieldKey,
+          controller: controller,
+          keyboardType: keyboardType,
+          autocorrect: autocorrect,
+          inputFormatters: inputFormatters,
+          textAlign: textAlign,
+          textInputAction: TextInputAction.done,
+          style: style ??
+              GoogleFonts.plusJakartaSans(
+                color: Colors.white,
+                fontSize: 15,
+              ),
+          decoration: AppInputDecoration.underlined(
+            hintText: hint,
+            prefixIcon: Padding(
+              padding: const EdgeInsets.only(right: 12.0),
+              child: Icon(icon, size: 20.0),
+            ),
+          ),
+          onChanged: (_) {
+            if (_errorMessage != null) {
+              setState(() => _errorMessage = null);
+            }
+          },
+          onSubmitted: onSubmitted,
+        ),
+      ],
     );
   }
 
@@ -477,54 +504,33 @@ class _ClientBackupContactScreenState extends State<ClientBackupContactScreen> {
                 ),
                 AppGaps.gapXl,
                 if (isEmailMode)
-                  TextField(
-                    key: const Key('client_backup_email_input'),
+                  _buildUnderlinedField(
+                    fieldKey: const Key('client_backup_email_input'),
+                    label: 'Backup Email (Optional)',
+                    hint: 'you@example.com',
+                    icon: Icons.email_outlined,
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     autocorrect: false,
-                    textInputAction: TextInputAction.done,
-                    style: GoogleFonts.plusJakartaSans(
-                      color: Colors.white,
-                      fontSize: 15,
-                    ),
-                    decoration: _buildFieldDecoration(
-                      label: 'Backup Email (Optional)',
-                      hint: 'you@example.com',
-                      icon: Icons.email_outlined,
-                    ),
-                    onChanged: (_) {
-                      if (_errorMessage != null) {
-                        setState(() => _errorMessage = null);
-                      }
-                    },
                     onSubmitted: (_) => _submitBackupEmail(),
                   )
                 else if (!_awaitingOtp)
-                  TextField(
-                    key: const Key('client_backup_phone_input'),
+                  _buildUnderlinedField(
+                    fieldKey: const Key('client_backup_phone_input'),
+                    label: 'Backup Phone Number (Optional)',
+                    hint: '(555) 123-4567',
+                    icon: Icons.phone_outlined,
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
                     inputFormatters: const [PhoneNumberInputFormatter()],
-                    textInputAction: TextInputAction.done,
-                    style: GoogleFonts.plusJakartaSans(
-                      color: Colors.white,
-                      fontSize: 15,
-                    ),
-                    decoration: _buildFieldDecoration(
-                      label: 'Backup Phone Number (Optional)',
-                      hint: '(555) 123-4567',
-                      icon: Icons.phone_outlined,
-                    ),
-                    onChanged: (_) {
-                      if (_errorMessage != null) {
-                        setState(() => _errorMessage = null);
-                      }
-                    },
                     onSubmitted: (_) => _sendPhoneOtp(),
                   )
                 else
-                  TextField(
-                    key: const Key('client_backup_otp_input'),
+                  _buildUnderlinedField(
+                    fieldKey: const Key('client_backup_otp_input'),
+                    label: '6-Digit SMS Code',
+                    hint: '123456',
+                    icon: Icons.pin_outlined,
                     controller: _otpController,
                     keyboardType: TextInputType.number,
                     inputFormatters: [
@@ -532,23 +538,12 @@ class _ClientBackupContactScreenState extends State<ClientBackupContactScreen> {
                       LengthLimitingTextInputFormatter(6),
                     ],
                     textAlign: TextAlign.center,
-                    textInputAction: TextInputAction.done,
                     style: GoogleFonts.plusJakartaSans(
                       color: Colors.white,
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 6,
                     ),
-                    decoration: _buildFieldDecoration(
-                      label: '6-Digit SMS Code',
-                      hint: '123456',
-                      icon: Icons.pin_outlined,
-                    ),
-                    onChanged: (_) {
-                      if (_errorMessage != null) {
-                        setState(() => _errorMessage = null);
-                      }
-                    },
                     onSubmitted: (_) => _verifyPhoneOtp(),
                   ),
                 if (_errorMessage != null) ...[

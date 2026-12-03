@@ -221,27 +221,41 @@ class _ManageTimeOffSheetState extends State<ManageTimeOffSheet> {
     required VoidCallback onTap,
   }) {
     return Expanded(
-      child: GestureDetector(
-        key: key,
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: isSelected ? AppTheme.gold : AppTheme.onyxSurface,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isSelected ? AppTheme.gold : const Color(0xFF2C2F30),
-            ),
-          ),
-          child: Text(
-            label,
-            style: GoogleFonts.plusJakartaSans(
-              color: isSelected
-                  ? AppTheme.onyxBackground
-                  : AppTheme.navInactiveAlt,
-              fontSize: 12,
-              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        label: label,
+        child: GestureDetector(
+          key: key,
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Center(
+              heightFactor: 1.0,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isSelected ? AppTheme.gold : AppTheme.onyxSurface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color:
+                        isSelected ? AppTheme.gold : const Color(0xFF2C2F30),
+                  ),
+                ),
+                child: Text(
+                  label,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: isSelected
+                        ? AppTheme.onyxBackground
+                        : AppTheme.navInactiveAlt,
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -311,6 +325,7 @@ class _ManageTimeOffSheetState extends State<ManageTimeOffSheet> {
                 ),
                 IconButton(
                   key: const Key('time_off_close_button'),
+                  tooltip: 'Close',
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close, color: AppTheme.navInactiveAlt),
                 ),
@@ -349,22 +364,29 @@ class _ManageTimeOffSheetState extends State<ManageTimeOffSheet> {
               children: [
                 IconButton(
                   key: const Key('time_off_prev_month'),
+                  tooltip: 'Previous month',
                   onPressed: () => setState(() {
                     _viewMonth =
                         DateTime(_viewMonth.year, _viewMonth.month - 1, 1);
                   }),
                   icon: const Icon(Icons.chevron_left, color: Colors.white),
                 ),
-                Text(
-                  '${_monthNames[_viewMonth.month - 1]} ${_viewMonth.year}',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${_monthNames[_viewMonth.month - 1]} ${_viewMonth.year}',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
                 IconButton(
                   key: const Key('time_off_next_month'),
+                  tooltip: 'Next month',
                   onPressed: () => setState(() {
                     _viewMonth =
                         DateTime(_viewMonth.year, _viewMonth.month + 1, 1);
@@ -375,11 +397,9 @@ class _ManageTimeOffSheetState extends State<ManageTimeOffSheet> {
             ),
             const SizedBox(height: 6),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: _weekdays
                   .map(
-                    (d) => SizedBox(
-                      width: 38,
+                    (d) => Expanded(
                       child: Center(
                         child: Text(
                           d,
@@ -394,18 +414,17 @@ class _ManageTimeOffSheetState extends State<ManageTimeOffSheet> {
                   )
                   .toList(),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Column(
               children: List.generate(rowCount, (rowIndex) {
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.only(bottom: 2),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: List.generate(7, (colIndex) {
                       final cellIndex = rowIndex * 7 + colIndex;
                       final dayNum = cellIndex - firstWeekday + 1;
                       if (dayNum < 1 || dayNum > daysInMonth) {
-                        return const SizedBox(width: 38, height: 38);
+                        return const Expanded(child: SizedBox(height: 48));
                       }
                       final cellDate = DateTime(
                         _viewMonth.year,
@@ -417,48 +436,66 @@ class _ManageTimeOffSheetState extends State<ManageTimeOffSheet> {
                       final isBlocked = schedule.isDateBlocked(cellDate);
                       final isForceOpened =
                           schedule.isDateForceOpened(cellDate);
+                      final statusLabel = isBlocked
+                          ? ', blocked'
+                          : (isForceOpened ? ', force opened' : '');
 
-                      return GestureDetector(
-                        key: Key('time_off_picker_day_$dayNum'),
-                        onTap: () => _onTapDate(cellDate),
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: isPicked
-                                ? AppTheme.gold
-                                : (isBlocked
-                                    ? const Color(0xFF2B1C12)
-                                    : (isForceOpened
-                                        ? const Color(0xFF142419)
-                                        : AppTheme.onyxSurface)),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isPicked
-                                  ? AppTheme.gold
-                                  : (isBlocked
-                                      ? const Color(0xFFF97316).withAlpha(140)
-                                      : (isForceOpened
-                                          ? const Color(0xFF22C55E)
-                                              .withAlpha(120)
-                                          : const Color(0xFF252828))),
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            '$dayNum',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: isPicked
-                                  ? AppTheme.onyxBackground
-                                  : (isBlocked
-                                      ? const Color(0xFFF97316)
-                                      : (isForceOpened
-                                          ? const Color(0xFF22C55E)
-                                          : Colors.white)),
-                              fontSize: 13,
-                              fontWeight: isPicked
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
+                      return Expanded(
+                        child: Semantics(
+                          button: true,
+                          selected: isPicked,
+                          label:
+                              '${_monthNames[_viewMonth.month - 1]} $dayNum, ${_viewMonth.year}$statusLabel',
+                          child: GestureDetector(
+                            key: Key('time_off_picker_day_$dayNum'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _onTapDate(cellDate),
+                            child: SizedBox(
+                              height: 48,
+                              child: Center(
+                                child: Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: isPicked
+                                        ? AppTheme.gold
+                                        : (isBlocked
+                                            ? const Color(0xFF2B1C12)
+                                            : (isForceOpened
+                                                ? const Color(0xFF142419)
+                                                : AppTheme.onyxSurface)),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: isPicked
+                                          ? AppTheme.gold
+                                          : (isBlocked
+                                              ? const Color(0xFFF97316)
+                                                  .withAlpha(140)
+                                              : (isForceOpened
+                                                  ? const Color(0xFF22C55E)
+                                                      .withAlpha(120)
+                                                  : const Color(0xFF252828))),
+                                    ),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    '$dayNum',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: isPicked
+                                          ? AppTheme.onyxBackground
+                                          : (isBlocked
+                                              ? const Color(0xFFF97316)
+                                              : (isForceOpened
+                                                  ? const Color(0xFF22C55E)
+                                                  : Colors.white)),
+                                      fontSize: 13,
+                                      fontWeight: isPicked
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),

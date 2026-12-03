@@ -5,6 +5,7 @@ import '../../models/artist.dart';
 import '../../models/studio_information.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/adaptive_glass_container.dart';
+import '../../widgets/app_underlined_field.dart';
 import '../../widgets/fade_page_route.dart';
 import '../../widgets/keyboard_collapse_button.dart';
 import '../../widgets/tattoo_background_wrapper.dart';
@@ -92,7 +93,7 @@ class _ArtistChooseStyleScreenState extends State<ArtistChooseStyleScreen> {
                 ),
               ),
               const KeyboardCollapseButton(
-                padding: EdgeInsets.zero,
+                padding: EdgeInsets.all(14),
                 size: 20,
               ),
             ],
@@ -109,15 +110,8 @@ class _ArtistChooseStyleScreenState extends State<ArtistChooseStyleScreen> {
             ),
             autofocus: true,
             style: GoogleFonts.plusJakartaSans(color: Colors.white),
-            decoration: InputDecoration(
+            decoration: AppInputDecoration.underlined(
               hintText: 'e.g. Cyber Sigilism',
-              hintStyle: GoogleFonts.plusJakartaSans(color: const Color(0xFF6B7280)),
-              filled: true,
-              fillColor: const Color(0xFF262929),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFF333636)),
-              ),
             ),
           ),
           actions: [
@@ -208,72 +202,113 @@ class _ArtistChooseStyleScreenState extends State<ArtistChooseStyleScreen> {
             padding: const EdgeInsets.all(16),
             child: Wrap(
               spacing: 10,
-              runSpacing: 12,
+              runSpacing: 4,
               children: [
                 ..._availableStyles.map((style) {
                   final isSelected = _selectedStyles.contains(style);
-                  return InkWell(
-                    key: Key('style_$style'),
-                    onTap: () => _toggleStyle(style),
-                    borderRadius: BorderRadius.circular(20),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFF262312) : const Color(0xFF1A1C1C),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF2E3232),
-                          width: isSelected ? 1.5 : 1.0,
+                  return Semantics(
+                    button: true,
+                    selected: isSelected,
+                    label: style,
+                    child: InkWell(
+                      key: Key('style_$style'),
+                      onTap: () => _toggleStyle(style),
+                      borderRadius: BorderRadius.circular(20),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
                         ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (isSelected) ...[
-                            const Icon(Icons.check, size: 14, color: Color(0xFFEEC200)),
-                            const SizedBox(width: 6),
-                          ],
-                          Text(
-                            style,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 13,
-                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                              color: isSelected ? const Color(0xFFEEC200) : const Color(0xFFE2E4E4),
+                        child: Center(
+                          widthFactor: 1.0,
+                          heightFactor: 1.0,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? const Color(0xFF262312)
+                                  : const Color(0xFF1A1C1C),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: isSelected
+                                    ? const Color(0xFFEEC200)
+                                    : const Color(0xFF2E3232),
+                                width: isSelected ? 1.5 : 1.0,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isSelected) ...[
+                                  const Icon(Icons.check,
+                                      size: 14, color: Color(0xFFEEC200)),
+                                  const SizedBox(width: 6),
+                                ],
+                                Text(
+                                  style,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isSelected
+                                        ? const Color(0xFFEEC200)
+                                        : const Color(0xFFE2E4E4),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   );
                 }),
 
                 // "+ Add a style" button
-                InkWell(
-                  key: const Key('add_custom_style_trigger'),
-                  onTap: _showAddStyleDialog,
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1A1C1C),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFF2E3232)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.add, size: 14, color: Color(0xFF919696)),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Add a style',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF919696),
+                Semantics(
+                  button: true,
+                  label: 'Add a style',
+                  child: InkWell(
+                    key: const Key('add_custom_style_trigger'),
+                    onTap: _showAddStyleDialog,
+                    borderRadius: BorderRadius.circular(20),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      child: Center(
+                        widthFactor: 1.0,
+                        heightFactor: 1.0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1A1C1C),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFF2E3232)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.add,
+                                  size: 14, color: Color(0xFF919696)),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Add a style',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: const Color(0xFF919696),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

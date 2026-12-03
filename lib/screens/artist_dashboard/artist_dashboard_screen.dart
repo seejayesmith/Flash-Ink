@@ -613,12 +613,16 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
       ),
     );
     if (onTap == null) return card;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: card,
+    return Semantics(
+      button: true,
+      label: '$label, $count',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: card,
+        ),
       ),
     );
   }
@@ -798,25 +802,31 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
             ? nextApt.copyWith(artworkImageUrl: resolvedArtworkUrl)
             : nextApt;
 
-    return GestureDetector(
-      key: const Key('hero_next_appointment_card'),
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => AppointmentDetailScreen(
-              appointment: detailAppointment,
+    return Semantics(
+      button: true,
+      label: 'Next appointment, ${nextApt.clientName}, ${nextApt.serviceType}',
+      child: GestureDetector(
+        key: const Key('hero_next_appointment_card'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AppointmentDetailScreen(
+                appointment: detailAppointment,
+              ),
             ),
-          ),
-        );
-      },
-      child: ClipRRect(
+          );
+        },
+        child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
-        child: SizedBox(
-          width: double.infinity,
-          height: 240,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: double.infinity,
+            minHeight: 240,
+          ),
           child: Stack(
-            fit: StackFit.expand,
+            alignment: AlignmentDirectional.bottomStart,
             children: [
               Positioned.fill(
                 child: resolvedArtworkUrl.isNotEmpty
@@ -830,25 +840,27 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                     : _buildHeroArtworkPlaceholder(),
               ),
               // Gradient scrim overlay for contrast & readability
-              Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomLeft,
-                    end: Alignment.topRight,
-                    colors: [
-                      Color(0xF0121414),
-                      Color(0xB3121414),
-                      Color(0x33121414),
-                    ],
-                    stops: [0.0, 0.55, 1.0],
+              Positioned.fill(
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomLeft,
+                      end: Alignment.topRight,
+                      colors: [
+                        Color(0xF0121414),
+                        Color(0xB3121414),
+                        Color(0x33121414),
+                      ],
+                      stops: [0.0, 0.55, 1.0],
+                    ),
                   ),
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     Text(
                       'Next Appointment',
@@ -868,12 +880,14 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                           size: 14,
                         ),
                         const SizedBox(width: 5),
-                        Text(
-                          nextApt.time,
-                          style: GoogleFonts.plusJakartaSans(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: Text(
+                            nextApt.time,
+                            style: GoogleFonts.plusJakartaSans(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -904,8 +918,9 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 
   /// Today's Schedule section with "VIEW ALL" header and itemized schedule list
   Widget _buildTodayScheduleSection() {
@@ -915,26 +930,44 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              "Today's Schedule",
-              style: GoogleFonts.plusJakartaSans(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
+            Expanded(
+              child: Text(
+                "Today's Schedule",
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.plusJakartaSans(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-            GestureDetector(
-              key: const Key('schedule_view_all_button'),
-              onTap: () {
-                setState(() => _selectedTabIndex = 1);
-              },
-              child: Text(
-                'VIEW ALL',
-                style: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFFEEC200),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.8,
+            const SizedBox(width: 8),
+            Semantics(
+              button: true,
+              label: "View all today's schedule",
+              child: GestureDetector(
+                key: const Key('schedule_view_all_button'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  setState(() => _selectedTabIndex = 1);
+                },
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
+                  child: Center(
+                    widthFactor: 1.0,
+                    heightFactor: 1.0,
+                    child: Text(
+                      'VIEW ALL',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: const Color(0xFFEEC200),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -999,107 +1032,133 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
 
   Widget _buildScheduleRow(DashboardAppointment item, bool isExpanded) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
       child: Row(
         children: [
           Expanded(
-            child: InkWell(
-              key: Key('schedule_row_content_${item.id}'),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => AppointmentDetailScreen(appointment: item),
+            child: Semantics(
+              button: true,
+              label:
+                  '${item.clientName}, ${item.time}, ${item.serviceType}, ${item.duration}',
+              child: InkWell(
+                key: Key('schedule_row_content_${item.id}'),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          AppointmentDetailScreen(appointment: item),
+                    ),
+                  );
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        // Status dot
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: item.dotColor,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+
+                        // Time
+                        Text(
+                          item.time,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+
+                        // Client Name & Subtitle
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.clientName,
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${item.serviceType} • ${item.duration}',
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: const Color(0xFF8C9191),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                );
-              },
-              borderRadius: BorderRadius.circular(10),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    // Status dot
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: item.dotColor,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-
-                    // Time
-                    Text(
-                      item.time,
-                      style: GoogleFonts.plusJakartaSans(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-
-                    // Client Name & Subtitle
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.clientName,
-                            style: GoogleFonts.plusJakartaSans(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${item.serviceType} • ${item.duration}',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: const Color(0xFF8C9191),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
 
           // Unfold/swap vertical arrows button
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              key: Key('schedule_arrow_${item.id}'),
-              onTap: () => _toggleAppointmentExpanded(item.id),
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isExpanded
-                      ? const Color(0xFF2D3030)
-                      : const Color(0xFF242727),
-                  border: Border.all(
-                    color: isExpanded
-                        ? const Color(0xFFEEC200).withAlpha(140)
-                        : const Color(0xFF333737),
-                    width: 1.0,
+          Tooltip(
+            message: isExpanded ? 'Collapse details' : 'Expand details',
+            child: Semantics(
+              button: true,
+              expanded: isExpanded,
+              label: isExpanded
+                  ? 'Collapse ${item.clientName} details'
+                  : 'Expand ${item.clientName} details',
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  key: Key('schedule_arrow_${item.id}'),
+                  onTap: () => _toggleAppointmentExpanded(item.id),
+                  customBorder: const CircleBorder(),
+                  child: ConstrainedBox(
+                    constraints:
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
+                    child: Center(
+                      widthFactor: 1.0,
+                      heightFactor: 1.0,
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isExpanded
+                              ? const Color(0xFF2D3030)
+                              : const Color(0xFF242727),
+                          border: Border.all(
+                            color: isExpanded
+                                ? const Color(0xFFEEC200).withAlpha(140)
+                                : const Color(0xFF333737),
+                            width: 1.0,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          isExpanded ? Icons.unfold_less : Icons.unfold_more,
+                          color: isExpanded
+                              ? const Color(0xFFEEC200)
+                              : const Color(0xFF8C9191),
+                          size: 18,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  isExpanded ? Icons.unfold_less : Icons.unfold_more,
-                  color: isExpanded
-                      ? const Color(0xFFEEC200)
-                      : const Color(0xFF8C9191),
-                  size: 18,
                 ),
               ),
             ),
@@ -1292,15 +1351,16 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
             Row(
               children: [
                 Expanded(
-                  child: SizedBox(
-                    height: 34,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
                     child: ElevatedButton(
                       key: Key('expanded_view_details_${item.id}'),
                       onPressed: () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => AppointmentDetailScreen(appointment: item),
+                            builder: (_) =>
+                                AppointmentDetailScreen(appointment: item),
                           ),
                         );
                       },
@@ -1308,6 +1368,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                         backgroundColor: const Color(0xFFEEC200),
                         foregroundColor: const Color(0xFF121414),
                         elevation: 0,
+                        minimumSize: const Size(48, 48),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
@@ -1316,11 +1377,14 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            'View Details',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                          Flexible(
+                            child: Text(
+                              'View Details',
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 4),
@@ -1331,8 +1395,8 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                SizedBox(
-                  height: 34,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
                   child: OutlinedButton.icon(
                     key: Key('expanded_message_${item.id}'),
                     onPressed: () {
@@ -1343,6 +1407,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                     },
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
+                      minimumSize: const Size(48, 48),
                       side: const BorderSide(color: Color(0xFF333737)),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -1390,46 +1455,68 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text(
-              'Pending Requests',
-              style: GoogleFonts.plusJakartaSans(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  countText,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.navInactiveAlt,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              Text(
+                'Pending Requests',
+                style: GoogleFonts.plusJakartaSans(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
                 ),
-                const SizedBox(width: 12),
-                GestureDetector(
-                  key: const Key('pending_requests_view_all_button'),
-                  onTap: _navigateToPendingCustomRequests,
-                  child: Text(
-                    'VIEW ALL',
-                    style: GoogleFonts.plusJakartaSans(
-                      color: const Color(0xFFEEC200),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      countText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppTheme.navInactiveAlt,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                  const SizedBox(width: 12),
+                  Semantics(
+                    button: true,
+                    label: 'View all pending requests',
+                    child: GestureDetector(
+                      key: const Key('pending_requests_view_all_button'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _navigateToPendingCustomRequests,
+                      child: ConstrainedBox(
+                        constraints:
+                            const BoxConstraints(minWidth: 48, minHeight: 48),
+                        child: Center(
+                          widthFactor: 1.0,
+                          heightFactor: 1.0,
+                          child: Text(
+                            'VIEW ALL',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: const Color(0xFFEEC200),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         if (_pendingRequests.isEmpty)
@@ -1475,10 +1562,15 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
       ),
       child: Column(
         children: [
-          InkWell(
-            onTap: () => _openBookingRequestDetail(request),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-            child: Padding(
+          Semantics(
+            button: true,
+            label:
+                'Booking request from ${request.clientName}, ${request.timeAgo}',
+            child: InkWell(
+              onTap: () => _openBookingRequestDetail(request),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(16)),
+              child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1542,26 +1634,35 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                   ),
                 ],
               ),
+              ),
             ),
           ),
           const Divider(
             color: Color(0xFF282C2C),
             height: 1,
           ),
-          InkWell(
-            key: Key('view_details_link_${request.id}'),
-            onTap: () => _openBookingRequestDetail(request),
-            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              alignment: Alignment.center,
-              child: Text(
-                'View details',
-                style: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFFEEC200),
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
+          Semantics(
+            button: true,
+            label: 'View details for ${request.clientName}',
+            child: InkWell(
+              key: Key('view_details_link_${request.id}'),
+              onTap: () => _openBookingRequestDetail(request),
+              borderRadius:
+                  const BorderRadius.vertical(bottom: Radius.circular(16)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  alignment: Alignment.center,
+                  child: Text(
+                    'View details',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: const Color(0xFFEEC200),
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1703,32 +1804,38 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                   ),
                 ] else ...[
                   for (final thread in liveThreads)
-                    GestureDetector(
-                      key: Key('artist_message_thread_${thread.id}'),
-                      onTap: () async {
-                        _dismissKeyboard();
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ChatConversationScreen(
-                              thread: thread,
-                              isArtistView: true,
+                    Semantics(
+                      button: true,
+                      label:
+                          'Conversation with ${(thread.clientName != null && thread.clientName!.isNotEmpty) ? thread.clientName! : (thread.flashTitleContext ?? 'Client Inquiry')}',
+                      child: GestureDetector(
+                        key: Key('artist_message_thread_${thread.id}'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () async {
+                          _dismissKeyboard();
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ChatConversationScreen(
+                                thread: thread,
+                                isArtistView: true,
+                              ),
                             ),
-                          ),
-                        );
-                        _dismissKeyboard();
-                        if (mounted) {
-                          setState(() {});
-                        }
-                      },
-                      child: _buildMessageItem(
-                        name: (thread.clientName != null && thread.clientName!.isNotEmpty)
-                            ? thread.clientName!
-                            : (thread.flashTitleContext ?? 'Client Inquiry'),
-                        avatarUrl: thread.clientAvatar,
-                        preview: thread.lastMessage,
-                        time: _formatRelativeThreadTime(thread.lastMessageTime),
-                        unread: thread.hasUnreadFor(isArtistView: true),
+                          );
+                          _dismissKeyboard();
+                          if (mounted) {
+                            setState(() {});
+                          }
+                        },
+                        child: _buildMessageItem(
+                          name: (thread.clientName != null && thread.clientName!.isNotEmpty)
+                              ? thread.clientName!
+                              : (thread.flashTitleContext ?? 'Client Inquiry'),
+                          avatarUrl: thread.clientAvatar,
+                          preview: thread.lastMessage,
+                          time: _formatRelativeThreadTime(thread.lastMessageTime),
+                          unread: thread.hasUnreadFor(isArtistView: true),
+                        ),
                       ),
                     ),
                 ],

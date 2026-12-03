@@ -281,6 +281,7 @@ class ScheduleCloudSync {
     required String artistId,
     required List<Map<String, dynamic>> syncedPayloads,
     required bool enableCloudWrites,
+    FirebaseFirestore? firestore,
   }) async {
     final cleanArtistId = artistId.trim();
     if (cleanArtistId.isEmpty) return;
@@ -292,21 +293,20 @@ class ScheduleCloudSync {
       'updatedAt': DateTime.now().toIso8601String(),
     };
 
-    syncedPayloads.add({'collection': 'artist_schedules', 'data': payload});
+    syncedPayloads.add({
+      'collection': 'artists/$cleanArtistId/private/waitlist',
+      'data': payload,
+    });
 
-    if (!enableCloudWrites) return;
+    if (!enableCloudWrites && firestore == null) return;
     try {
-      await FirebaseFirestore.instance
-          .collection('artist_schedules')
-          .doc(cleanArtistId)
-          .set(payload, SetOptions(merge: true));
-      await FirebaseFirestore.instance
+      final db = firestore ?? FirebaseFirestore.instance;
+      await db
           .collection('artists')
           .doc(cleanArtistId)
-          .set({
-        'waitlistEntries': serialized,
-        'updatedAt': DateTime.now().toIso8601String(),
-      }, SetOptions(merge: true));
+          .collection('private')
+          .doc('waitlist')
+          .set(payload, SetOptions(merge: true));
     } catch (e) {
       debugPrint(
         '[BookingSyncService] Offline/local fallback for waitlist $cleanArtistId: $e',

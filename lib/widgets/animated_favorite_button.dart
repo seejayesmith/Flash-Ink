@@ -10,6 +10,7 @@ class AnimatedFavoriteButton extends StatefulWidget {
   final Color backgroundColor;
   final Color inactiveBorderColor;
   final Color activeColor;
+  final String? semanticLabel;
 
   const AnimatedFavoriteButton({
     super.key,
@@ -20,6 +21,7 @@ class AnimatedFavoriteButton extends StatefulWidget {
     this.backgroundColor = const Color(0xFF1E2020),
     this.inactiveBorderColor = const Color(0xFF4D5252),
     this.activeColor = AppTheme.favoriteActive,
+    this.semanticLabel,
   });
 
   @override
@@ -73,30 +75,49 @@ class _AnimatedFavoriteButtonState extends State<AnimatedFavoriteButton>
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: _handleTap,
-      behavior: HitTestBehavior.opaque,
-      child: ScaleTransition(
-        scale: _scaleAnimation,
-        child: Container(
-          width: widget.size,
-          height: widget.size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: widget.backgroundColor,
-            border: Border.all(
-              color: widget.isFavorited
-                  ? widget.activeColor
-                  : widget.inactiveBorderColor,
-              width: 1.5,
+    final effectiveLabel = widget.semanticLabel ??
+        (widget.isFavorited ? 'Remove from favorites' : 'Add to favorites');
+
+    return Semantics(
+      button: true,
+      enabled: widget.onToggle != null,
+      toggled: widget.isFavorited,
+      label: effectiveLabel,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: 48.0,
+          minHeight: 48.0,
+        ),
+        child: GestureDetector(
+          onTap: widget.onToggle != null ? _handleTap : null,
+          behavior: HitTestBehavior.opaque,
+          child: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: ScaleTransition(
+              scale: _scaleAnimation,
+              child: Container(
+                width: widget.size,
+                height: widget.size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: widget.backgroundColor,
+                  border: Border.all(
+                    color: widget.isFavorited
+                        ? widget.activeColor
+                        : widget.inactiveBorderColor,
+                    width: 1.5,
+                  ),
+                ),
+                child: Icon(
+                  widget.isFavorited ? Icons.favorite : Icons.favorite_border,
+                  color: widget.isFavorited
+                      ? widget.activeColor
+                      : const Color(0xFFF9FAFA),
+                  size: widget.iconSize,
+                ),
+              ),
             ),
-          ),
-          child: Icon(
-            widget.isFavorited ? Icons.favorite : Icons.favorite_border,
-            color: widget.isFavorited
-                ? widget.activeColor
-                : const Color(0xFFF9FAFA),
-            size: widget.iconSize,
           ),
         ),
       ),

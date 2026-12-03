@@ -176,40 +176,63 @@ class _ArtistIdentityTagsScreenState extends State<ArtistIdentityTagsScreen> {
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
-          runSpacing: 8,
+          runSpacing: 2,
           children: tags.map((tag) {
             final isSelected = _selectedTags.contains(tag);
-            return InkWell(
-              key: Key('tag_$tag'),
-              onTap: () => _toggleTag(tag),
-              borderRadius: BorderRadius.circular(20),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFF262312) : const Color(0xFF1A1C1C),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF2E3232),
-                    width: isSelected ? 1.5 : 1.0,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isSelected) ...[
-                      const Icon(Icons.check, size: 14, color: Color(0xFFEEC200)),
-                      const SizedBox(width: 6),
-                    ],
-                    Text(
-                      tag,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected ? const Color(0xFFEEC200) : const Color(0xFFE2E4E4),
+            return Semantics(
+              button: true,
+              selected: isSelected,
+              label: tag,
+              child: InkWell(
+                key: Key('tag_$tag'),
+                onTap: () => _toggleTag(tag),
+                borderRadius: BorderRadius.circular(20),
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
+                  child: Center(
+                    widthFactor: 1.0,
+                    heightFactor: 1.0,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? const Color(0xFF262312)
+                            : const Color(0xFF1A1C1C),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: isSelected
+                              ? const Color(0xFFEEC200)
+                              : const Color(0xFF2E3232),
+                          width: isSelected ? 1.5 : 1.0,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isSelected) ...[
+                            const Icon(Icons.check,
+                                size: 14, color: Color(0xFFEEC200)),
+                            const SizedBox(width: 6),
+                          ],
+                          Text(
+                            tag,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: isSelected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: isSelected
+                                  ? const Color(0xFFEEC200)
+                                  : const Color(0xFFE2E4E4),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             );

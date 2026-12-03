@@ -11,6 +11,7 @@ import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/adaptive_glass_container.dart';
+import '../../widgets/app_underlined_field.dart';
 import '../../widgets/flash_glass_app_bar.dart';
 import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/flash_switch.dart';
@@ -281,6 +282,7 @@ class _ArtistManagePoliciesScreenState
                                 },
                               ),
                               IconButton(
+                                tooltip: 'Close',
                                 icon: const Icon(
                                   Icons.close,
                                   color: Color(0xFF919696),
@@ -308,58 +310,76 @@ class _ArtistManagePoliciesScreenState
                           children: _policyCategories.map((item) {
                             final isSelected = selectedIcon == item['key'];
                             return Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: InkWell(
-                                key: Key('edit_policy_icon_chip_${item['key']}'),
-                                onTap: () {
-                                  setSheetState(
-                                    () => selectedIcon = item['key'] as String,
-                                  );
-                                },
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.radiusSm,
-                                ),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 8,
+                              padding: const EdgeInsets.only(right: 6),
+                              child: Semantics(
+                                button: true,
+                                selected: isSelected,
+                                label: '${item['label']} icon',
+                                child: InkWell(
+                                  key: Key(
+                                      'edit_policy_icon_chip_${item['key']}'),
+                                  onTap: () {
+                                    setSheetState(
+                                      () =>
+                                          selectedIcon = item['key'] as String,
+                                    );
+                                  },
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.radiusSm,
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? AppTheme.goldBadgeBackground
-                                        : const Color(0xFF1E2020),
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.radiusSm,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 48,
+                                      minHeight: 48,
                                     ),
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? AppTheme.gold
-                                          : AppTheme.darkBorder,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        item['icon'] as IconData,
-                                        size: 16,
-                                        color: isSelected
-                                            ? AppTheme.gold
-                                            : Colors.white70,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        item['label'] as String,
-                                        style: GoogleFonts.plusJakartaSans(
+                                    child: Center(
+                                      widthFactor: 1.0,
+                                      heightFactor: 1.0,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 8,
+                                        ),
+                                        decoration: BoxDecoration(
                                           color: isSelected
-                                              ? AppTheme.gold
-                                              : Colors.white70,
-                                          fontSize: 12,
-                                          fontWeight: isSelected
-                                              ? FontWeight.bold
-                                              : FontWeight.w500,
+                                              ? AppTheme.goldBadgeBackground
+                                              : const Color(0xFF1E2020),
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.radiusSm,
+                                          ),
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? AppTheme.gold
+                                                : AppTheme.darkBorder,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              item['icon'] as IconData,
+                                              size: 16,
+                                              color: isSelected
+                                                  ? AppTheme.gold
+                                                  : Colors.white70,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              item['label'] as String,
+                                              style:
+                                                  GoogleFonts.plusJakartaSans(
+                                                color: isSelected
+                                                    ? AppTheme.gold
+                                                    : Colors.white70,
+                                                fontSize: 12,
+                                                fontWeight: isSelected
+                                                    ? FontWeight.bold
+                                                    : FontWeight.w500,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -368,112 +388,25 @@ class _ArtistManagePoliciesScreenState
                         ),
                       ),
                       const SizedBox(height: 16),
-                      Text(
-                        'Policy Title',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: const Color(0xFFCCCCCC),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
+                      AppUnderlinedTextField(
                         key: const Key('edit_policy_title_field'),
+                        label: 'Policy Title',
                         controller: titleController,
                         keyboardType: TextInputType.text,
                         textInputAction: TextInputAction.done,
-                        onSubmitted: (_) =>
+                        onFieldSubmitted: (_) =>
                             FocusManager.instance.primaryFocus?.unfocus(),
-                        onTapOutside: (_) =>
-                            FocusManager.instance.primaryFocus?.unfocus(),
-                        scrollPadding: EdgeInsets.only(
-                          bottom:
-                              MediaQuery.of(sheetContext).viewInsets.bottom +
-                              24,
-                        ),
-                        style: GoogleFonts.plusJakartaSans(
-                          color: Colors.white,
-                          fontSize: 14,
-                        ),
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: const Color(0xFF1E2020),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppRadius.radiusSm,
-                            ),
-                            borderSide: const BorderSide(
-                              color: AppTheme.darkBorder,
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppRadius.radiusSm,
-                            ),
-                            borderSide: const BorderSide(
-                              color: AppTheme.darkBorder,
-                            ),
-                          ),
-                        ),
                       ),
                       const SizedBox(height: 16),
-                      Text(
-                        'Policy Details & Rules',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: const Color(0xFFCCCCCC),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
+                      AppUnderlinedTextField(
                         key: const Key('edit_policy_desc_field'),
+                        label: 'Policy Details & Rules',
                         controller: descController,
                         keyboardType: TextInputType.text,
                         textInputAction: TextInputAction.done,
-                        onSubmitted: (_) =>
+                        onFieldSubmitted: (_) =>
                             FocusManager.instance.primaryFocus?.unfocus(),
-                        onTapOutside: (_) =>
-                            FocusManager.instance.primaryFocus?.unfocus(),
-                        scrollPadding: EdgeInsets.only(
-                          bottom:
-                              MediaQuery.of(sheetContext).viewInsets.bottom +
-                              24,
-                        ),
                         maxLines: 4,
-                        style: GoogleFonts.plusJakartaSans(
-                          color: Colors.white,
-                          fontSize: 14,
-                          height: 1.4,
-                        ),
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: const Color(0xFF1E2020),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppRadius.radiusSm,
-                            ),
-                            borderSide: const BorderSide(
-                              color: AppTheme.darkBorder,
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppRadius.radiusSm,
-                            ),
-                            borderSide: const BorderSide(
-                              color: AppTheme.darkBorder,
-                            ),
-                          ),
-                        ),
                       ),
                       const SizedBox(height: 24),
                       ElevatedButton(
@@ -598,6 +531,7 @@ class _ArtistManagePoliciesScreenState
                               ),
                             ),
                             IconButton(
+                              tooltip: 'Close',
                               icon: const Icon(
                                 Icons.close,
                                 color: Color(0xFF919696),
@@ -632,58 +566,75 @@ class _ArtistManagePoliciesScreenState
                           children: _policyCategories.map((item) {
                             final isSelected = selectedIcon == item['key'];
                             return Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: InkWell(
-                                key: Key('policy_icon_chip_${item['key']}'),
-                                onTap: () {
-                                  setSheetState(
-                                    () => selectedIcon = item['key'] as String,
-                                  );
-                                },
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.radiusSm,
-                                ),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 8,
+                              padding: const EdgeInsets.only(right: 6),
+                              child: Semantics(
+                                button: true,
+                                selected: isSelected,
+                                label: '${item['label']} icon',
+                                child: InkWell(
+                                  key: Key('policy_icon_chip_${item['key']}'),
+                                  onTap: () {
+                                    setSheetState(
+                                      () =>
+                                          selectedIcon = item['key'] as String,
+                                    );
+                                  },
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.radiusSm,
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? AppTheme.goldBadgeBackground
-                                        : const Color(0xFF1E2020),
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.radiusSm,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 48,
+                                      minHeight: 48,
                                     ),
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? AppTheme.gold
-                                          : AppTheme.darkBorder,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        item['icon'] as IconData,
-                                        size: 16,
-                                        color: isSelected
-                                            ? AppTheme.gold
-                                            : Colors.white70,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        item['label'] as String,
-                                        style: GoogleFonts.plusJakartaSans(
+                                    child: Center(
+                                      widthFactor: 1.0,
+                                      heightFactor: 1.0,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 8,
+                                        ),
+                                        decoration: BoxDecoration(
                                           color: isSelected
-                                              ? AppTheme.gold
-                                              : Colors.white70,
-                                          fontSize: 12,
-                                          fontWeight: isSelected
-                                              ? FontWeight.bold
-                                              : FontWeight.w500,
+                                              ? AppTheme.goldBadgeBackground
+                                              : const Color(0xFF1E2020),
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.radiusSm,
+                                          ),
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? AppTheme.gold
+                                                : AppTheme.darkBorder,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              item['icon'] as IconData,
+                                              size: 16,
+                                              color: isSelected
+                                                  ? AppTheme.gold
+                                                  : Colors.white70,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              item['label'] as String,
+                                              style:
+                                                  GoogleFonts.plusJakartaSans(
+                                                color: isSelected
+                                                    ? AppTheme.gold
+                                                    : Colors.white70,
+                                                fontSize: 12,
+                                                fontWeight: isSelected
+                                                    ? FontWeight.bold
+                                                    : FontWeight.w500,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -699,128 +650,28 @@ class _ArtistManagePoliciesScreenState
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              'Policy Title *',
-                              style: GoogleFonts.plusJakartaSans(
-                                color: const Color(0xFFCCCCCC),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            TextField(
+                            AppUnderlinedTextField(
                               key: const Key('custom_policy_title_field'),
+                              label: 'Policy Title *',
                               controller: titleController,
                               keyboardType: TextInputType.text,
                               textInputAction: TextInputAction.done,
-                              onSubmitted: (_) =>
+                              onFieldSubmitted: (_) =>
                                   FocusManager.instance.primaryFocus?.unfocus(),
-                              onTapOutside: (_) =>
-                                  FocusManager.instance.primaryFocus?.unfocus(),
-                              scrollPadding: EdgeInsets.only(
-                                bottom:
-                                    MediaQuery.of(
-                                      sheetContext,
-                                    ).viewInsets.bottom +
-                                    24,
-                              ),
-                              style: GoogleFonts.plusJakartaSans(
-                                color: Colors.white,
-                                fontSize: 14,
-                              ),
-                              decoration: InputDecoration(
-                                filled: true,
-                                fillColor: const Color(0xFF1E2020),
-                                hintText:
-                                    'e.g. Refund Policy or Late Cancellations',
-                                hintStyle: GoogleFonts.plusJakartaSans(
-                                  color: const Color(0xFF6B7280),
-                                  fontSize: 13,
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 12,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.radiusSm,
-                                  ),
-                                  borderSide: const BorderSide(
-                                    color: AppTheme.darkBorder,
-                                  ),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.radiusSm,
-                                  ),
-                                  borderSide: const BorderSide(
-                                    color: AppTheme.darkBorder,
-                                  ),
-                                ),
-                              ),
+                              hintText: 'e.g. Refund Policy or Late Cancellations',
                             ),
                             const SizedBox(height: 16),
-                            Text(
-                              'Policy Description *',
-                              style: GoogleFonts.plusJakartaSans(
-                                color: const Color(0xFFCCCCCC),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            TextField(
+                            AppUnderlinedTextField(
                               key: const Key('custom_policy_desc_field'),
+                              label: 'Policy Description *',
                               controller: descController,
                               keyboardType: TextInputType.text,
                               textInputAction: TextInputAction.done,
-                              onSubmitted: (_) =>
+                              onFieldSubmitted: (_) =>
                                   FocusManager.instance.primaryFocus?.unfocus(),
-                              onTapOutside: (_) =>
-                                  FocusManager.instance.primaryFocus?.unfocus(),
-                              scrollPadding: EdgeInsets.only(
-                                bottom:
-                                    MediaQuery.of(
-                                      sheetContext,
-                                    ).viewInsets.bottom +
-                                    24,
-                              ),
                               maxLines: 3,
-                              style: GoogleFonts.plusJakartaSans(
-                                color: Colors.white,
-                                fontSize: 14,
-                                height: 1.4,
-                              ),
-                              decoration: InputDecoration(
-                                filled: true,
-                                fillColor: const Color(0xFF1E2020),
-                                hintText:
-                                    'Explain your cancellation, refund, or studio rules clearly...',
-                                hintStyle: GoogleFonts.plusJakartaSans(
-                                  color: const Color(0xFF6B7280),
-                                  fontSize: 13,
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 12,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.radiusSm,
-                                  ),
-                                  borderSide: const BorderSide(
-                                    color: AppTheme.darkBorder,
-                                  ),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.radiusSm,
-                                  ),
-                                  borderSide: const BorderSide(
-                                    color: AppTheme.darkBorder,
-                                  ),
-                                ),
-                              ),
+                              hintText:
+                                  'Explain your cancellation, refund, or studio rules clearly...',
                             ),
                             const SizedBox(height: 24),
                             ElevatedButton(
@@ -1029,50 +880,59 @@ class _ArtistManagePoliciesScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: policy.isEnabled
-                                  ? AppTheme.goldBadgeBackground
-                                  : const Color(0xFF242626),
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.radiusSm,
-                              ),
-                            ),
-                            child: Center(
-                              child: Icon(
-                                _getPolicyIcon(policy.iconKey),
-                                color: policy.isEnabled
-                                    ? AppTheme.gold
-                                    : const Color(0xFF6B7280),
-                                size: 16,
-                              ),
+                      MergeSemantics(
+                        child: InkWell(
+                          onTap: () => _togglePolicy(index, !policy.isEnabled),
+                          borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    color: policy.isEnabled
+                                        ? AppTheme.goldBadgeBackground
+                                        : const Color(0xFF242626),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.radiusSm,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Icon(
+                                      _getPolicyIcon(policy.iconKey),
+                                      color: policy.isEnabled
+                                          ? AppTheme.gold
+                                          : const Color(0xFF6B7280),
+                                      size: 16,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    policy.title,
+                                    key: Key('policy_title_$index'),
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: policy.isEnabled
+                                          ? AppTheme.textPrimary
+                                          : const Color(0xFF6B7280),
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                FlashSwitch(
+                                  key: Key('policy_switch_$index'),
+                                  value: policy.isEnabled,
+                                  onChanged: (val) => _togglePolicy(index, val),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              policy.title,
-                              key: Key('policy_title_$index'),
-                              style: GoogleFonts.plusJakartaSans(
-                                color: policy.isEnabled
-                                    ? AppTheme.textPrimary
-                                    : const Color(0xFF6B7280),
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          FlashSwitch(
-                            key: Key('policy_switch_$index'),
-                            value: policy.isEnabled,
-                            onChanged: (val) => _togglePolicy(index, val),
-                          ),
-                        ],
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -1086,72 +946,100 @@ class _ArtistManagePoliciesScreenState
                           height: 1.35,
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 4),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          InkWell(
-                            key: Key('delete_policy_btn_$index'),
-                            onTap: () => _confirmDeletePolicy(index),
-                            borderRadius: BorderRadius.circular(
-                              AppRadius.radiusSm,
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 2,
+                          Semantics(
+                            button: true,
+                            label: 'Delete ${policy.title} policy',
+                            child: InkWell(
+                              key: Key('delete_policy_btn_$index'),
+                              onTap: () => _confirmDeletePolicy(index),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.radiusSm,
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.delete_outline,
-                                    size: 13,
-                                    color: Color(0xFFEF4444),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Delete',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      color: const Color(0xFFEF4444),
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                child: Center(
+                                  widthFactor: 1.0,
+                                  heightFactor: 1.0,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 2,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.delete_outline,
+                                          size: 13,
+                                          color: Color(0xFFEF4444),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'Delete',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            color: const Color(0xFFEF4444),
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
                           if (policy.isEnabled)
-                            InkWell(
-                              key: Key('edit_policy_btn_$index'),
-                              onTap: () => _showEditPolicyModal(index),
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.radiusSm,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                  vertical: 2,
+                            Semantics(
+                              button: true,
+                              label: 'Edit ${policy.title} policy text',
+                              child: InkWell(
+                                key: Key('edit_policy_btn_$index'),
+                                onTap: () => _showEditPolicyModal(index),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.radiusSm,
                                 ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.edit_outlined,
-                                      size: 13,
-                                      color: AppTheme.gold,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'Edit text',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        color: AppTheme.gold,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  child: Center(
+                                    widthFactor: 1.0,
+                                    heightFactor: 1.0,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 2,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.edit_outlined,
+                                            size: 13,
+                                            color: AppTheme.gold,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            'Edit text',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              color: AppTheme.gold,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             )

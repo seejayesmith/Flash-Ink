@@ -11,6 +11,7 @@ import '../services/booking_sync_service.dart';
 import '../services/chat_service.dart';
 import '../theme/app_buttons.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/app_underlined_field.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/flash_switch.dart';
 import '../widgets/guest_auth_prompt_bottom_sheet.dart';
@@ -162,12 +163,17 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
       clientId = BookingSyncService.resolveCurrentUid();
     }
 
+    final artistId = widget.artist.id.trim().isNotEmpty
+        ? widget.artist.id.trim()
+        : 'artist_unknown';
+
     final uploadedReferenceUrls = <String>[];
     if (_referenceImages.isNotEmpty) {
       try {
         for (int i = 0; i < _referenceImages.length; i++) {
           final uploadedUrl = await ChatService.uploadCustomRequestImage(
             userId: clientId,
+            artistId: artistId,
             bytes: _referenceImages[i].bytes,
             fileName: _referenceImages[i].name,
           );
@@ -181,9 +187,6 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
       }
       if (!mounted) return;
     }
-    final artistId = widget.artist.id.trim().isNotEmpty
-        ? widget.artist.id.trim()
-        : 'artist_unknown';
     final clientAvatar = await BookingSyncService.resolveCurrentUserPhotoUrl(
       uid: clientId,
     );
@@ -236,6 +239,8 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
           statusBarIconBrightness: Brightness.light,
         ),
         leading: IconButton(
+          tooltip: 'Back',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(Icons.arrow_back, color: Color(0xFFF9FAFA)),
           onPressed: () => Navigator.pop(context),
         ),
@@ -267,36 +272,22 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
                       controller: _conceptController,
                       maxLines: 4,
                       style: GoogleFonts.plusJakartaSans(color: const Color(0xFFF9FAFA), fontSize: 14),
-                      decoration: InputDecoration(
+                      decoration: AppInputDecoration.underlined(
                         hintText: 'e.g., A serpent coiled around Japanese peonies with geometric line accents...',
-                        hintStyle: GoogleFonts.plusJakartaSans(color: const Color(0xFF6B7272), fontSize: 13),
-                        filled: true,
-                        fillColor: const Color(0xFF1B1E1E),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF2E3333)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF2E3333)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFEEC200), width: 1.5),
-                        ),
                       ),
                     ),
                     const SizedBox(height: 24),
 
                     // Section: Placement
                     _buildSectionTitle('2. PLACEMENT & LOCATION', 'Where on your body would you like this piece?'),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
                     Wrap(
                       spacing: 8,
-                      runSpacing: 8,
+                      runSpacing: 2,
                       children: _placementOptions.map((placement) {
                         final isSelected = _selectedPlacement == placement;
                         return ChoiceChip(
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
                           label: Text(placement),
                           selected: isSelected,
                           selectedColor: const Color(0xFF4D4530),
@@ -319,17 +310,18 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
                         );
                       }).toList(),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
 
                     // Section: Size
                     _buildSectionTitle('3. ESTIMATED SIZE', 'Approximate size dimensions for pricing and timing'),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
                     Wrap(
                       spacing: 8,
-                      runSpacing: 8,
+                      runSpacing: 2,
                       children: _sizeOptions.map((size) {
                         final isSelected = _selectedSize == size;
                         return ChoiceChip(
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
                           label: Text(size),
                           selected: isSelected,
                           selectedColor: const Color(0xFF4D4530),
@@ -352,7 +344,7 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
                         );
                       }).toList(),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
 
                     // Section: Reference Images
                     _buildSectionTitle('4. REFERENCE IMAGES', 'Upload inspiration or placement photos (up to 3)'),
@@ -362,18 +354,24 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
                         for (int i = 0; i < 3; i++) ...[
                           if (i > 0) const SizedBox(width: 12),
                           Expanded(
-                            child: GestureDetector(
-                              onTap: () {
-                                if (i < _referenceImages.length) {
-                                  setState(() {
-                                    _referenceImages.removeAt(i);
-                                  });
-                                } else {
-                                  _pickReferenceImage();
-                                }
-                              },
-                              child: Container(
-                                height: 90,
+                            child: Semantics(
+                              button: true,
+                              label: i < _referenceImages.length
+                                  ? 'Remove reference image ${i + 1}'
+                                  : 'Add reference image ${i + 1}',
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  if (i < _referenceImages.length) {
+                                    setState(() {
+                                      _referenceImages.removeAt(i);
+                                    });
+                                  } else {
+                                    _pickReferenceImage();
+                                  }
+                                },
+                                child: Container(
+                                  height: 90,
                                 decoration: BoxDecoration(
                                   color: const Color(0xFF1B1E1E),
                                   borderRadius: BorderRadius.circular(12),
@@ -433,6 +431,7 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
                                           ],
                                         ),
                                       ),
+                                ),
                               ),
                             ),
                           ),
@@ -442,48 +441,68 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
                     const SizedBox(height: 24),
 
                     // Section: Silent Appointment Toggle
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1B1E1E),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF2E3333)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.volume_off_outlined, color: Color(0xFFEEC200), size: 20),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Silent Appointment',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    color: const Color(0xFFF9FAFA),
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  'Minimal chatting, relaxed quiet session',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    color: const Color(0xFF919696),
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          FlashSwitch(
-                            value: _requestSilentAppointment,
-                            onChanged: (val) {
+                    MergeSemantics(
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1B1E1E),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFF2E3333)),
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () {
                               setState(() {
-                                _requestSilentAppointment = val;
+                                _requestSilentAppointment =
+                                    !_requestSilentAppointment;
                               });
                             },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.volume_off_outlined, color: Color(0xFFEEC200), size: 20),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Silent Appointment',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            color: const Color(0xFFF9FAFA),
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        Text(
+                                          'Minimal chatting, relaxed quiet session',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            color: const Color(0xFF919696),
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  FlashSwitch(
+                                    value: _requestSilentAppointment,
+                                    onChanged: (val) {
+                                      setState(() {
+                                        _requestSilentAppointment = val;
+                                      });
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 32),

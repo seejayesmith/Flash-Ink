@@ -71,8 +71,8 @@ class ArtistHeaderSection extends StatelessWidget {
 
         // 2. Floating Top Right Action Buttons (Share & Favorite or Edit Banner for owner)
         Positioned(
-          top: topPadding + AppSpacing.spaceXs,
-          right: AppSpacing.screenGutter,
+          top: topPadding + AppSpacing.spaceXs - 2,
+          right: AppSpacing.screenGutter - 2,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -90,7 +90,7 @@ class ArtistHeaderSection extends StatelessWidget {
                 },
                 tooltip: 'Share Profile',
               ),
-              const SizedBox(width: AppSpacing.spaceSm),
+              const SizedBox(width: 4),
               if (isOwner && onEditBanner != null)
                 _buildCircularActionButton(
                   buttonKey: const Key('artist_edit_banner_button'),
@@ -365,40 +365,52 @@ class ArtistHeaderSection extends StatelessWidget {
     required VoidCallback onTap,
     String? tooltip,
   }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: buttonKey,
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-        child: Tooltip(
-          message: tooltip ?? '',
-          child: Ink(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppTheme.actionButtonBackground.withAlpha(190),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppTheme.actionButtonBorder,
-                width: 0.8,
-              ),
-            ),
-            child: Center(
-              child: isLoading
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(AppTheme.gold),
-                      ),
-                    )
-                  : Icon(
-                      icon,
-                      color: iconColor,
-                      size: 20,
+    return Tooltip(
+      message: tooltip ?? '',
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: buttonKey,
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Center(
+                widthFactor: 1.0,
+                heightFactor: 1.0,
+                child: Ink(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppTheme.actionButtonBackground.withAlpha(190),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppTheme.actionButtonBorder,
+                      width: 0.8,
                     ),
+                  ),
+                  child: Center(
+                    child: isLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(AppTheme.gold),
+                            ),
+                          )
+                        : Icon(
+                            icon,
+                            color: iconColor,
+                            size: 20,
+                          ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

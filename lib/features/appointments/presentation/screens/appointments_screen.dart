@@ -70,7 +70,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             ),
             // Segmented Control (Upcoming vs Past)
             _buildSegmentedControl(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
 
             // Appointments List or Empty State
             Expanded(
@@ -96,28 +96,41 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   }
 
   Widget _buildSegmentedControl() {
+    final upcomingLabel = 'Upcoming (${_upcoming.length})';
+    final pastLabel = 'Past (${_past.length})';
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenGutter),
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.all(AppSpacing.spaceXxs),
-        decoration: BoxDecoration(
-          color: AppTheme.onyxContainer,
-          borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-          border: Border.all(color: AppTheme.cardBorder),
-        ),
-        child: Row(
+      child: SizedBox(
+        height: 48,
+        child: Stack(
+          alignment: Alignment.center,
           children: [
-            Expanded(
-              child: _buildSegmentButton(
-                index: 0,
-                label: 'Upcoming (${_upcoming.length})',
+            Container(
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppTheme.onyxContainer,
+                borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                border: Border.all(color: AppTheme.cardBorder),
               ),
             ),
-            Expanded(
-              child: _buildSegmentButton(
-                index: 1,
-                label: 'Past (${_past.length})',
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.spaceXxs),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _buildSegmentButton(
+                      index: 0,
+                      label: upcomingLabel,
+                    ),
+                  ),
+                  Expanded(
+                    child: _buildSegmentButton(
+                      index: 1,
+                      label: pastLabel,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -129,26 +142,44 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   Widget _buildSegmentButton({required int index, required String label}) {
     final isSelected = _selectedTabIndex == index;
 
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          _selectedTabIndex = index;
-        });
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeInOut,
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.gold : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: GoogleFonts.plusJakartaSans(
-              color: isSelected ? AppTheme.onyxBackground : AppTheme.navInactive,
-              fontSize: 13,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          setState(() {
+            _selectedTabIndex = index;
+          });
+        },
+        child: ExcludeSemantics(
+          child: SizedBox(
+            height: 48,
+            child: Center(
+              child: AnimatedContainer(
+                height: 36,
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                decoration: BoxDecoration(
+                  color: isSelected ? AppTheme.gold : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                ),
+                child: Center(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: isSelected
+                          ? AppTheme.onyxBackground
+                          : AppTheme.navInactive,
+                      fontSize: 13,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

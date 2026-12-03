@@ -1,8 +1,8 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../core/utils/distance_calculator.dart';
 import '../models/artist.dart';
@@ -20,6 +20,17 @@ import '../services/username_service.dart';
 ///   strips exact street/suite/entryCode/phone/email from public `/artists/{uid}`
 ///   while storing full operational details in `/artists/{uid}/private/settings`.
 class ArtistRepository {
+  /// Optional test hook replacing the HTTP call to `completeArtistOnboarding`
+  /// so unit/widget tests using `FakeFirebaseFirestore` can simulate the
+  /// server-side Admin SDK completion write (`profileCompleted: true` and
+  /// authoritative `isBooksOpen`).
+  @visibleForTesting
+  static Future<void> Function({
+    required String uid,
+    required String name,
+    required bool isBooksOpen,
+  })? debugCompleteOnboardingOverride;
+
   final FirebaseFirestore? _injectedFirestore;
 
   const ArtistRepository({FirebaseFirestore? firestore})
@@ -355,11 +366,28 @@ class ArtistRepository {
     };
     batch.set(userRef, userPayload, SetOptions(merge: true));
 
-    // 2. Write privacy-safe public `/artists/{uid}` document.
-    final artistPublicPayload = <String, dynamic>{
-      ...resolvedArtist.toMap(),
-      'updatedAt': FieldValue.serverTimestamp(),
+    // 2. Write privacy-safe public `/artists/{uid}` draft document.
+    // Server-protected & PII keys are stripped; `completeArtistOnboarding` Cloud
+    // Function stamps authoritative `profileCompleted: true` and `isBooksOpen`.
+    const protectedAndPiiArtistKeys = <String>{
+      'rating',
+      'isVerifiedStudio',
+      'isVerified',
+      'stripeAccountId',
+      'stripePayoutsReady',
+      'waitlistEntries',
+      'email',
+      'phoneNumber',
+      'studioAddress',
+      'entryCode',
+      'createdAt',
     };
+    final artistPublicPayload =
+        Map<String, dynamic>.from(resolvedArtist.toMap())
+          ..removeWhere((key, _) => protectedAndPiiArtistKeys.contains(key));
+    artistPublicPayload['profileCompleted'] = false;
+    artistPublicPayload['isBooksOpen'] = false;
+    artistPublicPayload['updatedAt'] = FieldValue.serverTimestamp();
     batch.set(artistRef, artistPublicPayload, SetOptions(merge: true));
 
     await batch.commit();
@@ -379,17 +407,27 @@ class ArtistRepository {
     }
 
     // 4. Invoke the `completeArtistOnboarding` callable Cloud Function and force-refresh token claims.
-    await invokeCompleteArtistOnboarding(
-      name: resolvedArtist.name,
-      instagramHandle: normalizedHandle,
-      bio: resolvedArtist.bio,
-      city: locationDisplay,
-      studioType: hydratedStudio.studioType,
-      minDeposit: minDeposit,
-      tags: mergedTags,
-      phoneNumber: phoneNumber.trim(),
-      avatarUrl: effectiveAvatarUrl,
-    );
+    final testOverride = debugCompleteOnboardingOverride;
+    if (testOverride != null) {
+      await testOverride(
+        uid: uid,
+        name: resolvedArtist.name,
+        isBooksOpen: isBooksOpen,
+      );
+    } else {
+      await invokeCompleteArtistOnboarding(
+        name: resolvedArtist.name,
+        instagramHandle: normalizedHandle,
+        bio: resolvedArtist.bio,
+        city: locationDisplay,
+        studioType: hydratedStudio.studioType,
+        minDeposit: minDeposit,
+        tags: mergedTags,
+        phoneNumber: phoneNumber.trim(),
+        avatarUrl: effectiveAvatarUrl,
+        isBooksOpen: isBooksOpen,
+      );
+    }
 
     final savedSnapshot = await artistRef.get();
     if (savedSnapshot.exists && savedSnapshot.data() != null) {
@@ -437,17 +475,24 @@ class ArtistRepository {
 
     try {
       final artistRef = db.collection('artists').doc(uid);
-      bool shouldUpdateArtist = createArtistIfMissing;
-      if (!shouldUpdateArtist) {
-        final snap = await artistRef.get().timeout(timeout);
-        shouldUpdateArtist = snap.exists;
-      }
-      if (shouldUpdateArtist) {
+      final snap = await artistRef.get().timeout(timeout);
+      if (snap.exists) {
         await artistRef
             .set({
               'id': uid,
               'avatarUrl': normalizedPhoto ?? '',
               'photoUrl': normalizedPhoto ?? '',
+              'updatedAt': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true))
+            .timeout(timeout);
+      } else if (createArtistIfMissing) {
+        await artistRef
+            .set({
+              'id': uid,
+              'avatarUrl': normalizedPhoto ?? '',
+              'photoUrl': normalizedPhoto ?? '',
+              'isBooksOpen': false,
+              'profileCompleted': false,
               'updatedAt': FieldValue.serverTimestamp(),
             }, SetOptions(merge: true))
             .timeout(timeout);
@@ -533,6 +578,7 @@ class ArtistRepository {
     List<String> tags = const [],
     String phoneNumber = '',
     String avatarUrl = '',
+    bool isBooksOpen = true,
   }) async {
     try {
       final currentUser = FirebaseAuth.instance.currentUser;
@@ -557,6 +603,7 @@ class ArtistRepository {
                   'minDeposit': minDeposit,
                   'tags': tags,
                   'phoneNumber': phoneNumber,
+                  'isBooksOpen': isBooksOpen,
                   if (avatarUrl.trim().isNotEmpty) 'avatarUrl': avatarUrl.trim(),
                 },
               }),

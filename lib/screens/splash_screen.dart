@@ -327,6 +327,7 @@ class _SplashScreenState extends State<SplashScreen> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFFEEC200),
                               foregroundColor: const Color(0xFF121414),
+                              minimumSize: const Size(48, 48),
                               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                               textStyle: GoogleFonts.plusJakartaSans(
                                 fontWeight: FontWeight.bold,

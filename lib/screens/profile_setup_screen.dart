@@ -16,10 +16,10 @@ import '../services/auth_service.dart';
 import '../services/auth/dev_mock_user.dart';
 import '../services/username_service.dart';
 import '../theme/app_buttons.dart';
-import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/adaptive_glass_container.dart';
+import '../widgets/app_underlined_field.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/flow_page_layout.dart';
@@ -427,6 +427,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            const AppFieldLabel('Username'),
             TextField(
               key: const Key('username_input_field'),
               controller: _usernameController,
@@ -451,32 +452,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   setState(() => _usernameError = null);
                 }
               },
-              decoration: InputDecoration(
+              decoration: AppInputDecoration.underlined(
                 hintText: '@username',
-                hintStyle: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFF4D5252),
-                  fontSize: 16,
-                ),
-                filled: true,
-                fillColor: const Color(0xFF141616).withAlpha(200),
                 errorText: _usernameError,
-                errorStyle: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFFEF4444),
-                  fontSize: 12,
-                ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                  borderSide: const BorderSide(color: Color(0xFF333737)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                  borderSide: const BorderSide(color: Color(0xFF333737)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                  borderSide: const BorderSide(color: AppTheme.gold, width: 1.5),
-                ),
               ),
               onSubmitted: (_) {
                 FocusScope.of(context).unfocus();
@@ -488,26 +466,32 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: Checkbox(
-                    key: const Key('client_terms_checkbox'),
-                    value: _agreedToTerms,
-                    activeColor: const Color(0xFFEEC200),
-                    checkColor: const Color(0xFF121414),
-                    side: const BorderSide(color: Color(0xFF4D5252), width: 1.5),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                    onChanged: (val) {
-                      final agreed = val ?? false;
-                      setState(() => _agreedToTerms = agreed);
-                      if (agreed) {
-                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                      }
-                    },
+                Semantics(
+                  label: 'Agree to Terms of Service and Privacy Policy',
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Checkbox(
+                      key: const Key('client_terms_checkbox'),
+                      value: _agreedToTerms,
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      activeColor: const Color(0xFFEEC200),
+                      checkColor: const Color(0xFF121414),
+                      side: const BorderSide(
+                          color: Color(0xFF4D5252), width: 1.5),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4)),
+                      onChanged: (val) {
+                        final agreed = val ?? false;
+                        setState(() => _agreedToTerms = agreed);
+                        if (agreed) {
+                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                        }
+                      },
+                    ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 2),
                 Expanded(
                   child: Text.rich(
                     TextSpan(
@@ -581,7 +565,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             onPressed: _isLoading ? null : _saveProfile,
             style: TextButton.styleFrom(
               foregroundColor: AppTheme.navInactive,
-              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 16),
+              minimumSize: const Size(48, 48),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
             ),
             child: Text(
               'Skip for Now',

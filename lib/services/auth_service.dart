@@ -622,8 +622,8 @@ class AuthService {
     try {
       await _firestore.collection('users').doc(uid).set({
         'uid': uid,
-        'phoneVerified': true,
         'phoneNumber': phoneNumber,
+        'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (e) {
       throw Exception(

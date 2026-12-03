@@ -219,8 +219,8 @@ class DeliveryTroubleshootingSheet extends ConsumerWidget {
                             horizontal: AppSpacing.spaceSm,
                             vertical: AppSpacing.spaceXxs,
                           ),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(48, 48),
+                          tapTargetSize: MaterialTapTargetSize.padded,
                         ),
                         child: Text(
                           'Edit',
@@ -323,59 +323,63 @@ class DeliveryTroubleshootingSheet extends ConsumerWidget {
         borderRadius: AppBorderRadius.md,
         border: Border.all(color: AppTheme.cardBorder),
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.cardPadding),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: AppTheme.onyxContainer,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppTheme.darkBorder),
+      child: Semantics(
+        button: true,
+        label: '$title, $subtitle',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.cardPadding),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppTheme.onyxContainer,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppTheme.darkBorder),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: AppTheme.textPrimary,
+                      size: 18,
+                    ),
                   ),
-                  child: Icon(
-                    icon,
-                    color: AppTheme.textPrimary,
-                    size: 18,
-                  ),
-                ),
-                AppGaps.gapMd,
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.textPrimary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                  AppGaps.gapMd,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.textPrimary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      AppGaps.gapXxs,
-                      Text(
-                        subtitle,
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.navInactive,
-                          fontSize: 12,
+                        AppGaps.gapXxs,
+                        Text(
+                          subtitle,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.navInactive,
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: AppTheme.navInactive,
-                  size: 20,
-                ),
-              ],
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppTheme.navInactive,
+                    size: 20,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

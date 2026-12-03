@@ -91,6 +91,7 @@ class _PendingCustomRequestsScreenState
         ),
         leading: IconButton(
           key: const Key('pending_custom_requests_back_button'),
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back, color: Color(0xFFF9FAFA)),
           onPressed: () => Navigator.pop(context),
         ),
@@ -209,12 +210,15 @@ class _PendingCustomRequestsScreenState
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFF282C2C), width: 1.0),
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: Key('open_custom_request_${request.id}'),
-          onTap: () => _openRequestDetail(request),
-          borderRadius: BorderRadius.circular(16),
+      child: Semantics(
+        button: true,
+        label: 'Custom request from ${request.clientName}',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: Key('open_custom_request_${request.id}'),
+            onTap: () => _openRequestDetail(request),
+            borderRadius: BorderRadius.circular(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -342,7 +346,8 @@ class _PendingCustomRequestsScreenState
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   Widget _buildCardHeader(BookingRequest request, CustomHold? activeHold) {

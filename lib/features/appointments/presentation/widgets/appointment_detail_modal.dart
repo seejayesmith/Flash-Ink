@@ -163,12 +163,14 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
                   size: 18,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'Touch-up Available',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.textPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Text(
+                    'Touch-up Available',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: AppTheme.textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
@@ -393,15 +395,20 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  appointment.id,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.gold,
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.0,
+                Flexible(
+                  child: Text(
+                    appointment.id,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: AppTheme.gold,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.0,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
@@ -636,21 +643,30 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
   Widget _buildPriceLine(String label, String value, {bool isBold = false, Color? color}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            color: color ?? AppTheme.navInactive,
-            fontSize: 12,
-            fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
+        Flexible(
+          flex: 3,
+          child: Text(
+            label,
+            style: GoogleFonts.plusJakartaSans(
+              color: color ?? AppTheme.navInactive,
+              fontSize: 12,
+              fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
+            ),
           ),
         ),
-        Text(
-          value,
-          style: GoogleFonts.plusJakartaSans(
-            color: color ?? AppTheme.textPrimary,
-            fontSize: isBold ? 14 : 12,
-            fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+        const SizedBox(width: 12),
+        Flexible(
+          flex: 2,
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: GoogleFonts.plusJakartaSans(
+              color: color ?? AppTheme.textPrimary,
+              fontSize: isBold ? 14 : 12,
+              fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+            ),
           ),
         ),
       ],

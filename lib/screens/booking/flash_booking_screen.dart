@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -104,7 +106,7 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
   bool _isProcessingPayment = false;
 
   // Step 4 State: Confirmation
-  late final String _confirmationCode;
+  late String _confirmationCode;
 
   final List<String> _placementOptions = [
     'Forearm',
@@ -165,9 +167,11 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
       _selectedPlacement = _placementOptions.first;
     }
 
-    final codeNum =
-        (10000 + (_selectedDate.millisecondsSinceEpoch % 89999)).toString();
-    _confirmationCode = 'INK-$codeNum';
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final rng = Random.secure();
+    final codeSuffix =
+        List.generate(6, (_) => chars[rng.nextInt(chars.length)]).join();
+    _confirmationCode = 'INK-$codeSuffix';
 
     _loadRemoteArtistSchedule();
 
@@ -401,6 +405,10 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
               TextButton(
                 key: const Key('dismiss_phone_required_sheet_button'),
                 onPressed: () => Navigator.pop(sheetContext),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 40),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
                 child: Text(
                   'Cancel',
                   style: GoogleFonts.plusJakartaSans(
@@ -615,6 +623,12 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
 
     setState(() {
       _isProcessingPayment = false;
+      final serverBookingId = paymentResult.bookingId?.trim();
+      if (paymentResult.isSuccess &&
+          serverBookingId != null &&
+          serverBookingId.isNotEmpty) {
+        _confirmationCode = serverBookingId;
+      }
     });
 
     if (paymentResult.isSuccess) {
@@ -874,6 +888,8 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
       scrolledUnderElevation: 0,
       centerTitle: true,
       leading: IconButton(
+        tooltip: _currentStep == 3 ? 'Close' : 'Back',
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         icon: Icon(
           _currentStep == 3 ? Icons.close : Icons.arrow_back,
           color: AppTheme.textPrimary,
@@ -892,6 +908,8 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
       ),
       title: Text(
         _currentStep == 3 ? 'Booking Confirmed' : 'Claim & Book Flash',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: GoogleFonts.plusJakartaSans(
           color: AppTheme.textPrimary,
           fontSize: 18,

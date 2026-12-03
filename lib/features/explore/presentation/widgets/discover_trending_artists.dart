@@ -19,6 +19,9 @@ class DiscoverTrendingArtists extends StatelessWidget {
   Widget build(BuildContext context) {
     if (artists.isEmpty) return const SizedBox.shrink();
 
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final cardListHeight = 148.0 + (textScale > 1.0 ? (textScale - 1.0) * 32.0 : 0.0);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -36,7 +39,7 @@ class DiscoverTrendingArtists extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         SizedBox(
-          height: 148,
+          height: cardListHeight,
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenGutter),
             scrollDirection: Axis.horizontal,
@@ -53,17 +56,21 @@ class DiscoverTrendingArtists extends StatelessWidget {
   }
 
   Widget _buildArtistItem(BuildContext context, Artist artist) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ArtistProfileScreen(artist: artist),
-          ),
-        );
-      },
-      child: Container(
-        width: 120,
+    return Semantics(
+      button: true,
+      label: '${artist.name}, ${artist.studioType}, ${artist.rating.toStringAsFixed(1)} stars',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => ArtistProfileScreen(artist: artist),
+            ),
+          );
+        },
+        child: Container(
+          width: 120,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: AppTheme.cardBackground,
@@ -157,6 +164,7 @@ class DiscoverTrendingArtists extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }

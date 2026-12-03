@@ -13,6 +13,7 @@ import '../../theme/app_buttons.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/adaptive_glass_container.dart';
+import '../../widgets/app_underlined_field.dart';
 import '../../widgets/fade_page_route.dart';
 import '../../widgets/flash_switch.dart';
 import '../../widgets/flow_page_layout.dart';
@@ -86,7 +87,7 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
   final TextEditingController _priceController = TextEditingController(text: '150');
   final TextEditingController _sizeController = TextEditingController(text: '4x4');
   String _selectedStyle = 'TRADITIONAL';
-  bool _isRepeatable = true;
+  bool _isRepeatable = false;
 
   final ImagePicker _picker = ImagePicker();
 
@@ -394,6 +395,7 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
       _activeRawImageBytes = null;
       _activeAssetPath = null;
       _isEditingDetails = false;
+      _isRepeatable = false;
     });
 
     if (addAnother) {
@@ -573,43 +575,47 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
   Widget _buildUploadBox() {
     return SizedBox(
       width: double.infinity,
-      child: InkWell(
-        key: const Key('upload_flash_trigger'),
-        onTap: _showImageSourcePicker,
-        borderRadius: BorderRadius.circular(AppRadius.radiusLg),
-        child: AdaptiveGlassContainer(
-          width: double.infinity,
-          useGradient: false,
-          borderRadius: AppRadius.radiusLg,
-          padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFF242727),
-                  border: Border.all(color: const Color(0xFF333636)),
+      child: Semantics(
+        button: true,
+        label: 'Upload flash artwork',
+        child: InkWell(
+          key: const Key('upload_flash_trigger'),
+          onTap: _showImageSourcePicker,
+          borderRadius: BorderRadius.circular(AppRadius.radiusLg),
+          child: AdaptiveGlassContainer(
+            width: double.infinity,
+            useGradient: false,
+            borderRadius: AppRadius.radiusLg,
+            padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFF242727),
+                    border: Border.all(color: const Color(0xFF333636)),
+                  ),
+                  child: const Icon(
+                    Icons.file_upload_outlined,
+                    size: 24,
+                    color: Color(0xFFEEC200),
+                  ),
                 ),
-                child: const Icon(
-                  Icons.file_upload_outlined,
-                  size: 24,
-                  color: Color(0xFFEEC200),
+                const SizedBox(height: 12),
+                Text(
+                  'High-resolution JPEG or PNG.\nMax 10MB.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    color: const Color(0xFF919696),
+                    height: 1.4,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'High-resolution JPEG or PNG.\nMax 10MB.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  color: const Color(0xFF919696),
-                  height: 1.4,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -644,66 +650,109 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                child: InkWell(
-                  key: const Key('flash_image_preview_tap'),
-                  onTap: _cropCurrentActivePhoto,
-                  child: Container(
-                    width: double.infinity,
-                    height: 220,
-                    color: const Color(0xFF2E3232),
-                    child: _activeImageBytes != null
-                        ? Image.memory(_activeImageBytes!, fit: BoxFit.cover)
-                        : (_activeAssetPath != null
-                            ? Image.asset(_activeAssetPath!, fit: BoxFit.cover)
-                            : const Icon(Icons.image, size: 60, color: Color(0xFF6B7280))),
+                child: Semantics(
+                  button: true,
+                  label: 'Flash artwork preview, tap to resize and crop',
+                  child: InkWell(
+                    key: const Key('flash_image_preview_tap'),
+                    onTap: _cropCurrentActivePhoto,
+                    child: Container(
+                      width: double.infinity,
+                      height: 220,
+                      color: const Color(0xFF2E3232),
+                      child: _activeImageBytes != null
+                          ? Image.memory(_activeImageBytes!, fit: BoxFit.cover)
+                          : (_activeAssetPath != null
+                              ? Image.asset(_activeAssetPath!,
+                                  fit: BoxFit.cover)
+                              : const Icon(Icons.image,
+                                  size: 60, color: Color(0xFF6B7280))),
+                    ),
                   ),
                 ),
               ),
               Positioned(
-                bottom: 8,
-                left: 8,
-                child: InkWell(
-                  key: const Key('crop_flash_image_button'),
-                  onTap: _cropCurrentActivePhoto,
-                  borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xCC121414),
-                      borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                      border: Border.all(color: const Color(0xFF333636)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.crop, size: 14, color: Color(0xFFEEC200)),
-                        const SizedBox(width: 5),
-                        Text(
-                          'Resize & Crop',
-                          style: GoogleFonts.plusJakartaSans(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                bottom: 0,
+                left: 0,
+                child: Semantics(
+                  button: true,
+                  label: 'Resize and crop flash image',
+                  child: InkWell(
+                    key: const Key('crop_flash_image_button'),
+                    onTap: _cropCurrentActivePhoto,
+                    borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      child: Center(
+                        widthFactor: 1.0,
+                        heightFactor: 1.0,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xCC121414),
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.radiusFull),
+                              border:
+                                  Border.all(color: const Color(0xFF333636)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.crop,
+                                    size: 14, color: Color(0xFFEEC200)),
+                                const SizedBox(width: 5),
+                                Text(
+                                  'Resize & Crop',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
               Positioned(
-                bottom: 8,
-                right: 8,
-                child: InkWell(
-                  key: const Key('edit_flash_image_button'),
-                  onTap: _showEditPhotoOptions,
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: const BoxDecoration(
-                      color: Color(0xCC121414),
-                      shape: BoxShape.circle,
+                bottom: 0,
+                right: 0,
+                child: Semantics(
+                  button: true,
+                  label: 'Edit flash image',
+                  child: InkWell(
+                    key: const Key('edit_flash_image_button'),
+                    onTap: _showEditPhotoOptions,
+                    customBorder: const CircleBorder(),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      child: Center(
+                        widthFactor: 1.0,
+                        heightFactor: 1.0,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: const BoxDecoration(
+                            color: Color(0xCC121414),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.edit,
+                              size: 16, color: Colors.white),
+                        ),
+                      ),
                     ),
-                    child: const Icon(Icons.edit, size: 16, color: Colors.white),
                   ),
                 ),
               ),
@@ -712,28 +761,14 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
           const SizedBox(height: 16),
 
           // TITLE
-          Text(
-            'TITLE',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF8C9191),
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: 6),
-          TextField(
+          AppUnderlinedTextField(
             key: const Key('flash_title_field'),
+            label: 'Title',
             controller: _titleController,
             keyboardType: TextInputType.text,
             textInputAction: TextInputAction.done,
-            onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-            scrollPadding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
-            ),
-            style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 14),
-            decoration: _fieldDecoration('Traditional Panther'),
+            onFieldSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+            hintText: 'Traditional Panther',
           ),
           const SizedBox(height: 14),
 
@@ -741,64 +776,27 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'PRICE (\$)',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF8C9191),
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      key: const Key('flash_price_field'),
-                      controller: _priceController,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-                      onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-                      scrollPadding: EdgeInsets.only(
-                        bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
-                      ),
-                      style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 14),
-                      decoration: _fieldDecoration('150', prefix: '\$ '),
-                    ),
-                  ],
+                child: AppUnderlinedTextField(
+                  key: const Key('flash_price_field'),
+                  label: 'Price (\$)',
+                  controller: _priceController,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+                  hintText: '150',
+                  prefixText: '\$ ',
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'SIZE (IN)',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF8C9191),
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      key: const Key('flash_size_field'),
-                      controller: _sizeController,
-                      keyboardType: TextInputType.text,
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-                      onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-                      scrollPadding: EdgeInsets.only(
-                        bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
-                      ),
-                      style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 14),
-                      decoration: _fieldDecoration('4x4'),
-                    ),
-                  ],
+                child: AppUnderlinedTextField(
+                  key: const Key('flash_size_field'),
+                  label: 'Size (in)',
+                  controller: _sizeController,
+                  keyboardType: TextInputType.text,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+                  hintText: '4x4',
                 ),
               ),
             ],
@@ -818,70 +816,104 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
-            runSpacing: 8,
+            runSpacing: 2,
             children: styleOptions.map((style) {
               final isSelected = _selectedStyle == style;
-              return InkWell(
-                onTap: () {
-                  setState(() => _selectedStyle = style);
-                },
-                borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF262929),
-                    borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                    border: Border.all(
-                      color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF333636),
+              return Semantics(
+                button: true,
+                selected: isSelected,
+                label: style,
+                child: InkWell(
+                  onTap: () {
+                    setState(() => _selectedStyle = style);
+                  },
+                  borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
                     ),
-                  ),
-                  child: Text(
-                    style,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: isSelected ? const Color(0xFF121414) : const Color(0xFF919696),
+                    child: Center(
+                      widthFactor: 1.0,
+                      heightFactor: 1.0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? const Color(0xFFEEC200)
+                              : const Color(0xFF262929),
+                          borderRadius:
+                              BorderRadius.circular(AppRadius.radiusSm),
+                          border: Border.all(
+                            color: isSelected
+                                ? const Color(0xFFEEC200)
+                                : const Color(0xFF333636),
+                          ),
+                        ),
+                        child: Text(
+                          style,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: isSelected
+                                ? const Color(0xFF121414)
+                                : const Color(0xFF919696),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               );
             }).toList(),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
 
           // REPEATABLE FLASH
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'REPEATABLE FLASH',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFFF9FAFA),
-                      letterSpacing: 0.5,
+          MergeSemantics(
+            child: InkWell(
+              onTap: () => setState(() => _isRepeatable = !_isRepeatable),
+              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'REPEATABLE FLASH',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFFF9FAFA),
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          Text(
+                            'Can this be tattooed multiple times?',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12,
+                              color: const Color(0xFF8C9191),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  Text(
-                    'Can this be tattooed multiple times?',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      color: const Color(0xFF8C9191),
+                    FlashSwitch(
+                      key: const Key('repeatable_switch'),
+                      value: _isRepeatable,
+                      onChanged: (val) {
+                        setState(() => _isRepeatable = val);
+                      },
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              FlashSwitch(
-                key: const Key('repeatable_switch'),
-                value: _isRepeatable,
-                onChanged: (val) {
-                  setState(() => _isRepeatable = val);
-                },
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 20),
 
@@ -924,69 +956,73 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
             separatorBuilder: (context, index) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               final item = _uploadedItems[index];
-              return InkWell(
-                key: Key('uploaded_flash_item_$index'),
-                onTap: () {
-                  setState(() {
-                    _editingItemIndex = index;
-                    _activeImageBytes = item.imageBytes;
-                    _activeRawImageBytes = item.imageBytes;
-                    _activeAssetPath = item.assetPath;
-                    _titleController.text = item.title;
-                    _priceController.text = item.price.toString();
-                    _sizeController.text = item.size;
-                    _selectedStyle = item.styleTag;
-                    _isRepeatable = item.isRepeatable;
-                    _isEditingDetails = true;
-                  });
-                },
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: 110,
-                  child: AdaptiveGlassContainer(
-                    useGradient: false,
-                    borderRadius: 12,
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.radiusMd - 1)),
-                            child: item.imageBytes != null
-                                ? Image.memory(item.imageBytes!, fit: BoxFit.cover, width: double.infinity)
-                                : (item.assetPath != null
-                                    ? Image.asset(item.assetPath!, fit: BoxFit.cover, width: double.infinity)
-                                    : Container(color: const Color(0xFF2E3232))),
+              return Semantics(
+                button: true,
+                label: 'Edit ${item.title}, \$${item.price}',
+                child: InkWell(
+                  key: Key('uploaded_flash_item_$index'),
+                  onTap: () {
+                    setState(() {
+                      _editingItemIndex = index;
+                      _activeImageBytes = item.imageBytes;
+                      _activeRawImageBytes = item.imageBytes;
+                      _activeAssetPath = item.assetPath;
+                      _titleController.text = item.title;
+                      _priceController.text = item.price.toString();
+                      _sizeController.text = item.size;
+                      _selectedStyle = item.styleTag;
+                      _isRepeatable = item.isRepeatable;
+                      _isEditingDetails = true;
+                    });
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 110,
+                    child: AdaptiveGlassContainer(
+                      useGradient: false,
+                      borderRadius: 12,
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.radiusMd - 1)),
+                              child: item.imageBytes != null
+                                  ? Image.memory(item.imageBytes!, fit: BoxFit.cover, width: double.infinity)
+                                  : (item.assetPath != null
+                                      ? Image.asset(item.assetPath!, fit: BoxFit.cover, width: double.infinity)
+                                      : Container(color: const Color(0xFF2E3232))),
+                            ),
                           ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
+                          Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                '\$${item.price}',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFFEEC200),
+                                Text(
+                                  '\$${item.price}',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFFEEC200),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -995,30 +1031,6 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  InputDecoration _fieldDecoration(String hint, {String? prefix}) {
-    return InputDecoration(
-      filled: true,
-      fillColor: const Color(0xFF232626),
-      hintText: hint,
-      prefixText: prefix,
-      prefixStyle: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 14),
-      hintStyle: GoogleFonts.plusJakartaSans(color: const Color(0xFF636767)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-        borderSide: const BorderSide(color: Color(0xFF2E3232)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-        borderSide: const BorderSide(color: Color(0xFF2E3232)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-        borderSide: const BorderSide(color: Color(0xFFEEC200), width: 1.5),
-      ),
     );
   }
 }

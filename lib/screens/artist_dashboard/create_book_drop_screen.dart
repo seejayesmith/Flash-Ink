@@ -437,6 +437,7 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
+                tooltip: 'Previous month',
                 icon: const Icon(Icons.chevron_left, color: Colors.white),
                 onPressed: () {
                   setState(() {
@@ -445,15 +446,21 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
                   });
                 },
               ),
-              Text(
-                '${_monthName(_displayedMonth.month)} ${_displayedMonth.year}',
-                style: GoogleFonts.plusJakartaSans(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${_monthName(_displayedMonth.month)} ${_displayedMonth.year}',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ),
               IconButton(
+                tooltip: 'Next month',
                 icon: const Icon(Icons.chevron_right, color: Colors.white),
                 onPressed: () {
                   setState(() {
@@ -469,10 +476,8 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
 
         // Weekday Header
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) {
-            return SizedBox(
-              width: 38,
+            return Expanded(
               child: Center(
                 child: Text(
                   d,
@@ -494,8 +499,9 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 7,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
+            mainAxisSpacing: 2,
+            crossAxisSpacing: 2,
+            childAspectRatio: 0.85,
           ),
           itemCount: (firstDayWeekday - 1) + daysInMonth,
           itemBuilder: (context, index) {
@@ -507,41 +513,48 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
             final isPast = cellDate.isBefore(todayStart);
             final isSelected = !isPast && _selectedDays.contains(day);
 
-            return InkWell(
-              onTap: isPast
-                  ? null
-                  : () {
-                      setState(() {
-                        if (isSelected) {
-                          _selectedDays.remove(day);
-                        } else {
-                          _selectedDays.add(day);
-                        }
-                      });
-                    },
-              borderRadius: BorderRadius.circular(10),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                decoration: BoxDecoration(
-                  color: isPast
-                      ? const Color(0xFF131515)
-                      : (isSelected ? const Color(0xFFEEC200) : const Color(0xFF1E2121)),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
+            return Semantics(
+              button: true,
+              selected: isSelected,
+              enabled: !isPast,
+              label:
+                  '${_monthName(_displayedMonth.month)} $day, ${_displayedMonth.year}${isPast ? ', past date' : ''}',
+              child: InkWell(
+                onTap: isPast
+                    ? null
+                    : () {
+                        setState(() {
+                          if (isSelected) {
+                            _selectedDays.remove(day);
+                          } else {
+                            _selectedDays.add(day);
+                          }
+                        });
+                      },
+                borderRadius: BorderRadius.circular(10),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  decoration: BoxDecoration(
                     color: isPast
-                        ? const Color(0xFF1C1E1E)
-                        : (isSelected ? const Color(0xFFEEC200) : const Color(0xFF2C2F30)),
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    '$day',
-                    style: GoogleFonts.plusJakartaSans(
+                        ? const Color(0xFF131515)
+                        : (isSelected ? const Color(0xFFEEC200) : const Color(0xFF1E2121)),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
                       color: isPast
-                          ? const Color(0xFF4B5050)
-                          : (isSelected ? const Color(0xFF121414) : Colors.white),
-                      fontSize: 14,
-                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                          ? const Color(0xFF1C1E1E)
+                          : (isSelected ? const Color(0xFFEEC200) : const Color(0xFF2C2F30)),
+                    ),
+                  ),
+                  child: Center(
+                    child: Text(
+                      '$day',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: isPast
+                            ? const Color(0xFF4B5050)
+                            : (isSelected ? const Color(0xFF121414) : Colors.white),
+                        fontSize: 14,
+                        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                      ),
                     ),
                   ),
                 ),
@@ -613,49 +626,82 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      InkWell(
-                        onTap: () => _pickWorkingHour(isStart: true),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF141616),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFF2C2F30)),
-                          ),
-                          child: Text(
-                            _formatTime(_startTime),
-                            style: GoogleFonts.plusJakartaSans(
-                              color: const Color(0xFF38BDF8),
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
+                      Semantics(
+                        button: true,
+                        label: 'Daily start time, ${_formatTime(_startTime)}',
+                        child: InkWell(
+                          onTap: () => _pickWorkingHour(isStart: true),
+                          borderRadius: BorderRadius.circular(8),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            child: Center(
+                              widthFactor: 1.0,
+                              heightFactor: 1.0,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF141616),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                      color: const Color(0xFF2C2F30)),
+                                ),
+                                child: Text(
+                                  _formatTime(_startTime),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: const Color(0xFF38BDF8),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: Text(
                           '–',
-                          style: GoogleFonts.plusJakartaSans(color: const Color(0xFF8C9191)),
+                          style: GoogleFonts.plusJakartaSans(
+                              color: const Color(0xFF8C9191)),
                         ),
                       ),
-                      InkWell(
-                        onTap: () => _pickWorkingHour(isStart: false),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF141616),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFF2C2F30)),
-                          ),
-                          child: Text(
-                            _formatTime(_endTime),
-                            style: GoogleFonts.plusJakartaSans(
-                              color: const Color(0xFF38BDF8),
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
+                      Semantics(
+                        button: true,
+                        label: 'Daily end time, ${_formatTime(_endTime)}',
+                        child: InkWell(
+                          onTap: () => _pickWorkingHour(isStart: false),
+                          borderRadius: BorderRadius.circular(8),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            child: Center(
+                              widthFactor: 1.0,
+                              heightFactor: 1.0,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF141616),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                      color: const Color(0xFF2C2F30)),
+                                ),
+                                child: Text(
+                                  _formatTime(_endTime),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: const Color(0xFF38BDF8),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -784,6 +830,7 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
+                              tooltip: 'Decrease max requests cap',
                               icon: const Icon(Icons.remove_circle_outline, color: Color(0xFFEEC200)),
                               onPressed: () {
                                 if (_requestCap > 5) setState(() => _requestCap -= 5);
@@ -794,6 +841,7 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
                               style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                             ),
                             IconButton(
+                              tooltip: 'Increase max requests cap',
                               icon: const Icon(Icons.add_circle_outline, color: Color(0xFFEEC200)),
                               onPressed: () {
                                 if (_requestCap < 100) setState(() => _requestCap += 5);
@@ -893,76 +941,98 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: InkWell(
-                            key: const Key('scheduled_launch_date_picker'),
-                            onTap: _pickScheduledLaunchDate,
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF141616),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: const Color(0xFF2C2F30)),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'LAUNCH DATE',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      color: const Color(0xFF8C9191),
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                          child: Semantics(
+                            button: true,
+                            label:
+                                'Launch date, ${_formatShortDate(_scheduledLaunchDate)}',
+                            child: InkWell(
+                              key: const Key('scheduled_launch_date_picker'),
+                              onTap: _pickScheduledLaunchDate,
+                              borderRadius: BorderRadius.circular(10),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(minHeight: 48),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF141616),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                        color: const Color(0xFF2C2F30)),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _formatShortDate(_scheduledLaunchDate),
-                                    style: GoogleFonts.plusJakartaSans(
-                                      color: const Color(0xFFEEC200),
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'LAUNCH DATE',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          color: const Color(0xFF8C9191),
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _formatShortDate(_scheduledLaunchDate),
+                                        style: GoogleFonts.plusJakartaSans(
+                                          color: const Color(0xFFEEC200),
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: InkWell(
-                            key: const Key('scheduled_launch_time_picker'),
-                            onTap: _pickScheduledLaunchTime,
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF141616),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: const Color(0xFF2C2F30)),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'LAUNCH TIME',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      color: const Color(0xFF8C9191),
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                          child: Semantics(
+                            button: true,
+                            label:
+                                'Launch time, ${_formatTime(_scheduledLaunchTime)}',
+                            child: InkWell(
+                              key: const Key('scheduled_launch_time_picker'),
+                              onTap: _pickScheduledLaunchTime,
+                              borderRadius: BorderRadius.circular(10),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(minHeight: 48),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF141616),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                        color: const Color(0xFF2C2F30)),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _formatTime(_scheduledLaunchTime),
-                                    style: GoogleFonts.plusJakartaSans(
-                                      color: const Color(0xFFEEC200),
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'LAUNCH TIME',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          color: const Color(0xFF8C9191),
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _formatTime(_scheduledLaunchTime),
+                                        style: GoogleFonts.plusJakartaSans(
+                                          color: const Color(0xFFEEC200),
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -991,57 +1061,73 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.star_rounded, color: Color(0xFFEEC200), size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'VIP Waitlist First Dibs',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
+              MergeSemantics(
+                child: InkWell(
+                  onTap: () =>
+                      setState(() => _enableEarlyAccess = !_enableEarlyAccess),
+                  borderRadius: BorderRadius.circular(10),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.star_rounded,
+                            color: Color(0xFFEEC200), size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'VIP Waitlist First Dibs',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        FlashSwitch(
+                          value: _enableEarlyAccess,
+                          onChanged: (val) =>
+                              setState(() => _enableEarlyAccess = val),
+                        ),
+                      ],
                     ),
                   ),
-                  FlashSwitch(
-                    value: _enableEarlyAccess,
-                    onChanged: (val) => setState(() => _enableEarlyAccess = val),
-                  ),
-                ],
+                ),
               ),
               const SizedBox(height: 6),
               Text(
                 'Give your $_waitingCount waitlist contacts priority access before general public release.',
-                style: GoogleFonts.plusJakartaSans(color: const Color(0xFF8C9191), fontSize: 12),
+                style: GoogleFonts.plusJakartaSans(
+                    color: const Color(0xFF8C9191), fontSize: 12),
               ),
               if (_enableEarlyAccess) ...[
                 const SizedBox(height: 14),
                 Text(
                   'Exclusive VIP Window Duration:',
-                  style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                  style: GoogleFonts.plusJakartaSans(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [24, 48, 72].map((hours) {
                     final isSel = _earlyAccessHours == hours;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text('$hours Hours'),
-                        selected: isSel,
-                        selectedColor: const Color(0xFFEEC200),
-                        backgroundColor: const Color(0xFF1E2121),
-                        labelStyle: GoogleFonts.plusJakartaSans(
-                          color: isSel ? const Color(0xFF121414) : Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        onSelected: (val) {
-                          if (val) setState(() => _earlyAccessHours = hours);
-                        },
+                    return ChoiceChip(
+                      label: Text('$hours Hours'),
+                      selected: isSel,
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      selectedColor: const Color(0xFFEEC200),
+                      backgroundColor: const Color(0xFF1E2121),
+                      labelStyle: GoogleFonts.plusJakartaSans(
+                        color: isSel ? const Color(0xFF121414) : Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
                       ),
+                      onSelected: (val) {
+                        if (val) setState(() => _earlyAccessHours = hours);
+                      },
                     );
                   }).toList(),
                 ),

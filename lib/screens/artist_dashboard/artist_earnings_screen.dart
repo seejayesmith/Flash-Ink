@@ -240,9 +240,15 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
     Color statusColor = const Color(0xFFEEC200),
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
+    return Semantics(
+      button: true,
+      label: '$title, $status',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: const Color(0xFF121414),
@@ -293,7 +299,9 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
           ],
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 
   void _showBankInfoModal(BuildContext context) {
@@ -752,30 +760,42 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
     required Key key,
   }) {
     final isSelected = _selectedTab == tab;
-    return GestureDetector(
-      key: key,
-      onTap: () {
-        setState(() {
-          _selectedTab = tab;
-        });
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF252828) : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-          border: isSelected
-              ? Border.all(color: const Color(0xFFEEC200).withAlpha(160), width: 1)
-              : Border.all(color: Colors.transparent, width: 1),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF8C9191),
-            fontSize: 14,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: GestureDetector(
+        key: key,
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          setState(() {
+            _selectedTab = tab;
+          });
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isSelected ? const Color(0xFF252828) : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+              border: isSelected
+                  ? Border.all(
+                      color: const Color(0xFFEEC200).withAlpha(160), width: 1)
+                  : Border.all(color: Colors.transparent, width: 1),
+            ),
+            child: Text(
+              label,
+              style: GoogleFonts.plusJakartaSans(
+                color: isSelected
+                    ? const Color(0xFFEEC200)
+                    : const Color(0xFF8C9191),
+                fontSize: 14,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+              ),
+            ),
           ),
         ),
       ),
@@ -872,6 +892,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
           suffixIcon: _searchQuery.isNotEmpty
               ? IconButton(
                   key: const Key('history_search_clear_button'),
+                  tooltip: 'Clear search',
                   icon: const Icon(Icons.clear, color: Color(0xFF8C9191), size: 18),
                   onPressed: () {
                     setState(() {
@@ -881,7 +902,10 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
                   },
                 )
               : null,
+          filled: false,
           border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         ),
         onChanged: (val) {
@@ -942,16 +966,19 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
           width: 1.0,
         ),
       ),
-      child: InkWell(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => AppointmentDetailScreen(appointment: item),
-            ),
-          );
-        },
-        borderRadius: BorderRadius.circular(AppRadius.radiusLg),
+      child: Semantics(
+        button: true,
+        label: '${item.clientName}, ${item.serviceType}',
+        child: InkWell(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => AppointmentDetailScreen(appointment: item),
+              ),
+            );
+          },
+          borderRadius: BorderRadius.circular(AppRadius.radiusLg),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(
@@ -1049,7 +1076,8 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   @override
@@ -1120,6 +1148,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
     return ArtistTopBar(
       leadingWidget: canGoBack
           ? IconButton(
+              tooltip: 'Back',
               icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
               onPressed: () {
                 if (widget.onBack != null) {
@@ -1454,37 +1483,42 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
     required String label,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      key: key,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 22),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1E2121),
-          borderRadius: BorderRadius.circular(AppRadius.radiusLg),
-          border: Border.all(
-            color: const Color(0xFF383C3C),
-            width: 1.2,
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        key: key,
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 22),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1E2121),
+            borderRadius: BorderRadius.circular(AppRadius.radiusLg),
+            border: Border.all(
+              color: const Color(0xFF383C3C),
+              width: 1.2,
+            ),
           ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              color: const Color(0xFFC5CECE),
-              size: 26,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              label,
-              style: GoogleFonts.plusJakartaSans(
-                color: const Color(0xFFD4D8D8),
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                color: const Color(0xFFC5CECE),
+                size: 26,
               ),
-            ),
-          ],
+              const SizedBox(height: 10),
+              Text(
+                label,
+                style: GoogleFonts.plusJakartaSans(
+                  color: const Color(0xFFD4D8D8),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

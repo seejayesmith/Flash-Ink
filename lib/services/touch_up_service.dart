@@ -39,8 +39,8 @@ class TouchUpBookingResult {
 /// - Free ($0) touch-ups confirm instantly via `bookFreeTouchUp` Cloud Function.
 /// - Paid touch-ups run through `StripeService.presentDepositPaymentSheet` with
 ///   `parentAppointmentId` so the server validates eligibility & flat fee pricing.
-/// - Optional healed-tattoo photo uploads go to `custom_requests/{uid}/...`
-///   which is permitted by `storage.rules` for authenticated owners.
+/// - Optional healed-tattoo photo uploads go to `custom_requests/{uid}/{artistId}/...`
+///   which is permitted by `storage.rules` for the authenticated client and artist.
 class TouchUpService {
   final FirebaseFunctions? _injectedFunctions;
   final StripeService? _injectedStripeService;
@@ -64,9 +64,11 @@ class TouchUpService {
   StripeService _resolveStripeService() =>
       _injectedStripeService ?? StripeService();
 
-  /// Uploads an optional healed tattoo photo for [clientUid], returning its URL
-  /// (or empty string in sandbox/offline mode if upload is skipped).
+  /// Uploads an optional healed tattoo photo for [clientUid] scoped to
+  /// [artistId], returning its URL (or empty string in sandbox/offline mode
+  /// if upload is skipped).
   Future<String> uploadOptionalHealedPhoto({
+    required String artistId,
     required Uint8List bytes,
     required String fileName,
   }) async {
@@ -74,9 +76,11 @@ class TouchUpService {
       return '';
     }
     final uid = BookingSyncService.resolveCurrentUid('');
-    if (uid.isEmpty) return '';
+    final trimmedArtistId = artistId.trim();
+    if (uid.isEmpty || trimmedArtistId.isEmpty) return '';
     return ChatService.uploadCustomRequestImage(
       userId: uid,
+      artistId: trimmedArtistId,
       bytes: bytes,
       fileName: 'touchup_$fileName',
     );
@@ -111,6 +115,7 @@ class TouchUpService {
     if (healedPhotoBytes != null && healedPhotoBytes.isNotEmpty) {
       try {
         healedPhotoUrl = await uploadOptionalHealedPhoto(
+          artistId: artistId,
           bytes: healedPhotoBytes,
           fileName: healedPhotoFileName ?? 'healed_tattoo.jpg',
         );
@@ -217,6 +222,10 @@ class TouchUpService {
           errorMessage: paymentResult.errorMessage ??
               'Unable to complete touch-up payment.',
         );
+      }
+      final serverBookingId = paymentResult.bookingId?.trim();
+      if (serverBookingId != null && serverBookingId.isNotEmpty) {
+        confirmedBookingId = serverBookingId;
       }
     }
 

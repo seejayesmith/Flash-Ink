@@ -22,6 +22,7 @@ enum StripePaymentStatus {
 class StripePaymentResponse {
   final StripePaymentStatus status;
   final String? paymentIntentId;
+  final String? bookingId;
   final String? errorMessage;
   final bool isSimulated;
   final bool isSlotConflict;
@@ -35,6 +36,7 @@ class StripePaymentResponse {
   const StripePaymentResponse({
     required this.status,
     this.paymentIntentId,
+    this.bookingId,
     this.errorMessage,
     this.isSimulated = false,
     this.isSlotConflict = false,
@@ -477,6 +479,7 @@ class StripeService {
       return StripePaymentResponse(
         status: StripePaymentStatus.success,
         paymentIntentId: 'pi_simulated_deposit_test',
+        bookingId: bookingId,
         isSimulated: true,
         lockExpiresAt: DateTime.now().add(const Duration(minutes: 10)),
         depositCents: depositCents,
@@ -503,6 +506,7 @@ class StripeService {
             : '');
 
     String? effectiveClientSecret = clientSecret;
+    String? effectiveBookingId = bookingId;
     String? intentId;
     DateTime? lockExpiresAt;
     int? depositCents;
@@ -561,6 +565,10 @@ class StripeService {
         final data = Map<String, dynamic>.from(rawData);
         effectiveClientSecret = data['clientSecret']?.toString();
         intentId = data['id']?.toString();
+        final serverBookingId = data['bookingId']?.toString().trim();
+        if (serverBookingId != null && serverBookingId.isNotEmpty) {
+          effectiveBookingId = serverBookingId;
+        }
         if (data['lockExpiresAt'] is String) {
           lockExpiresAt = DateTime.tryParse(data['lockExpiresAt'] as String);
         }
@@ -646,6 +654,7 @@ class StripeService {
       return StripePaymentResponse(
         status: StripePaymentStatus.success,
         paymentIntentId: intentId,
+        bookingId: effectiveBookingId,
         lockExpiresAt: lockExpiresAt,
         depositCents: depositCents,
         platformFeeCents: platformFeeCents,
@@ -654,10 +663,10 @@ class StripeService {
         freeBookingsRemaining: freeBookingsRemaining,
       );
     } on StripeException catch (e) {
+      if (effectiveBookingId != null && effectiveBookingId.trim().isNotEmpty) {
+        await releaseCheckoutLock(bookingId: effectiveBookingId);
+      }
       if (e.error.code == FailureCode.Canceled) {
-        if (bookingId != null && bookingId.trim().isNotEmpty) {
-          await releaseCheckoutLock(bookingId: bookingId);
-        }
         return const StripePaymentResponse(
           status: StripePaymentStatus.canceled,
           errorMessage: 'Payment canceled.',
@@ -669,8 +678,8 @@ class StripeService {
             e.error.localizedMessage ?? e.error.message ?? 'Payment failed.',
       );
     } catch (e) {
-      if (bookingId != null && bookingId.trim().isNotEmpty) {
-        await releaseCheckoutLock(bookingId: bookingId);
+      if (effectiveBookingId != null && effectiveBookingId.trim().isNotEmpty) {
+        await releaseCheckoutLock(bookingId: effectiveBookingId);
       }
       return const StripePaymentResponse(
         status: StripePaymentStatus.failed,

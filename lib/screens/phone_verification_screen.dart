@@ -10,7 +10,9 @@ import '../services/auth_service.dart';
 import '../services/auth/dev_mock_user.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_radius.dart';
+import '../theme/app_theme.dart';
 import '../widgets/adaptive_glass_container.dart';
+import '../widgets/app_underlined_field.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/fade_page_route.dart';
@@ -361,11 +363,11 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                GestureDetector(
-                  onTap: _showDeliveryTroubleshooting,
-                  child: const Text(
-                    "Didn't receive code? ",
-                    style: TextStyle(color: Color(0xFF919696), fontSize: 14),
+                const Text(
+                  "Didn't receive code? ",
+                  style: TextStyle(
+                    color: Color(0xFF919696),
+                    fontSize: 14,
                   ),
                 ),
                 TextButton(
@@ -458,35 +460,22 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                 ),
               ),
               AppGaps.gapXl,
-              // OTP Field with translucent glass fill
+              const AppFieldLabel('Verification Code'),
               TextField(
                 controller: _codeController,
                 keyboardType: TextInputType.number,
                 maxLength: 6,
                 textAlign: TextAlign.center,
+                cursorColor: AppTheme.textPrimary,
                 style: const TextStyle(
                   color: Color(0xFFF9FAFA),
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 16,
                 ),
-                decoration: InputDecoration(
+                decoration: AppInputDecoration.underlined(
                   counterText: '',
-                  filled: true,
-                  fillColor: Colors.black.withAlpha(120),
                   contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceMd),
-                  border: OutlineInputBorder(
-                    borderRadius: AppBorderRadius.md,
-                    borderSide: const BorderSide(color: Color(0xFF333737)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: AppBorderRadius.md,
-                    borderSide: const BorderSide(color: Color(0xFF333737), width: 1.5),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: AppBorderRadius.md,
-                    borderSide: const BorderSide(color: Color(0xFFEEC200), width: 2),
-                  ),
                 ),
                 onChanged: (val) {
                   if (_errorMessage != null && val.isNotEmpty) {

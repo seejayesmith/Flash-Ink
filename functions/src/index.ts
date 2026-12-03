@@ -15,6 +15,7 @@ export {
   setArtistRoleClaim,
   requestRecoveryOtp,
   verifyRecoveryOtp,
+  deleteUserAccount,
 } from './auth';
 export {
   dispatchPushNotification,

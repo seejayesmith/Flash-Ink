@@ -151,9 +151,9 @@ class _BooksOpenOptionsModalState extends State<BooksOpenOptionsModal> {
                 Row(
                   children: [
                     _buildHourPill(24, '24 Hours'),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     _buildHourPill(48, '48 Hours'),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     _buildHourPill(72, '72 Hours'),
                   ],
                 ),
@@ -190,26 +190,38 @@ class _BooksOpenOptionsModalState extends State<BooksOpenOptionsModal> {
                 'Make books visible to everyone on Flash immediately. All clients can claim flash or submit requests.',
             extraContent: Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Row(
-                children: [
-                  FlashSwitch(
-                    value: _notifyWaitlistOnPublic,
-                    onChanged: (val) {
-                      setState(() => _notifyWaitlistOnPublic = val);
-                    },
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Also send priority blast alert to waitlist',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: const Color(0xFFC7CDCD),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
+              child: MergeSemantics(
+                child: InkWell(
+                  onTap: () {
+                    setState(() =>
+                        _notifyWaitlistOnPublic = !_notifyWaitlistOnPublic);
+                  },
+                  borderRadius: BorderRadius.circular(8),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Row(
+                      children: [
+                        FlashSwitch(
+                          value: _notifyWaitlistOnPublic,
+                          onChanged: (val) {
+                            setState(() => _notifyWaitlistOnPublic = val);
+                          },
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Also send priority blast alert to waitlist',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: const Color(0xFFC7CDCD),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
             buttonLabel: 'Open to Public Now',
@@ -233,30 +245,42 @@ class _BooksOpenOptionsModalState extends State<BooksOpenOptionsModal> {
 
   Widget _buildHourPill(int hours, String label) {
     final isSelected = _selectedHours == hours;
-    return InkWell(
-      onTap: () => setState(() => _selectedHours = hours),
-      borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? const Color(0xFFEEC200)
-              : const Color(0xFF1E2222),
-          borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-          border: Border.all(
-            color: isSelected
-                ? const Color(0xFFEEC200)
-                : const Color(0xFF363B3B),
-            width: 1,
-          ),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            color: isSelected ? const Color(0xFF121414) : Colors.white,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '$label early access duration',
+      child: InkWell(
+        onTap: () => setState(() => _selectedHours = hours),
+        borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? const Color(0xFFEEC200)
+                    : const Color(0xFF1E2222),
+                borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                border: Border.all(
+                  color: isSelected
+                      ? const Color(0xFFEEC200)
+                      : const Color(0xFF363B3B),
+                  width: 1,
+                ),
+              ),
+              child: Text(
+                label,
+                style: GoogleFonts.plusJakartaSans(
+                  color: isSelected ? const Color(0xFF121414) : Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ),
         ),
       ),

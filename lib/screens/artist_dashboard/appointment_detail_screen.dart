@@ -313,6 +313,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
         elevation: 0,
         leading: IconButton(
           key: const Key('appointment_back_button'),
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
@@ -470,6 +471,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Message ${_appointment.clientName}',
                     onPressed: () {
                       FlashSnackBar.showInfo(
                         context,

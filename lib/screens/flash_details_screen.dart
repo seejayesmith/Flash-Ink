@@ -116,6 +116,8 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
           statusBarIconBrightness: Brightness.light,
         ),
         leading: IconButton(
+          tooltip: 'Back',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(Icons.arrow_back, color: Color(0xFFF9FAFA)),
           onPressed: () => Navigator.pop(context, _isClaimed),
         ),
@@ -131,6 +133,8 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
         actions: [
           IconButton(
             key: const Key('flash_details_favorite_button'),
+            tooltip: isFavorited ? 'Remove from saved' : 'Save flash artwork',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             icon: Icon(
               isFavorited ? Icons.favorite : Icons.favorite_border,
               color: isFavorited ? const Color(0xFFEF4444) : const Color(0xFFF9FAFA),
@@ -248,15 +252,14 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
                         border: Border.all(color: const Color(0xFF2E3333)),
                       ),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _buildSpecItem('PLACEMENT', flash.location),
+                          Expanded(child: _buildSpecItem('PLACEMENT', flash.location)),
                           Container(width: 1, height: 32, color: const Color(0xFF333737)),
-                          _buildSpecItem('SIZE', flash.size),
+                          Expanded(child: _buildSpecItem('SIZE', flash.size)),
                           Container(width: 1, height: 32, color: const Color(0xFF333737)),
-                          _buildSpecItem('DEPOSIT', '\$${flash.deposit}', valueColor: const Color(0xFFEEC200)),
+                          Expanded(child: _buildSpecItem('DEPOSIT', '\$${flash.deposit}', valueColor: const Color(0xFFEEC200))),
                           Container(width: 1, height: 32, color: const Color(0xFF333737)),
-                          _buildSpecItem('EST. TIME', flash.estimatedTime),
+                          Expanded(child: _buildSpecItem('EST. TIME', flash.estimatedTime)),
                         ],
                       ),
                     ),
@@ -264,10 +267,15 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
 
                     // Artist Info Tile
                     if (artist != null) ...[
-                      GestureDetector(
-                        onTap: () => Navigator.pop(context),
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
+                      Semantics(
+                        button: true,
+                        label: 'View artist ${artist.name}',
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => Navigator.pop(context),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: const Color(0xFF1B1E1E),
                             borderRadius: BorderRadius.circular(14),
@@ -329,6 +337,7 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
                             ],
                           ),
                         ),
+                      ),
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -403,28 +412,37 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
   }
 
   Widget _buildSpecItem(String label, String value, {Color valueColor = const Color(0xFFF9FAFA)}) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            color: const Color(0xFF919696),
-            fontSize: 9,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.5,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(
+              color: const Color(0xFF919696),
+              fontSize: 9,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.5,
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: GoogleFonts.plusJakartaSans(
-            color: valueColor,
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
+          const SizedBox(height: 4),
+          Text(
+            value,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(
+              color: valueColor,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

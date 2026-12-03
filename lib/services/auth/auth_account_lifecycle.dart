@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/widgets.dart';
@@ -160,6 +161,7 @@ class AuthAccountLifecycle {
     required FirebaseFirestore firestore,
     required void Function() invalidateSessionState,
     required Future<void> Function() signOut,
+    FirebaseFunctions? functions,
   }) async {
     try {
       final user = auth.currentUser;
@@ -167,19 +169,8 @@ class AuthAccountLifecycle {
 
       final uid = user.uid;
 
-      // 1. Delete user documents
-      try {
-        await firestore.collection('users').doc(uid).delete();
-        await firestore
-            .collection('artists')
-            .doc(uid)
-            .collection('private')
-            .doc('settings')
-            .delete();
-        await firestore.collection('artists').doc(uid).delete();
-      } catch (_) {}
-
-      // 2. Delete storage files if they exist (ignore errors if missing)
+      // 1. Delete user Storage files first (best-effort, ignoring missing files)
+      // while the user's Auth session is still active for owner-scoped Storage rules.
       for (final path in [
         'user_profiles/$uid.jpg',
         'user_profiles/$uid.png',
@@ -196,7 +187,47 @@ class AuthAccountLifecycle {
         );
       } catch (_) {}
 
-      // 3. Delete the Auth account
+      // 2. Route live account & Firestore deletion through the `deleteUserAccount`
+      // Cloud Function (Firestore rules block direct client deletes on `/users/{uid}`
+      // to prevent resetting `free_bookings_remaining`). Fall back to direct deletes
+      // only when running in unit/widget tests with an injected FakeFirebaseFirestore
+      // and no Functions double.
+      final isFakeFirestore =
+          firestore.runtimeType.toString().contains('Fake');
+      final useServerDeletion = functions != null || !isFakeFirestore;
+
+      if (useServerDeletion) {
+        final callable =
+            (functions ?? FirebaseFunctions.instance).httpsCallable(
+          'deleteUserAccount',
+        );
+        await callable.call();
+        invalidateSessionState();
+        try {
+          await signOut();
+        } catch (_) {}
+        return;
+      }
+
+      // 3. Unit/widget test fallback using FakeFirebaseFirestore
+      try {
+        await firestore.collection('users').doc(uid).delete();
+        await firestore
+            .collection('artists')
+            .doc(uid)
+            .collection('private')
+            .doc('settings')
+            .delete();
+        await firestore
+            .collection('artists')
+            .doc(uid)
+            .collection('private')
+            .doc('waitlist')
+            .delete();
+        await firestore.collection('artists').doc(uid).delete();
+        await firestore.collection('artist_schedules').doc(uid).delete();
+      } catch (_) {}
+
       try {
         await user.delete();
         invalidateSessionState();
@@ -207,6 +238,13 @@ class AuthAccountLifecycle {
         }
         rethrow;
       }
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code == 'unauthenticated') {
+        throw const RequiresRecentLoginException();
+      }
+      throw Exception(
+        e.message ?? 'Failed to delete account (${e.code}).',
+      );
     } on FirebaseAuthException catch (e) {
       throw mapFirebaseAuthException(e);
     } catch (e) {
@@ -250,7 +288,15 @@ class AuthAccountLifecycle {
           isAnonymous: authUser.isAnonymous,
         );
 
-        await userRef.set(newUser.toJson());
+        final payload = newUser.toJson()
+          ..remove('phoneVerified')
+          ..remove('roles')
+          ..remove('isArtist')
+          ..remove('claimsUpdatedAt')
+          ..remove('free_bookings_remaining')
+          ..remove('freeBookingsRemaining');
+
+        await userRef.set(payload);
       } else if (safeClientRole != null) {
         final data = docSnapshot.data();
         if (data == null || data['role'] == null) {

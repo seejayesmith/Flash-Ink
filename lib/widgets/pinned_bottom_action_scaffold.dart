@@ -150,7 +150,7 @@ class PinnedBottomActionScaffold extends StatelessWidget {
     final isIOS = Theme.of(context).platform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.iOS;
     final isAccessoryToolbarVisible = isIOS && keyboardInset > 0;
-    const accessoryToolbarHeight = 44.0;
+    const accessoryToolbarHeight = 48.0;
 
     final basePadding = contentPadding ??
         const EdgeInsets.symmetric(horizontal: AppSpacing.screenGutter);
@@ -280,7 +280,7 @@ class PinnedBottomActionScaffold extends StatelessWidget {
 
   Widget _buildKeyboardAccessoryToolbar(BuildContext context) {
     return Container(
-      height: 44.0,
+      height: 48.0,
       decoration: const BoxDecoration(
         color: Color(0xFF1E2121),
         border: Border(
@@ -298,8 +298,8 @@ class PinnedBottomActionScaffold extends StatelessWidget {
             key: const Key('scaffold_collapse_keyboard_button'),
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              minimumSize: const Size(48, 48),
+              tapTargetSize: MaterialTapTargetSize.padded,
             ),
             onPressed: () {
               FocusManager.instance.primaryFocus?.unfocus();

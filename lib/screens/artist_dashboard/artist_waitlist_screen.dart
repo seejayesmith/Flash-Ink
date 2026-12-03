@@ -275,6 +275,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
       child: Row(
         children: [
           IconButton(
+            tooltip: 'Back',
             onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
             icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
           ),
@@ -617,7 +618,10 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                   fontSize: 12.5,
                 ),
                 prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF8C9191), size: 18),
+                filled: false,
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               ),
             ),
@@ -670,26 +674,47 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
           final isSelected = _selectedFilter == label;
 
           return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: InkWell(
-              onTap: () => setState(() => _selectedFilter = label),
-              borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF1A1D1D),
-                  borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                  border: Border.all(
-                    color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF282C2C),
-                  ),
-                ),
-                child: Text(
-                  '$label ($count)',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: isSelected ? const Color(0xFF121414) : const Color(0xFFC7CDCD),
-                    fontSize: 11.5,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+            padding: const EdgeInsets.only(right: 6),
+            child: Semantics(
+              button: true,
+              selected: isSelected,
+              label: '$label, $count',
+              child: InkWell(
+                onTap: () => setState(() => _selectedFilter = label),
+                borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  child: Center(
+                    widthFactor: 1.0,
+                    heightFactor: 1.0,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? const Color(0xFFEEC200)
+                            : const Color(0xFF1A1D1D),
+                        borderRadius:
+                            BorderRadius.circular(AppRadius.radiusFull),
+                        border: Border.all(
+                          color: isSelected
+                              ? const Color(0xFFEEC200)
+                              : const Color(0xFF282C2C),
+                        ),
+                      ),
+                      child: Text(
+                        '$label ($count)',
+                        style: GoogleFonts.plusJakartaSans(
+                          color: isSelected
+                              ? const Color(0xFF121414)
+                              : const Color(0xFFC7CDCD),
+                          fontSize: 11.5,
+                          fontWeight:
+                              isSelected ? FontWeight.w800 : FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -713,11 +738,14 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
           width: 1.2,
         ),
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _openAddSheet(entry: entry),
-          borderRadius: BorderRadius.circular(AppRadius.radiusLg),
+      child: Semantics(
+        button: true,
+        label: '${entry.clientName}, ${entry.status.label}, edit waitlist entry',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => _openAddSheet(entry: entry),
+            borderRadius: BorderRadius.circular(AppRadius.radiusLg),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -778,7 +806,9 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                             ],
                           ),
                           const SizedBox(height: 3),
-                          Row(
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
                             children: [
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -795,7 +825,6 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 6),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
@@ -843,12 +872,10 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 4),
                     IconButton(
+                      tooltip: 'More actions',
                       icon: const Icon(Icons.more_vert_rounded, color: Color(0xFF8C9191), size: 18),
                       onPressed: () => _showEntryActions(entry),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
                     ),
                   ],
                 ),
@@ -983,7 +1010,8 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   Widget _buildDetailIconText(IconData icon, String text) {

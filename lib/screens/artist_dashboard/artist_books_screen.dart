@@ -18,6 +18,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/adaptive_glass_container.dart';
+import '../../widgets/app_underlined_field.dart';
 import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/flash_switch.dart';
 import '../../widgets/artist_top_bar.dart';
@@ -444,14 +445,13 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                               children: [
                                 IconButton(
                                   key: const Key('range_calendar_prev_month'),
+                                  tooltip: 'Previous month',
                                   icon: Icon(
                                     Icons.chevron_left,
                                     color: canGoPrevMonth
                                         ? Colors.white
                                         : const Color(0xFF424747),
                                   ),
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
                                   onPressed: canGoPrevMonth
                                       ? () => setModalState(() {
                                             displayMonth = DateTime(
@@ -462,24 +462,28 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                                           })
                                       : null,
                                 ),
-                                Text(
-                                  '${monthNames[displayMonth.month - 1]} ${displayMonth.year}',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    color: Colors.white,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      '${monthNames[displayMonth.month - 1]} ${displayMonth.year}',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        color: Colors.white,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 IconButton(
                                   key: const Key('range_calendar_next_month'),
+                                  tooltip: 'Next month',
                                   icon: Icon(
                                     Icons.chevron_right,
                                     color: canGoNextMonth
                                         ? Colors.white
                                         : const Color(0xFF424747),
                                   ),
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
                                   onPressed: canGoNextMonth
                                       ? () => setModalState(() {
                                             displayMonth = DateTime(
@@ -494,11 +498,9 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                             ),
                             const SizedBox(height: 12),
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceAround,
                               children: weekdays
                                   .map(
-                                    (d) => SizedBox(
-                                      width: 34,
+                                    (d) => Expanded(
                                       child: Center(
                                         child: Text(
                                           d,
@@ -513,24 +515,21 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                                   )
                                   .toList(),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 6),
                             Column(
                               children: List.generate(rowCount, (rowIndex) {
                                 return Padding(
                                   padding:
-                                      const EdgeInsets.symmetric(vertical: 3),
+                                      const EdgeInsets.symmetric(vertical: 1),
                                   child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceAround,
                                     children: List.generate(7, (colIndex) {
                                       final dayNum = rowIndex * 7 +
                                           colIndex -
                                           firstWeekday +
                                           1;
                                       if (dayNum < 1 || dayNum > daysInMonth) {
-                                        return const SizedBox(
-                                          width: 36,
-                                          height: 36,
+                                        return const Expanded(
+                                          child: SizedBox(height: 48),
                                         );
                                       }
                                       final cellDate = DateTime(
@@ -549,57 +548,84 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                                           cellDate.isAfter(rangeStart) &&
                                           cellDate.isBefore(rangeEnd!);
                                       final isToday = cellDate == today;
+                                      final monthLabel =
+                                          monthNames[displayMonth.month - 1];
 
-                                      return GestureDetector(
-                                        key: Key('range_calendar_day_$dayNum'),
-                                        onTap: isDisabled
-                                            ? null
-                                            : () => handleDayTap(cellDate),
-                                        child: Container(
-                                          width: 36,
-                                          height: 36,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: isEndpoint
-                                                ? AppTheme.gold
-                                                : (isInRange
-                                                    ? AppTheme.gold
-                                                        .withValues(alpha: 0.18)
-                                                    : Colors.transparent),
-                                            border: isEndpoint
-                                                ? Border.all(
-                                                    color: AppTheme.gold,
-                                                    width: 1.5,
-                                                  )
-                                                : (isToday
-                                                    ? Border.all(
-                                                        color: const Color(
-                                                          0xFF4D5252,
-                                                        ),
-                                                        width: 1,
-                                                      )
-                                                    : null),
-                                          ),
-                                          child: Center(
-                                            child: Text(
-                                              '$dayNum',
-                                              style:
-                                                  GoogleFonts.plusJakartaSans(
-                                                color: isEndpoint
-                                                    ? AppTheme.onyxBackground
-                                                    : (isDisabled
-                                                        ? const Color(
-                                                            0xFF424747,
-                                                          )
+                                      return Expanded(
+                                        child: Semantics(
+                                          button: true,
+                                          selected: isEndpoint || isInRange,
+                                          enabled: !isDisabled,
+                                          label:
+                                              '$monthLabel $dayNum, ${displayMonth.year}${isDisabled ? ', unavailable' : ''}',
+                                          child: GestureDetector(
+                                            key: Key(
+                                                'range_calendar_day_$dayNum'),
+                                            behavior: HitTestBehavior.opaque,
+                                            onTap: isDisabled
+                                                ? null
+                                                : () => handleDayTap(cellDate),
+                                            child: SizedBox(
+                                              height: 48,
+                                              child: Center(
+                                                child: Container(
+                                                  width: 36,
+                                                  height: 36,
+                                                  decoration: BoxDecoration(
+                                                    shape: BoxShape.circle,
+                                                    color: isEndpoint
+                                                        ? AppTheme.gold
                                                         : (isInRange
                                                             ? AppTheme.gold
-                                                            : Colors.white)),
-                                                fontSize: 13,
-                                                fontWeight: isEndpoint
-                                                    ? FontWeight.bold
-                                                    : (isInRange
-                                                        ? FontWeight.w600
-                                                        : FontWeight.w500),
+                                                                .withValues(
+                                                                    alpha: 0.18)
+                                                            : Colors
+                                                                .transparent),
+                                                    border: isEndpoint
+                                                        ? Border.all(
+                                                            color:
+                                                                AppTheme.gold,
+                                                            width: 1.5,
+                                                          )
+                                                        : (isToday
+                                                            ? Border.all(
+                                                                color:
+                                                                    const Color(
+                                                                  0xFF4D5252,
+                                                                ),
+                                                                width: 1,
+                                                              )
+                                                            : null),
+                                                  ),
+                                                  child: Center(
+                                                    child: Text(
+                                                      '$dayNum',
+                                                      style: GoogleFonts
+                                                          .plusJakartaSans(
+                                                        color: isEndpoint
+                                                            ? AppTheme
+                                                                .onyxBackground
+                                                            : (isDisabled
+                                                                ? const Color(
+                                                                    0xFF424747,
+                                                                  )
+                                                                : (isInRange
+                                                                    ? AppTheme
+                                                                        .gold
+                                                                    : Colors
+                                                                        .white)),
+                                                        fontSize: 13,
+                                                        fontWeight: isEndpoint
+                                                            ? FontWeight.bold
+                                                            : (isInRange
+                                                                ? FontWeight
+                                                                    .w600
+                                                                : FontWeight
+                                                                    .w500),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -895,6 +921,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
     return ArtistTopBar(
       leadingWidget: canGoBack
           ? IconButton(
+              tooltip: 'Back',
               icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
               onPressed: () {
                 if (widget.onBack != null) {
@@ -1385,8 +1412,8 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
           Row(
             children: [
               Expanded(
-                child: SizedBox(
-                  height: 38,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
                   child: ElevatedButton.icon(
                     onPressed: () {
                       Navigator.push(
@@ -1406,7 +1433,11 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                       elevation: 0,
                       textStyle: GoogleFonts.plusJakartaSans(
                         fontSize: 12,
@@ -1418,8 +1449,8 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
               ),
               const SizedBox(width: 8),
               SizedBox(
-                height: 38,
-                width: 38,
+                height: 48,
+                width: 48,
                 child: IconButton(
                   onPressed: () {
                     AddWaitlistEntrySheet.show(
@@ -1428,10 +1459,10 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                     );
                   },
                   tooltip: 'Add Contact',
-                  padding: EdgeInsets.zero,
                   icon: const Icon(Icons.person_add_alt_1_rounded, color: Color(0xFFEEC200), size: 18),
                   style: IconButton.styleFrom(
                     backgroundColor: const Color(0xFF262A2A),
+                    minimumSize: const Size(48, 48),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -1569,49 +1600,59 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
           ),
           const SizedBox(height: 14),
           if (!_hasBookingWindow)
-            GestureDetector(
-              key: const Key('booking_window_unlimited_banner'),
-              onTap: () {
-                setState(() => _hasBookingWindow = true);
-                _pickDateRange();
-              },
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF161818),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF2C2F30)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.all_inclusive_rounded,
-                      color: AppTheme.gold,
-                      size: 18,
+            Semantics(
+              button: true,
+              label: isDropActive
+                  ? 'Book Drop dates active, Set Dates'
+                  : 'Always open unless blocked in Calendar, Set Dates',
+              child: GestureDetector(
+                key: const Key('booking_window_unlimited_banner'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  setState(() => _hasBookingWindow = true);
+                  _pickDateRange();
+                },
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF161818),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFF2C2F30)),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        isDropActive
-                            ? 'Book Drop dates active • Always open resumes after drop'
-                            : 'Always open unless blocked in Calendar',
-                        style: AppTypography.bodySmallBold.copyWith(
-                          color: AppTheme.textPrimary,
-                          fontSize: 12.5,
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.all_inclusive_rounded,
+                          color: AppTheme.gold,
+                          size: 18,
                         ),
-                      ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            isDropActive
+                                ? 'Book Drop dates active • Always open resumes after drop'
+                                : 'Always open unless blocked in Calendar',
+                            style: AppTypography.bodySmallBold.copyWith(
+                              color: AppTheme.textPrimary,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Set Dates',
+                          style: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.gold,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Set Dates',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: AppTheme.gold,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             )
@@ -1619,39 +1660,47 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
             Row(
               children: [
                 Expanded(
-                  child: GestureDetector(
-                    onTap: _pickDateRange,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF161818),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFF2C2F30)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'OPEN DATE',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: const Color(0xFF8C9191),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                            ),
+                  child: Semantics(
+                    button: true,
+                    label: 'Open date, ${_formatDate(_windowStart)}',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _pickDateRange,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _formatDate(_windowStart),
-                            style: GoogleFonts.plusJakartaSans(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF161818),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFF2C2F30)),
                           ),
-                        ],
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'OPEN DATE',
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: const Color(0xFF8C9191),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _formatDate(_windowStart),
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1665,70 +1714,91 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                   ),
                 ),
                 Expanded(
-                  child: GestureDetector(
-                    onTap: _pickDateRange,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF161818),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFF2C2F30)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'CLOSE DATE',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: const Color(0xFF8C9191),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                            ),
+                  child: Semantics(
+                    button: true,
+                    label: 'Close date, ${_formatDate(_windowEnd)}',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _pickDateRange,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _formatDate(_windowEnd),
-                            style: GoogleFonts.plusJakartaSans(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF161818),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFF2C2F30)),
                           ),
-                        ],
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'CLOSE DATE',
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: const Color(0xFF8C9191),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _formatDate(_windowEnd),
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 4),
             Align(
               alignment: Alignment.centerRight,
-              child: GestureDetector(
-                key: const Key('booking_window_picker_button'),
-                onTap: _pickDateRange,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.edit_calendar_outlined,
-                      color: AppTheme.gold,
-                      size: 15,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Edit Range',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: AppTheme.gold,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
+              child: Semantics(
+                button: true,
+                label: 'Edit booking window date range',
+                child: GestureDetector(
+                  key: const Key('booking_window_picker_button'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _pickDateRange,
+                  child: ConstrainedBox(
+                    constraints:
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
+                    child: Center(
+                      widthFactor: 1.0,
+                      heightFactor: 1.0,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.edit_calendar_outlined,
+                            color: AppTheme.gold,
+                            size: 15,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Edit Range',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: AppTheme.gold,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -1851,36 +1921,55 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
 
               return Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2.5),
-                  child: GestureDetector(
-                    key: Key('working_day_$dayVal'),
-                    onTap: () {
-                      setState(() {
-                        if (isSelected) {
-                          if (_workingDays.length > 1) {
-                            _workingDays.remove(dayVal);
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Semantics(
+                    button: true,
+                    selected: isSelected,
+                    label: '$dayLabel working day',
+                    child: GestureDetector(
+                      key: Key('working_day_$dayVal'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        setState(() {
+                          if (isSelected) {
+                            if (_workingDays.length > 1) {
+                              _workingDays.remove(dayVal);
+                            }
+                          } else {
+                            _workingDays.add(dayVal);
                           }
-                        } else {
-                          _workingDays.add(dayVal);
-                        }
-                      });
-                    },
-                    child: Container(
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF161818),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF2C2F30),
-                        ),
-                      ),
-                      child: Text(
-                        dayLabel,
-                        style: GoogleFonts.plusJakartaSans(
-                          color: isSelected ? const Color(0xFF121414) : const Color(0xFF8C9191),
-                          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                          fontSize: 12,
+                        });
+                      },
+                      child: SizedBox(
+                        height: 48,
+                        child: Center(
+                          child: Container(
+                            height: 44,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? const Color(0xFFEEC200)
+                                  : const Color(0xFF161818),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isSelected
+                                    ? const Color(0xFFEEC200)
+                                    : const Color(0xFF2C2F30),
+                              ),
+                            ),
+                            child: Text(
+                              dayLabel,
+                              style: GoogleFonts.plusJakartaSans(
+                                color: isSelected
+                                    ? const Color(0xFF121414)
+                                    : const Color(0xFF8C9191),
+                                fontWeight: isSelected
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -1889,63 +1978,74 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
               );
             }).toList(),
           ),
-          const SizedBox(height: 14),
-          GestureDetector(
-            key: const Key('books_manage_days_off_link'),
-            onTap: _navigateToCalendar,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFF161818),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF2C2F30)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.event_busy_outlined,
-                    size: 16,
-                    color: Color(0xFFEEC200),
+          const SizedBox(height: 12),
+          Semantics(
+            button: true,
+            label: 'Block specific dates in Calendar',
+            child: GestureDetector(
+              key: const Key('books_manage_days_off_link'),
+              behavior: HitTestBehavior.opaque,
+              onTap: _navigateToCalendar,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF161818),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFF2C2F30)),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Block specific dates in Calendar',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: const Color(0xFFCCCCCC),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.event_busy_outlined,
+                        size: 16,
+                        color: Color(0xFFEEC200),
                       ),
-                    ),
-                  ),
-                  if (blockedCount > 0 || openedCount > 0) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEEC200).withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        [
-                          if (blockedCount > 0) '$blockedCount off',
-                          if (openedCount > 0) '$openedCount open',
-                        ].join(' · '),
-                        style: GoogleFonts.plusJakartaSans(
-                          color: const Color(0xFFEEC200),
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Block specific dates in Calendar',
+                          style: GoogleFonts.plusJakartaSans(
+                            color: const Color(0xFFCCCCCC),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                  const SizedBox(width: 4),
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 15,
-                    color: Color(0xFFEEC200),
+                      if (blockedCount > 0 || openedCount > 0) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEEC200)
+                                .withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            [
+                              if (blockedCount > 0) '$blockedCount off',
+                              if (openedCount > 0) '$openedCount open',
+                            ].join(' · '),
+                            style: GoogleFonts.plusJakartaSans(
+                              color: const Color(0xFFEEC200),
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 15,
+                        color: Color(0xFFEEC200),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -1960,24 +2060,44 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
     required bool isSelected,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      key: key,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF161818),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF2C2F30),
-          ),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            color: isSelected ? const Color(0xFF121414) : const Color(0xFF8C9191),
-            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-            fontSize: 12,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: GestureDetector(
+        key: key,
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? const Color(0xFFEEC200)
+                    : const Color(0xFF161818),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isSelected
+                      ? const Color(0xFFEEC200)
+                      : const Color(0xFF2C2F30),
+                ),
+              ),
+              child: Text(
+                label,
+                style: GoogleFonts.plusJakartaSans(
+                  color: isSelected
+                      ? const Color(0xFF121414)
+                      : const Color(0xFF8C9191),
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  fontSize: 12,
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -2183,74 +2303,92 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
           Row(
             children: [
               Expanded(
-                child: GestureDetector(
-                  key: const Key('books_start_time_button'),
-                  onTap: () => _pickTime(isStart: true),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF161818),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFF2C2F30)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'START TIME',
-                          style: GoogleFonts.plusJakartaSans(
-                            color: const Color(0xFF8C9191),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
+                child: Semantics(
+                  button: true,
+                  label: 'Start time, ${_formatTime(_startTime)}',
+                  child: GestureDetector(
+                    key: const Key('books_start_time_button'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _pickTime(isStart: true),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF161818),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFF2C2F30)),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _formatTime(_startTime),
-                          style: GoogleFonts.plusJakartaSans(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'START TIME',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: const Color(0xFF8C9191),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _formatTime(_startTime),
+                              style: GoogleFonts.plusJakartaSans(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: GestureDetector(
-                  key: const Key('books_end_time_button'),
-                  onTap: () => _pickTime(isStart: false),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF161818),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFF2C2F30)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'END TIME',
-                          style: GoogleFonts.plusJakartaSans(
-                            color: const Color(0xFF8C9191),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
+                child: Semantics(
+                  button: true,
+                  label: 'End time, ${_formatTime(_endTime)}',
+                  child: GestureDetector(
+                    key: const Key('books_end_time_button'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _pickTime(isStart: false),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF161818),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFF2C2F30)),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _formatTime(_endTime),
-                          style: GoogleFonts.plusJakartaSans(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'END TIME',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: const Color(0xFF8C9191),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _formatTime(_endTime),
+                              style: GoogleFonts.plusJakartaSans(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -2275,6 +2413,8 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
               return ChoiceChip(
                 label: Text(label),
                 selected: isSel,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 6),
                 onSelected: (selected) {
                   if (selected) setState(() => _slotDurationMinutes = mins);
                 },
@@ -2311,6 +2451,8 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
               return ChoiceChip(
                 label: Text('${mins}m'),
                 selected: isSel,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 6),
                 onSelected: (selected) {
                   if (selected) setState(() => _bufferMinutes = mins);
                 },
@@ -2333,37 +2475,46 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
           const SizedBox(height: 16),
           const Divider(color: AppTheme.darkBorder, height: 1),
           const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          MergeSemantics(
+            child: InkWell(
+              onTap: () => setState(() => _preventDeadGaps = !_preventDeadGaps),
+              borderRadius: BorderRadius.circular(10),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Text(
-                      'Prevent awkward schedule gaps',
-                      style: AppTypography.bodySmallBold.copyWith(
-                        color: AppTheme.textPrimary,
-                        fontSize: 13.5,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Prevent awkward schedule gaps',
+                            style: AppTypography.bodySmallBold.copyWith(
+                              color: AppTheme.textPrimary,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Hides flash start times that strand unusable holes between sessions',
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppTheme.navInactive,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Hides flash start times that strand unusable holes between sessions',
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppTheme.navInactive,
-                      ),
+                    const SizedBox(width: 12),
+                    FlashSwitch(
+                      key: const Key('prevent_dead_gaps_switch'),
+                      value: _preventDeadGaps,
+                      onChanged: (val) => setState(() => _preventDeadGaps = val),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              FlashSwitch(
-                key: const Key('prevent_dead_gaps_switch'),
-                value: _preventDeadGaps,
-                onChanged: (val) => setState(() => _preventDeadGaps = val),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 14),
           Row(
@@ -2391,37 +2542,39 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppTheme.onyxSurface,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.darkBorder),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<int>(
-                    key: const Key('min_bookable_session_dropdown'),
-                    value: _minBookableSessionMinutes,
-                    isDense: true,
-                    dropdownColor: AppTheme.onyxContainer,
-                    iconEnabledColor: AppTheme.gold,
-                    style: AppTypography.bodySmallBold.copyWith(
-                      color: AppTheme.textPrimary,
-                      fontSize: 13,
+              Semantics(
+                label: 'Minimum bookable session',
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.onyxSurface,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppTheme.darkBorder),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      key: const Key('min_bookable_session_dropdown'),
+                      value: _minBookableSessionMinutes,
+                      dropdownColor: AppTheme.onyxContainer,
+                      iconEnabledColor: AppTheme.gold,
+                      style: AppTypography.bodySmallBold.copyWith(
+                        color: AppTheme.textPrimary,
+                        fontSize: 13,
+                      ),
+                      items: const [60, 90, 120]
+                          .map(
+                            (mins) => DropdownMenuItem<int>(
+                              value: mins,
+                              child: Text('$mins min'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() => _minBookableSessionMinutes = val);
+                        }
+                      },
                     ),
-                    items: const [60, 90, 120]
-                        .map(
-                          (mins) => DropdownMenuItem<int>(
-                            value: mins,
-                            child: Text('$mins min'),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => _minBookableSessionMinutes = val);
-                      }
-                    },
                   ),
                 ),
               ),
@@ -2523,41 +2676,41 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.onyxContainer,
-                        borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                        border: Border.all(color: const Color(0xFF2C2F30)),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          key: const Key('touch_up_duration_dropdown'),
-                          isExpanded: true,
-                          isDense: true,
-                          value: _touchUpDurationMinutes,
-                          dropdownColor: AppTheme.onyxContainer,
-                          iconEnabledColor: AppTheme.gold,
-                          style: AppTypography.bodySmallBold.copyWith(
-                            color: AppTheme.textPrimary,
-                            fontSize: 13,
+                    Semantics(
+                      label: 'Touch-up session duration',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          color: AppTheme.onyxContainer,
+                          borderRadius:
+                              BorderRadius.circular(AppRadius.radiusSm),
+                          border: Border.all(color: const Color(0xFF2C2F30)),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<int>(
+                            key: const Key('touch_up_duration_dropdown'),
+                            isExpanded: true,
+                            value: _touchUpDurationMinutes,
+                            dropdownColor: AppTheme.onyxContainer,
+                            iconEnabledColor: AppTheme.gold,
+                            style: AppTypography.bodySmallBold.copyWith(
+                              color: AppTheme.textPrimary,
+                              fontSize: 13,
+                            ),
+                            items: const [15, 30, 45, 60, 90, 120]
+                                .map(
+                                  (mins) => DropdownMenuItem<int>(
+                                    value: mins,
+                                    child: Text('$mins min'),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (val) {
+                              if (val != null) {
+                                setState(() => _touchUpDurationMinutes = val);
+                              }
+                            },
                           ),
-                          items: const [15, 30, 45, 60, 90, 120]
-                              .map(
-                                (mins) => DropdownMenuItem<int>(
-                                  value: mins,
-                                  child: Text('$mins min'),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() => _touchUpDurationMinutes = val);
-                            }
-                          },
                         ),
                       ),
                     ),
@@ -2578,22 +2731,21 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.onyxContainer,
-                        borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                        border: Border.all(color: const Color(0xFF2C2F30)),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          key: const Key('touch_up_buffer_dropdown'),
-                          isExpanded: true,
-                          isDense: true,
-                          value: _touchUpBufferMinutes,
+                    Semantics(
+                      label: 'Touch-up cleanup buffer',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          color: AppTheme.onyxContainer,
+                          borderRadius:
+                              BorderRadius.circular(AppRadius.radiusSm),
+                          border: Border.all(color: const Color(0xFF2C2F30)),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<int>(
+                            key: const Key('touch_up_buffer_dropdown'),
+                            isExpanded: true,
+                            value: _touchUpBufferMinutes,
                           dropdownColor: AppTheme.onyxContainer,
                           iconEnabledColor: AppTheme.gold,
                           style: AppTypography.bodySmallBold.copyWith(
@@ -2616,7 +2768,8 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                         ),
                       ),
                     ),
-                  ],
+                  ),
+                ],
                 ),
               ),
             ],
@@ -2649,37 +2802,39 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppTheme.onyxContainer,
-                  borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                  border: Border.all(color: const Color(0xFF2C2F30)),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<int>(
-                    key: const Key('touch_up_window_dropdown'),
-                    isDense: true,
-                    value: _touchUpWindowMonths,
-                    dropdownColor: AppTheme.onyxContainer,
-                    iconEnabledColor: AppTheme.gold,
-                    style: AppTypography.bodySmallBold.copyWith(
-                      color: AppTheme.textPrimary,
-                      fontSize: 13,
+              Semantics(
+                label: 'Self-booking window',
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.onyxContainer,
+                    borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+                    border: Border.all(color: const Color(0xFF2C2F30)),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      key: const Key('touch_up_window_dropdown'),
+                      value: _touchUpWindowMonths,
+                      dropdownColor: AppTheme.onyxContainer,
+                      iconEnabledColor: AppTheme.gold,
+                      style: AppTypography.bodySmallBold.copyWith(
+                        color: AppTheme.textPrimary,
+                        fontSize: 13,
+                      ),
+                      items: const [3, 6, 12]
+                          .map(
+                            (months) => DropdownMenuItem<int>(
+                              value: months,
+                              child: Text('$months months'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() => _touchUpWindowMonths = val);
+                        }
+                      },
                     ),
-                    items: const [3, 6, 12]
-                        .map(
-                          (months) => DropdownMenuItem<int>(
-                            value: months,
-                            child: Text('$months months'),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => _touchUpWindowMonths = val);
-                      }
-                    },
                   ),
                 ),
               ),
@@ -2700,31 +2855,45 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
           Row(
             children: [
               Expanded(
-                child: GestureDetector(
-                  key: const Key('touch_up_pricing_free'),
-                  onTap: () => setState(() => _touchUpFeeDollars = 0),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      color: !isPaidTouchUp
-                          ? const Color(0xFFEEC200)
-                          : AppTheme.onyxContainer,
-                      borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                      border: Border.all(
-                        color: !isPaidTouchUp
-                            ? const Color(0xFFEEC200)
-                            : const Color(0xFF2C2F30),
-                      ),
-                    ),
-                    child: Center(
-                      child: Text(
-                        'Free (\$0)',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: !isPaidTouchUp
-                              ? const Color(0xFF121414)
-                              : Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                child: Semantics(
+                  button: true,
+                  selected: !isPaidTouchUp,
+                  label: 'Free touch-up pricing, \$0',
+                  child: GestureDetector(
+                    key: const Key('touch_up_pricing_free'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _touchUpFeeDollars = 0),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Center(
+                        heightFactor: 1.0,
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: !isPaidTouchUp
+                                ? const Color(0xFFEEC200)
+                                : AppTheme.onyxContainer,
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.radiusSm),
+                            border: Border.all(
+                              color: !isPaidTouchUp
+                                  ? const Color(0xFFEEC200)
+                                  : const Color(0xFF2C2F30),
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'Free (\$0)',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: !isPaidTouchUp
+                                    ? const Color(0xFF121414)
+                                    : Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -2733,35 +2902,49 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: GestureDetector(
-                  key: const Key('touch_up_pricing_paid'),
-                  onTap: () => setState(() {
-                    if (_touchUpFeeDollars <= 0) {
-                      _touchUpFeeDollars = 30;
-                    }
-                  }),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      color: isPaidTouchUp
-                          ? const Color(0xFFEEC200)
-                          : AppTheme.onyxContainer,
-                      borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                      border: Border.all(
-                        color: isPaidTouchUp
-                            ? const Color(0xFFEEC200)
-                            : const Color(0xFF2C2F30),
-                      ),
-                    ),
-                    child: Center(
-                      child: Text(
-                        'Flat Fee / Deposit',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: isPaidTouchUp
-                              ? const Color(0xFF121414)
-                              : Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                child: Semantics(
+                  button: true,
+                  selected: isPaidTouchUp,
+                  label: 'Flat fee or deposit touch-up pricing',
+                  child: GestureDetector(
+                    key: const Key('touch_up_pricing_paid'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() {
+                      if (_touchUpFeeDollars <= 0) {
+                        _touchUpFeeDollars = 30;
+                      }
+                    }),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Center(
+                        heightFactor: 1.0,
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: isPaidTouchUp
+                                ? const Color(0xFFEEC200)
+                                : AppTheme.onyxContainer,
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.radiusSm),
+                            border: Border.all(
+                              color: isPaidTouchUp
+                                  ? const Color(0xFFEEC200)
+                                  : const Color(0xFF2C2F30),
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'Flat Fee / Deposit',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: isPaidTouchUp
+                                    ? const Color(0xFF121414)
+                                    : Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -2771,39 +2954,55 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
             ],
           ),
           if (isPaidTouchUp) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 4,
+              runSpacing: 4,
               children: feePresets.map((amount) {
                 final isSelected = _touchUpFeeDollars == amount;
-                return GestureDetector(
-                  key: Key('touch_up_fee_$amount'),
-                  onTap: () => setState(() => _touchUpFeeDollars = amount),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? const Color(0xFFEEC200).withValues(alpha: 0.18)
-                          : AppTheme.onyxContainer,
-                      borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                      border: Border.all(
-                        color: isSelected
-                            ? const Color(0xFFEEC200)
-                            : const Color(0xFF2C2F30),
-                      ),
-                    ),
-                    child: Text(
-                      '\$$amount',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: isSelected
-                            ? const Color(0xFFEEC200)
-                            : Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
+                return Semantics(
+                  button: true,
+                  selected: isSelected,
+                  label: '\$$amount touch-up fee',
+                  child: GestureDetector(
+                    key: Key('touch_up_fee_$amount'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _touchUpFeeDollars = amount),
+                    child: ConstrainedBox(
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
+                      child: Center(
+                        widthFactor: 1.0,
+                        heightFactor: 1.0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? const Color(0xFFEEC200)
+                                    .withValues(alpha: 0.18)
+                                : AppTheme.onyxContainer,
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.radiusFull),
+                            border: Border.all(
+                              color: isSelected
+                                  ? const Color(0xFFEEC200)
+                                  : const Color(0xFF2C2F30),
+                            ),
+                          ),
+                          child: Text(
+                            '\$$amount',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: isSelected
+                                  ? const Color(0xFFEEC200)
+                                  : Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -2832,39 +3031,48 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
     required ValueChanged<bool> onChanged,
     Key? switchKey,
   }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        borderRadius: BorderRadius.circular(10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
               children: [
-                Text(
-                  title,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: GoogleFonts.plusJakartaSans(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: GoogleFonts.plusJakartaSans(
+                          color: const Color(0xFF8C9191),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFF8C9191),
-                    fontSize: 11,
-                  ),
+                FlashSwitch(
+                  key: switchKey,
+                  value: value,
+                  onChanged: onChanged,
                 ),
               ],
             ),
           ),
-          FlashSwitch(
-            key: switchKey,
-            value: value,
-            onChanged: onChanged,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -2881,36 +3089,11 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'STUDIO OR GUEST SPOT LOCATION',
-            style: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFF8C9191),
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.0,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
+          AppUnderlinedTextField(
             key: const Key('books_location_field'),
+            label: 'Studio or Guest Spot Location',
             controller: _locationController,
-            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-            style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 14),
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: const Color(0xFF161818),
-              hintText: 'e.g. OddMaree Studio • Portland, OR',
-              hintStyle: GoogleFonts.plusJakartaSans(color: const Color(0xFF6B7272), fontSize: 13),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFF2C2F30)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFFEEC200)),
-              ),
-            ),
+            hintText: 'e.g. OddMaree Studio • Portland, OR',
           ),
         ],
       ),

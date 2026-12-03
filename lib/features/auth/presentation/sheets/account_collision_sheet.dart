@@ -230,19 +230,17 @@ class AccountCollisionSheet extends ConsumerWidget {
                       AppGaps.gapMd,
 
                       // Visual link illustration between providers
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpacing.spaceSm,
+                        runSpacing: AppSpacing.spaceXs,
                         children: [
                           _buildProviderPill(formattedExisting),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.spaceSm,
-                            ),
-                            child: Icon(
-                              Icons.sync_alt_rounded,
-                              color: AppTheme.gold,
-                              size: 20,
-                            ),
+                          Icon(
+                            Icons.sync_alt_rounded,
+                            color: AppTheme.gold,
+                            size: 20,
                           ),
                           _buildProviderPill(formattedNew),
                         ],

@@ -445,31 +445,43 @@ class _ArtistProfileContentState extends ConsumerState<_ArtistProfileContent> {
           statusBarIconBrightness: Brightness.light,
           statusBarBrightness: Brightness.dark,
         ),
-        leadingWidth: AppSpacing.screenGutter + 44.0,
+        leadingWidth: AppSpacing.screenGutter + 48.0,
         leading: Padding(
-          padding: const EdgeInsets.only(left: AppSpacing.screenGutter),
+          padding: const EdgeInsets.only(left: AppSpacing.screenGutter - 2),
           child: Center(
             child: SizedBox(
-              width: 44,
-              height: 44,
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => Navigator.of(context).maybePop(),
-                  borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                  child: Ink(
-                    decoration: BoxDecoration(
-                      color: AppTheme.actionButtonBackground.withAlpha(160),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppTheme.actionButtonBorder,
-                        width: 0.8,
+              width: 48,
+              height: 48,
+              child: Tooltip(
+                message: 'Back',
+                child: Semantics(
+                  button: true,
+                  label: 'Back',
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).maybePop(),
+                      customBorder: const CircleBorder(),
+                      child: Center(
+                        child: Ink(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color:
+                                AppTheme.actionButtonBackground.withAlpha(160),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppTheme.actionButtonBorder,
+                              width: 0.8,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.arrow_back,
+                            color: AppTheme.textPrimary,
+                            size: 20,
+                          ),
+                        ),
                       ),
-                    ),
-                    child: const Icon(
-                      Icons.arrow_back,
-                      color: AppTheme.textPrimary,
-                      size: 20,
                     ),
                   ),
                 ),
@@ -759,34 +771,46 @@ class _ArtistProfileContentState extends ConsumerState<_ArtistProfileContent> {
     required ArtistShowcaseTab tab,
     required bool isSelected,
   }) {
-    return InkWell(
-      onTap: () => _onTabSelected(tab),
-      borderRadius: BorderRadius.circular(AppRadius.radiusXs),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(
-              top: AppSpacing.spaceXs,
-              bottom: 6.0,
-            ),
-            child: Text(
-              tab.label,
-              style: AppTypography.bodyMedBold.copyWith(
-                color: isSelected ? AppTheme.textPrimary : AppTheme.navInactive,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '${tab.label} tab',
+      child: InkWell(
+        onTap: () => _onTabSelected(tab),
+        borderRadius: BorderRadius.circular(AppRadius.radiusXs),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: AppSpacing.spaceXs,
+                  bottom: 6.0,
+                ),
+                child: Text(
+                  tab.label,
+                  style: AppTypography.bodyMedBold.copyWith(
+                    color:
+                        isSelected ? AppTheme.textPrimary : AppTheme.navInactive,
+                    fontWeight:
+                        isSelected ? FontWeight.bold : FontWeight.w500,
+                  ),
+                ),
               ),
-            ),
+              Container(
+                height: 2,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color:
+                      isSelected ? AppTheme.textPrimary : AppTheme.darkBorder,
+                  borderRadius: BorderRadius.circular(AppRadius.radiusXs),
+                ),
+              ),
+            ],
           ),
-          Container(
-            height: 2,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: isSelected ? AppTheme.textPrimary : AppTheme.darkBorder,
-              borderRadius: BorderRadius.circular(AppRadius.radiusXs),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -973,81 +997,88 @@ class _BannerSourceBottomSheet extends StatelessWidget {
                     final url = flashUrls[index];
                     final isCurrent = url == currentBannerUrl;
                     final isMostRecent = index == 0;
-                    return GestureDetector(
-                      key: Key('banner_flash_option_$index'),
-                      onTap: () => Navigator.pop(
-                        context,
-                        _BannerPickResult.fromFlash(url),
-                      ),
-                      child: Stack(
-                        children: [
-                          Container(
-                            width: 116,
-                            height: 82,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: isCurrent
-                                    ? AppTheme.gold
-                                    : const Color(0xFF333636),
-                                width: isCurrent ? 2.0 : 1.0,
-                              ),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: FlashImage(
-                                urlOrPath: url,
-                                width: 116,
-                                height: 82,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                          ),
-                          if (isMostRecent)
-                            Positioned(
-                              left: 6,
-                              bottom: 6,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
+                    return Semantics(
+                      button: true,
+                      selected: isCurrent,
+                      label:
+                          'Select banner image ${index + 1}${isMostRecent ? ', latest' : ''}',
+                      child: GestureDetector(
+                        key: Key('banner_flash_option_$index'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => Navigator.pop(
+                          context,
+                          _BannerPickResult.fromFlash(url),
+                        ),
+                        child: Stack(
+                          children: [
+                            Container(
+                              width: 116,
+                              height: 82,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: isCurrent
+                                      ? AppTheme.gold
+                                      : const Color(0xFF333636),
+                                  width: isCurrent ? 2.0 : 1.0,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withAlpha(190),
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(
-                                    color: AppTheme.gold.withAlpha(140),
-                                    width: 0.6,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: FlashImage(
+                                  urlOrPath: url,
+                                  width: 116,
+                                  height: 82,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                            if (isMostRecent)
+                              Positioned(
+                                left: 6,
+                                bottom: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withAlpha(190),
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(
+                                      color: AppTheme.gold.withAlpha(140),
+                                      width: 0.6,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'LATEST',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.gold,
+                                    ),
                                   ),
                                 ),
-                                child: Text(
-                                  'LATEST',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w800,
+                              ),
+                            if (isCurrent)
+                              Positioned(
+                                top: 6,
+                                right: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: const BoxDecoration(
                                     color: AppTheme.gold,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.check,
+                                    size: 12,
+                                    color: AppTheme.onyxBackground,
                                   ),
                                 ),
                               ),
-                            ),
-                          if (isCurrent)
-                            Positioned(
-                              top: 6,
-                              right: 6,
-                              child: Container(
-                                padding: const EdgeInsets.all(2),
-                                decoration: const BoxDecoration(
-                                  color: AppTheme.gold,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.check,
-                                  size: 12,
-                                  color: AppTheme.onyxBackground,
-                                ),
-                              ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     );
                   },
@@ -1117,63 +1148,67 @@ class _BannerSourceBottomSheet extends StatelessWidget {
     required VoidCallback onTap,
     Color iconColor = AppTheme.gold,
   }) {
-    return Material(
-      color: const Color(0xFF1F2222),
-      borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-      child: InkWell(
-        key: key,
-        onTap: onTap,
+    return Semantics(
+      button: true,
+      label: '$label, $subtitle',
+      child: Material(
+        color: const Color(0xFF1F2222),
         borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-            border: Border.all(
-              color: const Color(0xFF2D3131),
-              width: 1,
+        child: InkWell(
+          key: key,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+              border: Border.all(
+                color: const Color(0xFF2D3131),
+                width: 1,
+              ),
             ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: iconColor.withAlpha(25),
-                  borderRadius: BorderRadius.circular(10),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: iconColor.withAlpha(25),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, color: iconColor, size: 20),
                 ),
-                child: Icon(icon, color: iconColor, size: 20),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 12,
-                        color: const Color(0xFF919696),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          color: const Color(0xFF919696),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: Color(0xFF919696),
-                size: 20,
-              ),
-            ],
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Color(0xFF919696),
+                  size: 20,
+                ),
+              ],
+            ),
           ),
         ),
       ),

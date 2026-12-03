@@ -21,6 +21,9 @@ class FlashSwitch extends StatelessWidget {
   /// Optional drag start behavior.
   final DragStartBehavior dragStartBehavior;
 
+  /// Optional accessibility label for screen readers.
+  final String? semanticLabel;
+
   const FlashSwitch({
     super.key,
     required this.value,
@@ -28,16 +31,38 @@ class FlashSwitch extends StatelessWidget {
     this.activeColor,
     this.trackColor,
     this.dragStartBehavior = DragStartBehavior.start,
+    this.semanticLabel,
   });
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoSwitch(
-      value: value,
-      onChanged: onChanged,
-      activeTrackColor: activeColor ?? AppTheme.switchActive,
-      inactiveTrackColor: trackColor ?? AppTheme.switchInactive,
-      dragStartBehavior: dragStartBehavior,
+    return MergeSemantics(
+      child: Semantics(
+        label: semanticLabel,
+        toggled: value,
+        enabled: onChanged != null,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onChanged != null ? () => onChanged!(!value) : null,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: 48.0,
+              minHeight: 48.0,
+            ),
+            child: Center(
+              widthFactor: 1.0,
+              heightFactor: 1.0,
+              child: CupertinoSwitch(
+                value: value,
+                onChanged: onChanged,
+                activeTrackColor: activeColor ?? AppTheme.switchActive,
+                inactiveTrackColor: trackColor ?? AppTheme.switchInactive,
+                dragStartBehavior: dragStartBehavior,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

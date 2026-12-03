@@ -5,6 +5,7 @@ import '../theme/app_buttons.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_theme.dart';
 import 'adaptive_glass_container.dart';
+import 'app_underlined_field.dart';
 
 /// Modal bottom sheet that prompts users to re-authenticate when attempting
 /// sensitive actions (such as account deletion) when Firebase throws `requires-recent-login`.
@@ -386,6 +387,10 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
               Center(
                 child: TextButton(
                   key: const Key('reauth_cancel_button'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                  ),
                   onPressed: _isSubmitting
                       ? null
                       : () => Navigator.of(context).pop(false),
@@ -421,48 +426,33 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
           ),
           const SizedBox(height: 12),
         ],
-        Text(
-          'Enter Password',
-          style: GoogleFonts.plusJakartaSans(
-            color: Colors.white,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 8),
+        const AppFieldLabel('Enter Password'),
         TextField(
           key: const Key('reauth_password_field'),
           controller: _passwordController,
           obscureText: _obscurePassword,
           enabled: !_isSubmitting,
+          cursorColor: AppTheme.textPrimary,
           style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 14),
-          decoration: InputDecoration(
+          decoration: AppInputDecoration.underlined(
             hintText: 'Enter your account password',
-            hintStyle: GoogleFonts.plusJakartaSans(color: const Color(0xFF6E7474), fontSize: 14),
-            filled: true,
-            fillColor: const Color(0xFF1E2020),
-            prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF8C9191), size: 20),
+            prefixIcon: const Padding(
+              padding: EdgeInsets.only(right: 12.0),
+              child: Icon(Icons.lock_outline, size: 20),
+            ),
+            prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 24),
             suffixIcon: IconButton(
+              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: Icon(
-                _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                color: const Color(0xFF8C9191),
+                _obscurePassword
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
                 size: 20,
               ),
               onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
             ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-              borderSide: const BorderSide(color: Color(0xFF2E3232)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-              borderSide: const BorderSide(color: Color(0xFF2E3232)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-              borderSide: const BorderSide(color: AppTheme.gold, width: 1.5),
-            ),
+            suffixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           ),
           onSubmitted: (_) => _submitPassword(),
         ),
@@ -511,49 +501,27 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
             foregroundColor: Colors.black,
           ),
         ] else ...[
-          Text(
-            'Enter 6-digit Code',
-            style: GoogleFonts.plusJakartaSans(
-              color: Colors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 8),
+          const AppFieldLabel('Enter 6-digit Code'),
           TextField(
             key: const Key('reauth_sms_code_field'),
             controller: _smsCodeController,
             keyboardType: TextInputType.number,
             maxLength: 6,
             enabled: !_isSubmitting,
+            cursorColor: AppTheme.textPrimary,
             style: GoogleFonts.plusJakartaSans(
               color: Colors.white,
               fontSize: 18,
               letterSpacing: 4,
             ),
-            decoration: InputDecoration(
+            decoration: AppInputDecoration.underlined(
               counterText: '',
               hintText: '••••••',
-              hintStyle: GoogleFonts.plusJakartaSans(
-                color: const Color(0xFF6E7474),
-                letterSpacing: 4,
+              prefixIcon: const Padding(
+                padding: EdgeInsets.only(right: 12.0),
+                child: Icon(Icons.lock_clock_outlined, size: 20),
               ),
-              filled: true,
-              fillColor: const Color(0xFF1E2020),
-              prefixIcon: const Icon(Icons.lock_clock_outlined, color: Color(0xFF8C9191), size: 20),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                borderSide: const BorderSide(color: Color(0xFF2E3232)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                borderSide: const BorderSide(color: Color(0xFF2E3232)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                borderSide: const BorderSide(color: AppTheme.gold, width: 1.5),
-              ),
+              prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 24),
             ),
             onSubmitted: (_) => _submitPhoneCode(),
           ),
@@ -576,6 +544,10 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
           Center(
             child: TextButton(
               key: const Key('reauth_resend_code_button'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
               onPressed: _isSendingCode ? null : _sendPhoneCode,
               child: Text(
                 'Resend SMS Code',

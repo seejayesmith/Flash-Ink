@@ -470,151 +470,169 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           unselectedBorderColor: AppTheme.goldBorder,
           topRadius: AppRadius.radiusSheet,
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppTheme.darkBorder,
-                    borderRadius: BorderRadius.circular(AppRadius.dragHandle),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Select Tattoo for Touch-up',
-                style: GoogleFonts.plusJakartaSans(
-                  color: AppTheme.textPrimary,
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Choose which completed tattoo with ${_thread.artistName} needs a touch-up.',
-                style: GoogleFonts.plusJakartaSans(
-                  color: AppTheme.navInactive,
-                  fontSize: 12.5,
-                ),
-              ),
-              const SizedBox(height: 14),
-              ...completed.map((tattoo) {
-                final eligibility = TouchUpEligibilityService.evaluate(
-                  originalAppointment: tattoo,
-                  schedule: schedule,
-                  allClientAppointments: widget.allAppointmentsOverride,
-                  now: widget.nowOverride,
-                );
-                final badgeText = eligibility.isEligible
-                    ? (eligibility.isFree
-                        ? 'Eligible • Free'
-                        : 'Eligible • \$${eligibility.feeDollars}')
-                    : (eligibility.status ==
-                                TouchUpEligibilityStatus.tooEarlyToHeal &&
-                            eligibility.availableAfter != null
-                        ? 'After ${TouchUpEligibilityService.formatShortDate(eligibility.availableAfter!)}'
-                        : 'Message in Chat');
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: InkWell(
-                    key: Key('touch_up_picker_item_${tattoo.id}'),
-                    borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                    onTap: () {
-                      Navigator.pop(sheetContext);
-                      _processTouchUpForTattoo(tattoo, schedule);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppTheme.cardBackground,
-                        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                        border: Border.all(
-                          color: eligibility.isEligible
-                              ? AppTheme.goldBorder
-                              : AppTheme.darkBorder,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          ClipRRect(
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.radiusSm),
-                            child: SizedBox(
-                              width: 48,
-                              height: 48,
-                              child: FlashImage(
-                                urlOrPath: tattoo.flashImageUrl,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  tattoo.flashTitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    color: AppTheme.textPrimary,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${TouchUpEligibilityService.formatShortDate(tattoo.dateTime)} • ${tattoo.placement}',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    color: AppTheme.navInactive,
-                                    fontSize: 11.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: eligibility.isEligible
-                                  ? const Color(0xFF1E2E20)
-                                  : AppTheme.onyxSurface,
-                              borderRadius:
-                                  BorderRadius.circular(AppRadius.radiusSm),
-                              border: Border.all(
-                                color: eligibility.isEligible
-                                    ? const Color(0xFF4ADE80)
-                                    : AppTheme.darkBorder,
-                              ),
-                            ),
-                            child: Text(
-                              badgeText,
-                              style: GoogleFonts.plusJakartaSans(
-                                color: eligibility.isEligible
-                                    ? const Color(0xFF4ADE80)
-                                    : AppTheme.navInactive,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.darkBorder,
+                      borderRadius: BorderRadius.circular(AppRadius.dragHandle),
                     ),
                   ),
-                );
-              }),
-            ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Select Tattoo for Touch-up',
+                  style: GoogleFonts.plusJakartaSans(
+                    color: AppTheme.textPrimary,
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Choose which completed tattoo with ${_thread.artistName} needs a touch-up.',
+                  style: GoogleFonts.plusJakartaSans(
+                    color: AppTheme.navInactive,
+                    fontSize: 12.5,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ...completed.map((tattoo) {
+                  final eligibility = TouchUpEligibilityService.evaluate(
+                    originalAppointment: tattoo,
+                    schedule: schedule,
+                    allClientAppointments: widget.allAppointmentsOverride,
+                    now: widget.nowOverride,
+                  );
+                  final badgeText = eligibility.isEligible
+                      ? (eligibility.isFree
+                          ? 'Eligible • Free'
+                          : 'Eligible • \$${eligibility.feeDollars}')
+                      : (eligibility.status ==
+                                  TouchUpEligibilityStatus.tooEarlyToHeal &&
+                              eligibility.availableAfter != null
+                          ? 'After ${TouchUpEligibilityService.formatShortDate(eligibility.availableAfter!)}'
+                          : 'Message in Chat');
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Semantics(
+                      button: true,
+                      excludeSemantics: true,
+                      label:
+                          '${tattoo.flashTitle}, ${TouchUpEligibilityService.formatShortDate(tattoo.dateTime)}, ${tattoo.placement}, $badgeText',
+                      child: InkWell(
+                        key: Key('touch_up_picker_item_${tattoo.id}'),
+                        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          _processTouchUpForTattoo(tattoo, schedule);
+                        },
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppTheme.cardBackground,
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.radiusMd),
+                            border: Border.all(
+                              color: eligibility.isEligible
+                                  ? AppTheme.goldBorder
+                                  : AppTheme.darkBorder,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.radiusSm),
+                                child: SizedBox(
+                                  width: 48,
+                                  height: 48,
+                                  child: FlashImage(
+                                    urlOrPath: tattoo.flashImageUrl,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                flex: 2,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tattoo.flashTitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        color: AppTheme.textPrimary,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${TouchUpEligibilityService.formatShortDate(tattoo.dateTime)} • ${tattoo.placement}',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        color: AppTheme.navInactive,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: eligibility.isEligible
+                                        ? const Color(0xFF1E2E20)
+                                        : AppTheme.onyxSurface,
+                                    borderRadius:
+                                        BorderRadius.circular(AppRadius.radiusSm),
+                                    border: Border.all(
+                                      color: eligibility.isEligible
+                                          ? const Color(0xFF4ADE80)
+                                          : AppTheme.darkBorder,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    badgeText,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: eligibility.isEligible
+                                          ? const Color(0xFF4ADE80)
+                                          : AppTheme.navInactive,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
           ),
         );
       },
@@ -889,6 +907,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                 top: 8,
                 right: 8,
                 child: IconButton(
+                  tooltip: 'Close image preview',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                   icon: const Icon(Icons.close, color: AppTheme.textPrimary),
                   onPressed: () => Navigator.pop(dialogContext),
                 ),
@@ -925,22 +948,30 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             bottomLeft: Radius.circular(isOutgoing ? 16 : 6),
             bottomRight: Radius.circular(isOutgoing ? 6 : 16),
           );
-    return GestureDetector(
-      onTap: () => _openImagePreview(msg),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: SizedBox(
-          width: 224,
-          height: 180,
-          child: localBytes != null
-              ? Image.memory(localBytes, fit: BoxFit.cover)
-              : (url != null && url.isNotEmpty && !url.startsWith('local://'))
-                  ? Image.network(
-                      url,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _brokenImagePlaceholder(),
-                    )
-                  : _brokenImagePlaceholder(),
+    final imageSemanticsLabel = msg.text.trim().isNotEmpty
+        ? 'View image attachment: ${msg.text.trim()}'
+        : 'View image attachment';
+    return Semantics(
+      button: true,
+      label: imageSemanticsLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _openImagePreview(msg),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: SizedBox(
+            width: 224,
+            height: 180,
+            child: localBytes != null
+                ? Image.memory(localBytes, fit: BoxFit.cover)
+                : (url != null && url.isNotEmpty && !url.startsWith('local://'))
+                    ? Image.network(
+                        url,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => _brokenImagePlaceholder(),
+                      )
+                    : _brokenImagePlaceholder(),
+          ),
         ),
       ),
     );
@@ -957,49 +988,65 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   Widget _buildFileAttachment(ChatMessage msg) {
     final sizeText = _formatFileSize(msg.attachmentSizeBytes);
-    return InkWell(
-      onTap: () => _openFileAttachment(msg),
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: AppTheme.onyxSurface,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppTheme.cardBorder),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.insert_drive_file_rounded, color: AppTheme.gold, size: 22),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final fileName = msg.attachmentName ?? 'Attachment';
+    final fileLabel = sizeText.isNotEmpty
+        ? 'Open file $fileName, $sizeText'
+        : 'Open file $fileName';
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: fileLabel,
+      child: InkWell(
+        onTap: () => _openFileAttachment(msg),
+        borderRadius: BorderRadius.circular(10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppTheme.onyxSurface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppTheme.cardBorder),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    msg.attachmentName ?? 'Attachment',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      color: AppTheme.textPrimary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                  const Icon(Icons.insert_drive_file_rounded, color: AppTheme.gold, size: 22),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          fileName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.textPrimary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (sizeText.isNotEmpty)
+                          Text(
+                            sizeText,
+                            style: GoogleFonts.plusJakartaSans(
+                              color: AppTheme.navInactive,
+                              fontSize: 10,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  if (sizeText.isNotEmpty)
-                    Text(
-                      sizeText,
-                      style: GoogleFonts.plusJakartaSans(
-                        color: AppTheme.navInactive,
-                        fontSize: 10,
-                      ),
-                    ),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.open_in_new_rounded, color: AppTheme.gold, size: 16),
                 ],
               ),
             ),
-            const SizedBox(width: 6),
-            const Icon(Icons.open_in_new_rounded, color: AppTheme.gold, size: 16),
-          ],
+          ),
         ),
       ),
     );
@@ -1076,6 +1123,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           scrolledUnderElevation: 0,
           leading: IconButton(
             key: const Key('chat_back_button'),
+            tooltip: 'Back',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
             onPressed: () {
               _dismissKeyboard();
@@ -1102,10 +1151,13 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     headerTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
                       color: AppTheme.textPrimary,
                       fontSize: 15,
@@ -1114,6 +1166,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   ),
                   Text(
                     headerSubtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
                       color: !widget.isArtistView && _thread.isOnline
                           ? const Color(0xFF4ADE80)
@@ -1134,37 +1188,54 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               Padding(
                 padding: const EdgeInsets.only(right: 12),
                 child: Center(
-                  child: GestureDetector(
-                    key: const Key('chat_book_touch_up_button'),
-                    onTap: _handleChatTouchUpRequest,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF332B14),
-                        borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                        border: Border.all(color: AppTheme.goldBorder),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.healing_outlined,
-                            color: AppTheme.gold,
-                            size: 14,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Touch-up',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: AppTheme.gold,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
+                  child: Semantics(
+                    button: true,
+                    excludeSemantics: true,
+                    label: 'Book touch-up',
+                    child: GestureDetector(
+                      key: const Key('chat_book_touch_up_button'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _handleChatTouchUpRequest,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        child: Center(
+                          widthFactor: 1.0,
+                          heightFactor: 1.0,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF332B14),
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.radiusFull),
+                              border: Border.all(color: AppTheme.goldBorder),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.healing_outlined,
+                                  color: AppTheme.gold,
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Touch-up',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: AppTheme.gold,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -1180,6 +1251,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             if (_thread.flashTitleContext != null)
               GestureDetector(
                 behavior: HitTestBehavior.translucent,
+                excludeFromSemantics: true,
                 onTap: _dismissKeyboard,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenGutter, vertical: 8),
@@ -1221,6 +1293,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
+                excludeFromSemantics: true,
                 onTap: _dismissKeyboard,
                 child: ListView.builder(
                   controller: _scrollController,
@@ -1415,78 +1488,83 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     child: Container(
                       key: const Key('chat_input_pill'),
                       constraints: const BoxConstraints(
-                        minHeight: 42,
+                        minHeight: 48,
                         maxHeight: 112,
                       ),
                       decoration: BoxDecoration(
                         color: AppTheme.cardBackground,
-                        borderRadius: BorderRadius.circular(22),
+                        borderRadius: BorderRadius.circular(24),
                         border: Border.all(color: AppTheme.cardBorder),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          SizedBox(
-                            width: 40,
-                            height: 40,
-                            child: IconButton(
-                              key: const Key('chat_attach_button'),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(
-                                minWidth: 40,
-                                minHeight: 40,
-                              ),
-                              onPressed: _isUploadingAttachment
-                                  ? null
-                                  : _showAttachmentOptions,
-                              icon: _isUploadingAttachment
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: AppTheme.gold,
-                                      ),
-                                    )
-                                  : const Icon(
-                                      Icons.attach_file_rounded,
-                                      color: AppTheme.navInactive,
-                                      size: 20,
-                                    ),
-                              tooltip: 'Attach image or file',
+                          IconButton(
+                            key: const Key('chat_attach_button'),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
                             ),
+                            onPressed: _isUploadingAttachment
+                                ? null
+                                : _showAttachmentOptions,
+                            icon: _isUploadingAttachment
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppTheme.gold,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.attach_file_rounded,
+                                    color: AppTheme.navInactive,
+                                    size: 20,
+                                  ),
+                            tooltip: 'Attach image or file',
                           ),
                           Expanded(
-                            child: TextField(
-                              controller: _textController,
-                              focusNode: _messageFocusNode,
-                              minLines: 1,
-                              maxLines: 4,
-                              keyboardType: TextInputType.multiline,
-                              textAlignVertical: TextAlignVertical.center,
-                              textInputAction: TextInputAction.send,
-                              onTapOutside: (_) => _dismissKeyboard(),
-                              style: GoogleFonts.plusJakartaSans(
-                                color: AppTheme.textPrimary,
-                                fontSize: 14,
-                                height: 1.35,
-                              ),
-                              decoration: InputDecoration(
-                                isDense: true,
-                                hintText: 'Type a message to $headerTitle...',
-                                hintStyle: GoogleFonts.plusJakartaSans(
-                                  color: AppTheme.navInactive,
-                                  fontSize: 13,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              child: Center(
+                                heightFactor: 1.0,
+                                child: TextField(
+                                  controller: _textController,
+                                  focusNode: _messageFocusNode,
+                                  minLines: 1,
+                                  maxLines: 4,
+                                  keyboardType: TextInputType.multiline,
+                                  textAlignVertical: TextAlignVertical.center,
+                                  textInputAction: TextInputAction.send,
+                                  onTapOutside: (_) => _dismissKeyboard(),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: AppTheme.textPrimary,
+                                    fontSize: 14,
+                                    height: 1.35,
+                                  ),
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    hintText: 'Type a message to $headerTitle...',
+                                    hintStyle: GoogleFonts.plusJakartaSans(
+                                      color: AppTheme.navInactive,
+                                      fontSize: 13,
+                                    ),
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    disabledBorder: InputBorder.none,
+                                    contentPadding: const EdgeInsets.fromLTRB(
+                                      0,
+                                      10,
+                                      14,
+                                      10,
+                                    ),
+                                  ),
+                                  onSubmitted: (_) => _sendMessage(),
                                 ),
-                                border: InputBorder.none,
-                                contentPadding: const EdgeInsets.fromLTRB(
-                                  0,
-                                  10,
-                                  14,
-                                  10,
-                                ),
                               ),
-                              onSubmitted: (_) => _sendMessage(),
                             ),
                           ),
                         ],
@@ -1495,39 +1573,48 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   ),
                   if (_messageFocusNode.hasFocus ||
                       MediaQuery.viewInsetsOf(context).bottom > 0) ...[
-                    const SizedBox(width: 4),
                     KeyboardCollapseButton(
                       buttonKey: const Key('chat_collapse_keyboard_button'),
                       onPressed: _dismissKeyboard,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
                     ),
-                  ],
-                  const SizedBox(width: 8),
-                  TextFieldTapRegion(
-                    child: AnimatedContainer(
-                      key: const Key('chat_send_button_container'),
-                      duration: const Duration(milliseconds: 180),
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: _hasDraftText
-                            ? AppTheme.gold
-                            : AppTheme.cardBackground,
-                        border: _hasDraftText
-                            ? null
-                            : Border.all(color: AppTheme.cardBorder),
-                      ),
+                  ] else
+                    const SizedBox(width: 5),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 1),
+                    child: TextFieldTapRegion(
                       child: IconButton(
                         key: const Key('chat_send_button'),
-                        icon: Icon(
-                          Icons.send,
-                          color: _hasDraftText
-                              ? AppTheme.onyxBackground
-                              : AppTheme.navInactive,
-                          size: 18,
+                        tooltip: 'Send message',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
                         ),
                         onPressed: _hasDraftText ? _sendMessage : null,
+                        icon: AnimatedContainer(
+                          key: const Key('chat_send_button_container'),
+                          duration: const Duration(milliseconds: 180),
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _hasDraftText
+                                ? AppTheme.gold
+                                : AppTheme.cardBackground,
+                            border: _hasDraftText
+                                ? null
+                                : Border.all(color: AppTheme.cardBorder),
+                          ),
+                          child: Center(
+                            child: Icon(
+                              Icons.send,
+                              color: _hasDraftText
+                                  ? AppTheme.onyxBackground
+                                  : AppTheme.navInactive,
+                              size: 18,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),

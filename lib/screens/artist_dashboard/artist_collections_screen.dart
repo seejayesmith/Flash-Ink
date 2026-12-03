@@ -16,6 +16,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/adaptive_glass_container.dart';
 import '../../widgets/flash_image.dart';
 import '../../widgets/flash_snack_bar.dart';
+import '../../widgets/flash_status_badge.dart';
 import '../../widgets/artist_top_bar.dart';
 import '../../widgets/user_avatar.dart';
 import 'artist_account_screen.dart';
@@ -374,7 +375,7 @@ class _ArtistCollectionsScreenState extends State<ArtistCollectionsScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Title and status badge
+                  // Title and edition/claimed badge
                   Row(
                     children: [
                       Expanded(
@@ -387,31 +388,14 @@ class _ArtistCollectionsScreenState extends State<ArtistCollectionsScreen> {
                           ),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: isClaimed
-                              ? const Color(0xFF333737)
-                              : const Color(0xFFEEC200).withAlpha(40),
-                          borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                          border: Border.all(
-                            color: isClaimed
-                                ? const Color(0xFF555B5B)
-                                : const Color(0xFFEEC200),
-                            width: 1,
-                          ),
+                      if (FlashStatusBadge.shouldShow(
+                        isClaimed: isClaimed,
+                        isExclusive: artwork.isExclusive,
+                      ))
+                        FlashStatusBadge(
+                          isClaimed: isClaimed,
+                          isExclusive: artwork.isExclusive,
                         ),
-                        child: Text(
-                          artwork.status.label.toUpperCase(),
-                          style: GoogleFonts.plusJakartaSans(
-                            color: isClaimed
-                                ? const Color(0xFF8C9191)
-                                : const Color(0xFFEEC200),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -425,7 +409,7 @@ class _ArtistCollectionsScreenState extends State<ArtistCollectionsScreen> {
                       _buildDetailBadge('Deposit: \$${artwork.deposit}'),
                       _buildDetailBadge('Size: ${artwork.size}'),
                       _buildDetailBadge('Style: ${artwork.category}'),
-                      _buildDetailBadge(artwork.isExclusive ? 'One-off Exclusive' : 'Repeatable'),
+                      _buildDetailBadge(artwork.isExclusive ? '1 of 1' : 'Repeatable'),
                     ],
                   ),
                   const SizedBox(height: 24),
@@ -573,23 +557,37 @@ class _ArtistCollectionsScreenState extends State<ArtistCollectionsScreen> {
           }
 
           return Expanded(
-            child: GestureDetector(
-              key: Key('filter_tab_${filter.name}'),
-              onTap: () => setState(() => _selectedFilter = filter),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFFEEC200) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '${filter.label}$countLabel',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: isSelected ? const Color(0xFF121414) : const Color(0xFF8C9191),
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                    fontSize: 12,
+            child: Semantics(
+              button: true,
+              selected: isSelected,
+              label: '${filter.label}$countLabel',
+              child: GestureDetector(
+                key: Key('filter_tab_${filter.name}'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _selectedFilter = filter),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 42),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? const Color(0xFFEEC200)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '${filter.label}$countLabel',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: isSelected
+                            ? const Color(0xFF121414)
+                            : const Color(0xFF8C9191),
+                        fontWeight:
+                            isSelected ? FontWeight.bold : FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
                 ),
               ),

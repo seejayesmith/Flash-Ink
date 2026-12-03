@@ -2,67 +2,123 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // ===============================================================
-    // Assumed Data Model (Phase 1 Backend Lockdown + Phase 2 Consolidation)
+    // Assumed Data Model (Hardened Batch 1 Security Rules)
     // ===============================================================
     //
-    // This is the single source of truth for Firestore Security Rules
+    // This is the single source of truth for Cloud Firestore Security Rules
     // (referenced by firebase.json -> "firestore.rules").
     //
-    // Collection: users/{userId}
-    //   - Owner-only read/write/delete.
-    //   - Immutable fields on update: ['uid', 'createdAt', 'isArtist', 'claimsUpdatedAt']
-    //   - Role self-escalation blocked: role can only be 'client' if provided/modified by client.
-    //   - isArtist / claimsUpdatedAt: Admin SDK only (forbidden on client create, unchanged on update).
-    //
-    // Collection: artists/{artistId}
-    //   - Public read (marketplace discovery + embedded flashArtworks; guest browsing).
-    //   - Owner-only create/update/delete.
-    //   - stripePayoutsReady: Admin SDK only (written by payments.ts / onboarding.ts;
-    //     must be omitted or false on client create, unchanged on client update).
-    //   - isBooksOpen: must be omitted or false on client create, and cannot be set to true
-    //     on client update unless resource.data.stripePayoutsReady == true.
-    //   - Immutable fields on update: ['id', 'createdAt', 'stripeAccountId', 'stripePayoutsReady', 'isVerified']
-    //   - Subcollection: private/{docId} -> owner-only read; write/delete restricted to docId == 'settings'.
-    //     stripeAccountId / payoutSchedule on private/settings: Admin SDK only
-    //     (forbidden on client create, unchanged on update).
-    //
-    // Collection: artist_schedules/{artistId}
-    //   - Public read; owner-only create/update/delete with artistId == artistId check.
-    //
-    // Collection: bookings/{bookingId}
-    //   - Read/Update restricted to booking clientId or artistId.
-    //   - Create restricted to authenticated client (clientId == request.auth.uid, artistId != request.auth.uid, status == 'pending').
-    //   - Immutable fields on update: ['clientId', 'artistId', 'createdAt', 'depositAmount', 'stripePaymentIntentId', 'depositPaidAt']
-    //   - Subcollection: private_location/{docId} -> artist read/write; client read only when status in ['deposit_confirmed', 'confirmed', 'completed'].
-    //
-    // Collection: appointments/{appointmentId}
-    //   - Read/Create/Update restricted to clientId or artistId; immutable ['clientId', 'artistId', 'createdAt']; delete denied.
-    //
-    // Collection: custom_requests/{requestId}
-    //   - Read/Update restricted to clientId or artistId; create restricted to clientId == request.auth.uid; immutable ['clientId', 'artistId', 'createdAt']; delete denied.
-    //
-    // Collection: chats/{threadId}
-    //   - Read/Update restricted to participants; create requires 2 participants including caller; immutable ['participants', 'clientId', 'artistId', 'bookingId', 'createdAt'].
-    //   - Subcollection: messages/{messageId} -> read/create restricted to parent chat participants (senderId == request.auth.uid on create); update/delete denied.
-    //
-    // Collection: notifications/{notificationId}
-    //   - Read/Update/Delete restricted to recipientId == request.auth.uid; create requires senderId == request.auth.uid.
-    //   - Immutable fields on update: ['recipientId', 'senderId', 'createdAt', 'message', 'type']
-    //
-    // Collection: support_escalations/{ticketId}
-    //   - Create-only (status == 'open', optional uid must match request.auth.uid if present); read/update/delete denied.
-    //
-    // Collection: auth_recovery_otps/{docId}
-    //   - Admin SDK only (written by requestRecoveryOtp / verifyRecoveryOtp Cloud Functions).
-    //   - All client reads/writes denied.
-    //
-    // Collection: core_config/{configId}
-    //   - Authenticated read-only; client writes denied.
+    // Authentication Model:
+    //   - `isAuthenticatedUser()` requires a non-anonymous Firebase Auth token
+    //     (`sign_in_provider != 'anonymous'`) and is enforced across all
+    //     sensitive reads and writes.
+    //   - `isSignedIn()` is permitted ONLY for guest/anonymous self-bootstrapping
+    //     on `/users/{userId}` (where `isAnonymous == true`) and account-recovery
+    //     `/support_escalations`.
     //
     // Collection: usernames/{handleId}
-    //   - Global username registry enforcing unique handles across clients and artists.
-    //   - Public read (availability lookup; non-PII fields only: uid, username, normalizedUsername, role, createdAt, updatedAt).
-    //   - Create/Update/Delete restricted to handle owner (uid == request.auth.uid) with strict handle format validation (3-30 chars, a-z0-9._, no leading/trailing/consecutive periods).
+    //   - Global unique handle registry across clients and artists.
+    //   - Single-document `get` is public for availability lookup; `list` denied
+    //     to prevent full handle enumeration.
+    //   - Allowed fields: ['uid', 'username', 'normalizedUsername', 'role', 'createdAt', 'updatedAt'].
+    //   - Create/Update/Delete restricted to authenticated handle owner (`uid == request.auth.uid`);
+    //     `uid` and `createdAt` immutable on update.
+    //
+    // Collection: users/{userId}
+    //   - Strict owner-only read (PII isolated; no blanket authenticated read).
+    //   - Create/Update restricted to authenticated owner, OR anonymous owner
+    //     bootstrapping/updating their own guest profile with `isAnonymous == true`.
+    //   - Privileged / server-authoritative fields forbidden on create and immutable on update:
+    //     ['isArtist', 'claimsUpdatedAt', 'roles', 'free_bookings_remaining',
+    //      'freeBookingsRemaining', 'phoneVerified'] (plus 'uid' and 'createdAt' immutable on update).
+    //   - Role self-escalation blocked: `role` may only be `'client'` if written by client.
+    //   - Client delete denied (`allow delete: if false;`) — routed through `deleteUserAccount` CF.
+    //
+    // Collection: artists/{artistId}
+    //   - Public read for marketplace discovery & guest browsing.
+    //   - PII keys forbidden on all writes: ['waitlistEntries', 'email', 'phoneNumber', 'studioAddress', 'entryCode'].
+    //   - Create restricted to authenticated owner (`request.auth.uid == artistId`),
+    //     explicitly requiring `isBooksOpen == false`, `profileCompleted == false`,
+    //     `booksSchedule.isBooksOpen` absent/false, and forbidding server-authoritative fields:
+    //     ['stripeAccountId', 'stripePayoutsReady', 'isVerified', 'isVerifiedStudio', 'rating'].
+    //   - Update restricted to authenticated owner; freezes
+    //     ['id', 'createdAt', 'stripeAccountId', 'stripePayoutsReady', 'isVerified', 'isVerifiedStudio', 'rating'],
+    //     forbids client flipping `profileCompleted` to `true` (Admin SDK only), and blocks
+    //     setting `isBooksOpen` or `booksSchedule.isBooksOpen` to `true` unless
+    //     `resource.data.stripePayoutsReady == true`.
+    //   - Client delete denied (`allow delete: if false;`) — routed through `deleteUserAccount` CF.
+    //   - Subcollection: private/{docId}
+    //       * Owner-only authenticated read.
+    //       * Create/Update/Delete restricted to authenticated owner for `docId in ['settings', 'waitlist']`.
+    //       * `private/financials` is strictly Admin-SDK write-only.
+    //       * `stripeAccountId` and `payoutSchedule` forbidden on create and immutable on update.
+    //
+    // Collection: artist_schedules/{artistId}
+    //   - Public read for slot discovery.
+    //   - Create/Update restricted to authenticated owner (`request.auth.uid == artistId`,
+    //     `artistId == artistId`), forbidding PII keys ['waitlistEntries', 'email', 'phoneNumber',
+    //     'studioAddress', 'entryCode'] and gating `isBooksOpen == true` on
+    //     `/artists/{artistId}.stripePayoutsReady == true`.
+    //   - Delete restricted to authenticated owner.
+    //
+    // Collection: bookings/{bookingId}
+    //   - Authenticated read restricted to `clientId` or `artistId`.
+    //   - Client create denied (`allow create: if false;`) — server-only via
+    //     `createPaymentIntent` / `bookFreeTouchUp` Cloud Functions.
+    //   - Authenticated update restricted to `clientId` or `artistId` with server/payment fields
+    //     immutable: ['clientId', 'artistId', 'createdAt', 'status', 'escrowStatus', 'paymentStatus',
+    //     'depositAmount', 'depositCents', 'depositAmountCents', 'totalAmount', 'totalPriceCents',
+    //     'platformFeeCents', 'totalChargeCents', 'artistPayoutCents', 'promoFeeWaived',
+    //     'transferGroup', 'stripePaymentIntentId', 'depositPaidAt', 'confirmedAt'].
+    //   - Client delete denied.
+    //   - Subcollection: private_location/{docId}
+    //       * Authenticated read for parent booking's `artistId`, OR `clientId` strictly when
+    //         parent booking `status in ['deposit_confirmed', 'confirmed', 'completed']`.
+    //       * Create/Update/Delete restricted to parent booking's authenticated `artistId`.
+    //
+    // Collection: appointments/{appointmentId}
+    //   - Authenticated read restricted to `clientId` or `artistId`.
+    //   - Create restricted to verified artist owner (`request.auth.token.isArtist == true`
+    //     and `artistId == request.auth.uid`, `clientId is string`).
+    //   - Update freezes ['clientId', 'artistId', 'createdAt']; artist owner can manage
+    //     appointment, while client is restricted strictly to ['notes', 'status', 'updatedAt']
+    //     with status changes permitted ONLY to `'cancelled'`.
+    //   - Client delete denied.
+    //
+    // Collection: custom_requests/{requestId}
+    //   - Authenticated read restricted to `clientId` or `artistId`.
+    //   - Create restricted to authenticated client (`clientId == request.auth.uid`,
+    //     `artistId != request.auth.uid`, `status == 'pending'`), forbidding artist quote fields:
+    //     ['deposit', 'estimatedPrice', 'durationMinutes', 'artistQuotedAt'].
+    //   - Update freezes ['clientId', 'artistId', 'createdAt']; artist may quote/update, while
+    //     client cannot modify ['deposit', 'estimatedPrice', 'durationMinutes', 'artistQuotedAt', 'status'].
+    //   - Client delete denied.
+    //
+    // Collection: chats/{threadId} & subcollection messages/{messageId}
+    //   - Authenticated participant access only (non-anonymous).
+    //   - Thread create requires 2 distinct participants matching `clientId`/`artistId`,
+    //     valid canonical `dm_*` thread ID, valid unread counters, AND either:
+    //       (a) verified artist owner (`request.auth.token.isArtist == true && artistId == request.auth.uid`), OR
+    //       (b) an existing deposit-confirmed/confirmed/completed booking (`bookingId`) linking both participants.
+    //   - Thread update freezes ['participants', 'clientId', 'artistId', 'bookingId', 'createdAt']
+    //     and validates unread counters. Delete denied.
+    //   - Messages subcollection: authenticated participant read/create (`senderId == request.auth.uid`,
+    //     optional `text` must be string <= 2000 chars); update/delete denied.
+    //
+    // Collection: notifications/{notificationId}
+    //   - Authenticated read/delete restricted to `recipientId == request.auth.uid`.
+    //   - Client create denied (`allow create: if false;`) — Cloud Functions only.
+    //   - Update restricted to recipient modifying ONLY ['isRead', 'readAt', 'updatedAt'].
+    //
+    // Collection: support_escalations/{ticketId}
+    //   - Create-only for account recovery (`status == 'open'`, bounded fields, optional `uid`
+    //     must match `request.auth.uid` if signed in); read/update/delete denied.
+    //
+    // Collection: auth_recovery_otps/{docId}
+    //   - Admin SDK only; all client reads/writes denied.
+    //
+    // Collection: core_config/{configId}
+    //   - Admin SDK only; all client reads/writes denied.
     // ===============================================================
 
     // ===============================================================
@@ -73,8 +129,22 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isAuthenticatedUser() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAuthenticatedOwner(userId) {
+      return isAuthenticatedUser() && request.auth.uid == userId;
+    }
+
+    function isUserWriteOwner(userId) {
+      return isAuthenticatedOwner(userId)
+        || (isOwner(userId) && request.resource.data.get('isAnonymous', false) == true);
     }
 
     function isDocSizeValid() {
@@ -83,6 +153,49 @@ service cloud.firestore {
 
     function areImmutableFieldsUnchanged(fields) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalList(data, field, maxSize) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function isValidOptionalTimestampOrIso(data, field) {
+      return !(field in data)
+        || data[field] == null
+        || data[field] is timestamp
+        || (data[field] is string && data[field].size() <= 64);
+    }
+
+    function hasNoPublicPiiKeys(data) {
+      return !data.keys().hasAny([
+        'waitlistEntries',
+        'email',
+        'phoneNumber',
+        'studioAddress',
+        'entryCode'
+      ]);
+    }
+
+    function isArtistStripeReady(artistId) {
+      return exists(/databases/$(database)/documents/artists/$(artistId))
+        && get(/databases/$(database)/documents/artists/$(artistId)).data.get('stripePayoutsReady', false) == true;
+    }
+
+    function isBooksScheduleClosed(data) {
+      return !('booksSchedule' in data)
+        || data.booksSchedule == null
+        || (
+          data.booksSchedule is map
+          && (!('isBooksOpen' in data.booksSchedule) || data.booksSchedule.isBooksOpen == false)
+        );
     }
 
     function isValidUsernameHandle(handleId) {
@@ -94,150 +207,164 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // Usernames Collection (/usernames/{handleId})
+    // Domain Validators (Applied on Both Create and Update)
     // ===============================================================
-    match /usernames/{handleId} {
-      allow read: if true;
-      allow create: if isSignedIn()
-        && isDocSizeValid()
+
+    function isValidUsernameDoc(handleId, data) {
+      return isDocSizeValid()
         && isValidUsernameHandle(handleId)
-        && request.resource.data.uid == request.auth.uid
-        && (!('normalizedUsername' in request.resource.data) || request.resource.data.normalizedUsername == handleId);
-      allow update: if isSignedIn()
-        && isDocSizeValid()
-        && isValidUsernameHandle(handleId)
-        && resource.data.uid == request.auth.uid
-        && request.resource.data.uid == request.auth.uid
-        && (!('normalizedUsername' in request.resource.data) || request.resource.data.normalizedUsername == handleId);
-      allow delete: if isSignedIn()
-        && resource.data.uid == request.auth.uid;
+        && data.keys().hasOnly([
+          'uid',
+          'username',
+          'normalizedUsername',
+          'role',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && (!('username' in data) || (data.username is string && data.username.size() >= 3 && data.username.size() <= 30))
+        && (!('normalizedUsername' in data) || data.normalizedUsername == handleId)
+        && (!('role' in data) || data.role in ['client', 'artist']);
     }
 
-    // ===============================================================
-    // Users Collection (/users/{userId})
-    // ===============================================================
-    match /users/{userId} {
-      allow read: if isOwner(userId);
-      allow create: if isOwner(userId)
-        && isDocSizeValid()
-        && (!('uid' in request.resource.data) || request.resource.data.uid == userId)
-        && (!('role' in request.resource.data) || request.resource.data.role == 'client')
-        && !('isArtist' in request.resource.data)
-        && !('claimsUpdatedAt' in request.resource.data);
-      allow update: if isOwner(userId)
-        && isDocSizeValid()
-        && areImmutableFieldsUnchanged(['uid', 'createdAt', 'isArtist', 'claimsUpdatedAt'])
-        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']) || request.resource.data.role == 'client');
-      allow delete: if isOwner(userId);
+    function isValidUserDoc(userId, data) {
+      return isDocSizeValid()
+        && (!('uid' in data) || data.uid == userId)
+        && isValidOptionalString(data, 'displayName', 100)
+        && isValidOptionalString(data, 'username', 40)
+        && isValidOptionalString(data, 'email', 254)
+        && isValidOptionalString(data, 'pendingBackupEmail', 254)
+        && isValidOptionalString(data, 'phoneNumber', 32)
+        && isValidOptionalString(data, 'bio', 1000)
+        && isValidOptionalString(data, 'photoUrl', 2048)
+        && isValidOptionalString(data, 'photoURL', 2048)
+        && isValidOptionalString(data, 'avatarUrl', 2048)
+        && isValidOptionalString(data, 'instagramHandle', 64)
+        && isValidOptionalString(data, 'cityState', 120)
+        && isValidOptionalString(data, 'zipCode', 20)
+        && isValidOptionalString(data, 'onboardingRole', 32)
+        && isValidOptionalString(data, 'activeMode', 32)
+        && isValidOptionalList(data, 'aesthetics', 30)
+        && isValidOptionalList(data, 'fcmTokens', 20)
+        && isValidOptionalList(data, 'followedArtistIds', 500)
+        && isValidOptionalList(data, 'favoriteArtistIds', 500)
+        && isValidOptionalList(data, 'savedFlashIds', 500);
     }
 
-    // ===============================================================
-    // Artists Collection (/artists/{artistId}) & Private Subcollection
-    // ===============================================================
-    match /artists/{artistId} {
-      allow read: if true;
-      allow create: if isOwner(artistId)
-        && isDocSizeValid()
-        && (!('id' in request.resource.data) || request.resource.data.id == artistId)
-        && (!('stripePayoutsReady' in request.resource.data) || request.resource.data.stripePayoutsReady == false)
-        && (!('isBooksOpen' in request.resource.data) || request.resource.data.isBooksOpen == false);
-      allow update: if isOwner(artistId)
-        && isDocSizeValid()
-        && areImmutableFieldsUnchanged(['id', 'createdAt', 'stripeAccountId', 'stripePayoutsReady', 'isVerified'])
+    function isValidArtistPublicDoc(artistId, data) {
+      return isDocSizeValid()
+        && (!('id' in data) || data.id == artistId)
+        && hasNoPublicPiiKeys(data)
+        && (!('isBooksOpen' in data) || data.isBooksOpen is bool)
+        && (!('profileCompleted' in data) || data.profileCompleted is bool)
+        && (!('booksSchedule' in data) || data.booksSchedule == null || data.booksSchedule is map)
+        && isValidOptionalString(data, 'name', 120)
+        && isValidOptionalString(data, 'displayName', 120)
+        && isValidOptionalString(data, 'username', 40)
+        && isValidOptionalString(data, 'instagramHandle', 64)
+        && isValidOptionalString(data, 'studioName', 120)
+        && isValidOptionalString(data, 'bio', 2000)
+        && isValidOptionalString(data, 'location', 160)
+        && isValidOptionalString(data, 'city', 120)
+        && isValidOptionalString(data, 'state', 60)
+        && isValidOptionalString(data, 'studioType', 60)
+        && isValidOptionalString(data, 'avatarUrl', 2048)
+        && isValidOptionalString(data, 'photoUrl', 2048)
+        && isValidOptionalString(data, 'bannerUrl', 2048)
+        && isValidOptionalList(data, 'images', 50)
+        && isValidOptionalList(data, 'tags', 40)
+        && isValidOptionalList(data, 'flashArtworks', 200)
+        && isValidOptionalList(data, 'policies', 30)
+        && isValidOptionalList(data, 'funFacts', 30);
+    }
+
+    function isValidArtistPrivateDoc(docId, data) {
+      return isDocSizeValid()
+        && docId in ['settings', 'waitlist']
+        && isValidOptionalString(data, 'email', 254)
+        && isValidOptionalString(data, 'pendingBackupEmail', 254)
+        && isValidOptionalString(data, 'phoneNumber', 32)
+        && isValidOptionalString(data, 'streetAddress', 300)
+        && isValidOptionalList(data, 'waitlistEntries', 500);
+    }
+
+    function isValidArtistScheduleDoc(artistId, data) {
+      return isDocSizeValid()
+        && data.artistId == artistId
+        && hasNoPublicPiiKeys(data)
         && (
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isBooksOpen'])
-          || request.resource.data.isBooksOpen == false
-          || resource.data.get('stripePayoutsReady', false) == true
-        );
-      allow delete: if isOwner(artistId);
-
-      match /private/{docId} {
-        allow read: if isOwner(artistId);
-        allow create: if isOwner(artistId)
-          && docId == 'settings'
-          && isDocSizeValid()
-          && !request.resource.data.keys().hasAny(['stripeAccountId', 'payoutSchedule']);
-        allow update: if isOwner(artistId)
-          && docId == 'settings'
-          && isDocSizeValid()
-          && areImmutableFieldsUnchanged(['stripeAccountId', 'payoutSchedule']);
-        allow delete: if isOwner(artistId) && docId == 'settings';
-      }
-    }
-
-    // ===============================================================
-    // Artist Schedules Collection (/artist_schedules/{artistId})
-    // ===============================================================
-    match /artist_schedules/{artistId} {
-      allow read: if true;
-      allow create, update: if isOwner(artistId)
-        && isDocSizeValid()
-        && request.resource.data.artistId == artistId;
-      allow delete: if isOwner(artistId);
-    }
-
-    // ===============================================================
-    // Bookings Collection (/bookings/{bookingId}) & Private Location
-    // ===============================================================
-    match /bookings/{bookingId} {
-      allow read: if isSignedIn()
-        && (resource.data.clientId == request.auth.uid || resource.data.artistId == request.auth.uid);
-      allow create: if isSignedIn()
-        && isDocSizeValid()
-        && request.resource.data.clientId == request.auth.uid
-        && request.resource.data.artistId is string
-        && request.resource.data.artistId != request.auth.uid
-        && request.resource.data.status == 'pending';
-      allow update: if isSignedIn()
-        && isDocSizeValid()
-        && (resource.data.clientId == request.auth.uid || resource.data.artistId == request.auth.uid)
-        && areImmutableFieldsUnchanged(['clientId', 'artistId', 'createdAt', 'depositAmount', 'stripePaymentIntentId', 'depositPaidAt']);
-      allow delete: if false;
-
-      match /private_location/{docId} {
-        allow read: if isSignedIn() && (
-          get(/databases/$(database)/documents/bookings/$(bookingId)).data.artistId == request.auth.uid
+          !('isBooksOpen' in data)
           || (
-            get(/databases/$(database)/documents/bookings/$(bookingId)).data.clientId == request.auth.uid
-            && get(/databases/$(database)/documents/bookings/$(bookingId)).data.status in ['deposit_confirmed', 'confirmed', 'completed']
+            data.isBooksOpen is bool
+            && (data.isBooksOpen == false || isArtistStripeReady(artistId))
           )
-        );
-        allow write: if isSignedIn()
-          && get(/databases/$(database)/documents/bookings/$(bookingId)).data.artistId == request.auth.uid;
-      }
+        )
+        && isValidOptionalList(data, 'bookedSlots', 1000)
+        && isValidOptionalList(data, 'heldSlots', 500)
+        && isValidOptionalList(data, 'blockedDates', 500);
     }
 
-    // ===============================================================
-    // Appointments Collection (/appointments/{appointmentId})
-    // ===============================================================
-    match /appointments/{appointmentId} {
-      allow read: if isSignedIn()
-        && (resource.data.clientId == request.auth.uid || resource.data.artistId == request.auth.uid);
-      allow create: if isSignedIn()
-        && isDocSizeValid()
-        && (request.resource.data.clientId == request.auth.uid || request.resource.data.artistId == request.auth.uid);
-      allow update: if isSignedIn()
-        && isDocSizeValid()
-        && (resource.data.clientId == request.auth.uid || resource.data.artistId == request.auth.uid)
-        && areImmutableFieldsUnchanged(['clientId', 'artistId', 'createdAt']);
-      allow delete: if false;
+    function isValidBookingUpdate(data) {
+      return isDocSizeValid()
+        && isValidOptionalString(data, 'clientNotes', 2000)
+        && isValidOptionalString(data, 'placement', 160)
+        && isValidOptionalString(data, 'selectedTimeSlot', 60)
+        && isValidOptionalString(data, 'healedPhotoUrl', 2048);
     }
 
-    // ===============================================================
-    // Custom Requests Collection (/custom_requests/{requestId})
-    // ===============================================================
-    match /custom_requests/{requestId} {
-      allow read: if isSignedIn()
-        && (resource.data.clientId == request.auth.uid || resource.data.artistId == request.auth.uid);
-      allow create: if isSignedIn()
-        && isDocSizeValid()
-        && request.resource.data.clientId == request.auth.uid
-        && request.resource.data.artistId is string;
-      allow update: if isSignedIn()
-        && isDocSizeValid()
-        && (resource.data.clientId == request.auth.uid || resource.data.artistId == request.auth.uid)
-        && areImmutableFieldsUnchanged(['clientId', 'artistId', 'createdAt']);
-      allow delete: if false;
+    function isValidPrivateLocationDoc(data) {
+      return isDocSizeValid()
+        && isValidOptionalString(data, 'studioAddress', 300)
+        && isValidOptionalString(data, 'streetAddress', 300)
+        && isValidOptionalString(data, 'suite', 60)
+        && isValidOptionalString(data, 'entryCode', 60)
+        && isValidOptionalString(data, 'parkingInstructions', 500)
+        && isValidOptionalString(data, 'notes', 1000);
+    }
+
+    function isValidAppointmentDoc(data) {
+      return isDocSizeValid()
+        && data.clientId is string
+        && data.clientId.size() > 0
+        && data.clientId.size() <= 128
+        && data.artistId is string
+        && data.artistId.size() > 0
+        && data.artistId.size() <= 128
+        && isValidOptionalString(data, 'status', 40)
+        && isValidOptionalString(data, 'notes', 2000)
+        && isValidOptionalString(data, 'clientName', 120)
+        && isValidOptionalString(data, 'placement', 160)
+        && isValidOptionalString(data, 'serviceType', 160)
+        && isValidOptionalString(data, 'duration', 60)
+        && isValidOptionalString(data, 'time', 60)
+        && isValidOptionalString(data, 'date', 60)
+        && isValidOptionalString(data, 'artworkImageUrl', 2048)
+        && isValidOptionalString(data, 'healedPhotoUrl', 2048);
+    }
+
+    function isValidCustomRequestDoc(data) {
+      return isDocSizeValid()
+        && data.clientId is string
+        && data.clientId.size() > 0
+        && data.clientId.size() <= 128
+        && data.artistId is string
+        && data.artistId.size() > 0
+        && data.artistId.size() <= 128
+        && data.clientId != data.artistId
+        && isValidOptionalString(data, 'status', 40)
+        && isValidOptionalString(data, 'clientName', 120)
+        && isValidOptionalString(data, 'artistName', 120)
+        && isValidOptionalString(data, 'conceptDescription', 3000)
+        && isValidOptionalString(data, 'placement', 160)
+        && isValidOptionalString(data, 'category', 80)
+        && isValidOptionalString(data, 'size', 80)
+        && isValidOptionalString(data, 'sketchImageUrl', 2048)
+        && isValidOptionalString(data, 'preferredTimeSlot', 60)
+        && isValidOptionalList(data, 'referenceImageUrls', 20)
+        && (!('deposit' in data) || data.deposit == null || (data.deposit is number && data.deposit >= 0 && data.deposit <= 100000))
+        && (!('estimatedPrice' in data) || data.estimatedPrice == null || (data.estimatedPrice is number && data.estimatedPrice >= 0 && data.estimatedPrice <= 100000))
+        && (!('durationMinutes' in data) || data.durationMinutes == null || (data.durationMinutes is number && data.durationMinutes > 0 && data.durationMinutes <= 1440));
     }
 
     function isValidUnreadCountValue(val) {
@@ -267,49 +394,359 @@ service cloud.firestore {
         || threadId.matches('^dm_.+_' + request.auth.uid + '$');
     }
 
+    function isValidChatDoc(data) {
+      return isDocSizeValid()
+        && data.participants is list
+        && data.participants.size() == 2
+        && data.clientId is string
+        && data.artistId is string
+        && data.clientId.size() > 0
+        && data.clientId.size() <= 128
+        && data.artistId.size() > 0
+        && data.artistId.size() <= 128
+        && data.clientId != data.artistId
+        && data.clientId in data.participants
+        && data.artistId in data.participants
+        && isValidOptionalString(data, 'lastMessage', 2500)
+        && isValidOptionalString(data, 'clientName', 120)
+        && isValidOptionalString(data, 'artistName', 120)
+        && isValidOptionalString(data, 'clientAvatar', 2048)
+        && isValidOptionalString(data, 'artistAvatar', 2048)
+        && isValidOptionalList(data, 'messages', 2000);
+    }
+
+    function hasConfirmedBookingForChat(data) {
+      return 'bookingId' in data
+        && data.bookingId is string
+        && data.bookingId.size() > 0
+        && exists(/databases/$(database)/documents/bookings/$(data.bookingId))
+        && get(/databases/$(database)/documents/bookings/$(data.bookingId)).data.clientId == data.clientId
+        && get(/databases/$(database)/documents/bookings/$(data.bookingId)).data.artistId == data.artistId
+        && get(/databases/$(database)/documents/bookings/$(data.bookingId)).data.status in [
+          'deposit_confirmed',
+          'confirmed',
+          'completed'
+        ];
+    }
+
+    function isValidChatMessage(data) {
+      return isDocSizeValid()
+        && data.senderId is string
+        && data.senderId == request.auth.uid
+        && (!('text' in data) || (data.text is string && data.text.size() <= 2000))
+        && isValidOptionalString(data, 'senderName', 120)
+        && isValidOptionalString(data, 'type', 40)
+        && isValidOptionalString(data, 'attachmentUrl', 2048)
+        && isValidOptionalString(data, 'attachmentName', 256)
+        && isValidOptionalString(data, 'attachmentMimeType', 128)
+        && isValidOptionalString(data, 'flashImageUrl', 2048)
+        && isValidOptionalList(data, 'proposedSlots', 20);
+    }
+
+    function isValidNotificationUpdate(data) {
+      return isDocSizeValid()
+        && (!('isRead' in data) || data.isRead is bool)
+        && isValidOptionalTimestampOrIso(data, 'readAt')
+        && isValidOptionalTimestampOrIso(data, 'updatedAt');
+    }
+
+    function isValidSupportEscalation(data) {
+      return isDocSizeValid()
+        && data.keys().hasOnly([
+          'contactEmail',
+          'reason',
+          'phoneNumber',
+          'uid',
+          'diagnostics',
+          'status',
+          'createdAt'
+        ])
+        && data.status == 'open'
+        && data.contactEmail is string
+        && data.contactEmail.size() > 3
+        && data.contactEmail.size() <= 254
+        && data.reason is string
+        && data.reason.size() > 0
+        && data.reason.size() <= 2000
+        && isValidOptionalString(data, 'phoneNumber', 32)
+        && (!('diagnostics' in data) || data.diagnostics == null || (data.diagnostics is map && data.diagnostics.keys().size() <= 20))
+        && (!('uid' in data) || (isSignedIn() && data.uid == request.auth.uid));
+    }
+
+    // ===============================================================
+    // Usernames Collection (/usernames/{handleId})
+    // ===============================================================
+    match /usernames/{handleId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAuthenticatedUser()
+        && isValidUsernameDoc(handleId, request.resource.data);
+      allow update: if isAuthenticatedUser()
+        && resource.data.uid == request.auth.uid
+        && isValidUsernameDoc(handleId, request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'createdAt']);
+      allow delete: if isAuthenticatedUser()
+        && resource.data.uid == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Users Collection (/users/{userId})
+    // ===============================================================
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isUserWriteOwner(userId)
+        && isValidUserDoc(userId, request.resource.data)
+        && (!('role' in request.resource.data) || request.resource.data.role == 'client')
+        && !request.resource.data.keys().hasAny([
+          'isArtist',
+          'claimsUpdatedAt',
+          'roles',
+          'free_bookings_remaining',
+          'freeBookingsRemaining',
+          'phoneVerified'
+        ]);
+      allow update: if isUserWriteOwner(userId)
+        && isValidUserDoc(userId, request.resource.data)
+        && areImmutableFieldsUnchanged([
+          'uid',
+          'createdAt',
+          'isArtist',
+          'claimsUpdatedAt',
+          'roles',
+          'free_bookings_remaining',
+          'freeBookingsRemaining',
+          'phoneVerified'
+        ])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
+          || request.resource.data.role == 'client'
+        );
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // Artists Collection (/artists/{artistId}) & Private Subcollection
+    // ===============================================================
+    match /artists/{artistId} {
+      allow read: if true;
+      allow create: if isAuthenticatedOwner(artistId)
+        && isValidArtistPublicDoc(artistId, request.resource.data)
+        && request.resource.data.isBooksOpen == false
+        && request.resource.data.profileCompleted == false
+        && isBooksScheduleClosed(request.resource.data)
+        && !request.resource.data.keys().hasAny([
+          'stripeAccountId',
+          'stripePayoutsReady',
+          'isVerified',
+          'isVerifiedStudio',
+          'rating'
+        ]);
+      allow update: if isAuthenticatedOwner(artistId)
+        && isValidArtistPublicDoc(artistId, request.resource.data)
+        && areImmutableFieldsUnchanged([
+          'id',
+          'createdAt',
+          'stripeAccountId',
+          'stripePayoutsReady',
+          'isVerified',
+          'isVerifiedStudio',
+          'rating'
+        ])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['profileCompleted'])
+          || request.resource.data.profileCompleted == false
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isBooksOpen'])
+          || request.resource.data.isBooksOpen == false
+          || resource.data.get('stripePayoutsReady', false) == true
+        )
+        && (
+          isBooksScheduleClosed(request.resource.data)
+          || resource.data.get('stripePayoutsReady', false) == true
+        );
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow read: if isAuthenticatedOwner(artistId);
+        allow create: if isAuthenticatedOwner(artistId)
+          && isValidArtistPrivateDoc(docId, request.resource.data)
+          && !request.resource.data.keys().hasAny(['stripeAccountId', 'payoutSchedule']);
+        allow update: if isAuthenticatedOwner(artistId)
+          && isValidArtistPrivateDoc(docId, request.resource.data)
+          && areImmutableFieldsUnchanged(['stripeAccountId', 'payoutSchedule']);
+        allow delete: if isAuthenticatedOwner(artistId)
+          && docId in ['settings', 'waitlist'];
+      }
+    }
+
+    // ===============================================================
+    // Artist Schedules Collection (/artist_schedules/{artistId})
+    // ===============================================================
+    match /artist_schedules/{artistId} {
+      allow read: if true;
+      allow create, update: if isAuthenticatedOwner(artistId)
+        && isValidArtistScheduleDoc(artistId, request.resource.data);
+      allow delete: if isAuthenticatedOwner(artistId);
+    }
+
+    // ===============================================================
+    // Bookings Collection (/bookings/{bookingId}) & Private Location
+    // ===============================================================
+    match /bookings/{bookingId} {
+      allow read: if isAuthenticatedUser()
+        && (resource.data.clientId == request.auth.uid || resource.data.artistId == request.auth.uid);
+      allow create: if false;
+      allow update: if isAuthenticatedUser()
+        && isValidBookingUpdate(request.resource.data)
+        && (resource.data.clientId == request.auth.uid || resource.data.artistId == request.auth.uid)
+        && areImmutableFieldsUnchanged([
+          'clientId',
+          'artistId',
+          'createdAt',
+          'status',
+          'escrowStatus',
+          'paymentStatus',
+          'depositAmount',
+          'depositCents',
+          'depositAmountCents',
+          'totalAmount',
+          'totalPriceCents',
+          'platformFeeCents',
+          'totalChargeCents',
+          'artistPayoutCents',
+          'promoFeeWaived',
+          'transferGroup',
+          'stripePaymentIntentId',
+          'depositPaidAt',
+          'confirmedAt'
+        ]);
+      allow delete: if false;
+
+      match /private_location/{docId} {
+        allow read: if isAuthenticatedUser()
+          && exists(/databases/$(database)/documents/bookings/$(bookingId))
+          && (
+            get(/databases/$(database)/documents/bookings/$(bookingId)).data.artistId == request.auth.uid
+            || (
+              get(/databases/$(database)/documents/bookings/$(bookingId)).data.clientId == request.auth.uid
+              && get(/databases/$(database)/documents/bookings/$(bookingId)).data.status in [
+                'deposit_confirmed',
+                'confirmed',
+                'completed'
+              ]
+            )
+          );
+        allow create, update: if isAuthenticatedUser()
+          && exists(/databases/$(database)/documents/bookings/$(bookingId))
+          && get(/databases/$(database)/documents/bookings/$(bookingId)).data.artistId == request.auth.uid
+          && isValidPrivateLocationDoc(request.resource.data);
+        allow delete: if isAuthenticatedUser()
+          && exists(/databases/$(database)/documents/bookings/$(bookingId))
+          && get(/databases/$(database)/documents/bookings/$(bookingId)).data.artistId == request.auth.uid;
+      }
+    }
+
+    // ===============================================================
+    // Appointments Collection (/appointments/{appointmentId})
+    // ===============================================================
+    match /appointments/{appointmentId} {
+      allow read: if isAuthenticatedUser()
+        && (resource.data.clientId == request.auth.uid || resource.data.artistId == request.auth.uid);
+      allow create: if isAuthenticatedUser()
+        && isValidAppointmentDoc(request.resource.data)
+        && request.resource.data.artistId == request.auth.uid
+        && request.auth.token.isArtist == true;
+      allow update: if isAuthenticatedUser()
+        && isValidAppointmentDoc(request.resource.data)
+        && areImmutableFieldsUnchanged(['clientId', 'artistId', 'createdAt'])
+        && (
+          resource.data.artistId == request.auth.uid
+          || (
+            resource.data.clientId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes', 'status', 'updatedAt'])
+            && (
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status'])
+              || request.resource.data.status == 'cancelled'
+            )
+          )
+        );
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // Custom Requests Collection (/custom_requests/{requestId})
+    // ===============================================================
+    match /custom_requests/{requestId} {
+      allow read: if isAuthenticatedUser()
+        && (resource.data.clientId == request.auth.uid || resource.data.artistId == request.auth.uid);
+      allow create: if isAuthenticatedUser()
+        && isValidCustomRequestDoc(request.resource.data)
+        && request.resource.data.clientId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && !request.resource.data.keys().hasAny([
+          'deposit',
+          'estimatedPrice',
+          'durationMinutes',
+          'artistQuotedAt'
+        ]);
+      allow update: if isAuthenticatedUser()
+        && isValidCustomRequestDoc(request.resource.data)
+        && areImmutableFieldsUnchanged(['clientId', 'artistId', 'createdAt'])
+        && (
+          resource.data.artistId == request.auth.uid
+          || (
+            resource.data.clientId == request.auth.uid
+            && areImmutableFieldsUnchanged([
+              'deposit',
+              'estimatedPrice',
+              'durationMinutes',
+              'artistQuotedAt',
+              'status'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
     // ===============================================================
     // Chats Collection (/chats/{threadId}) & Messages Subcollection
     // ===============================================================
     match /chats/{threadId} {
-      allow get: if isSignedIn() && (
+      allow get: if isAuthenticatedUser() && (
         (resource == null && isCanonicalParticipantThreadId(threadId))
         || (resource != null && request.auth.uid in resource.data.participants)
       );
-      allow list: if isSignedIn()
+      allow list: if isAuthenticatedUser()
         && request.auth.uid in resource.data.participants;
-      allow create: if isSignedIn()
-        && isDocSizeValid()
+      allow create: if isAuthenticatedUser()
+        && isValidChatDoc(request.resource.data)
         && request.auth.uid in request.resource.data.participants
-        && request.resource.data.participants.size() == 2
-        && request.resource.data.clientId is string
-        && request.resource.data.artistId is string
-        && request.resource.data.clientId.size() > 0
-        && request.resource.data.artistId.size() > 0
-        && request.resource.data.clientId != request.resource.data.artistId
-        && request.resource.data.clientId in request.resource.data.participants
-        && request.resource.data.artistId in request.resource.data.participants
         && (
           !threadId.matches('^dm_.*')
           || (threadId.matches('^dm_guest_.*') && request.resource.data.clientId == 'client_unknown')
           || threadId == 'dm_' + request.resource.data.clientId + '_' + request.resource.data.artistId
         )
+        && (
+          (request.auth.token.isArtist == true && request.resource.data.artistId == request.auth.uid)
+          || hasConfirmedBookingForChat(request.resource.data)
+        )
         && areChatUnreadCountersValidOnCreate();
-      allow update: if isSignedIn()
-        && isDocSizeValid()
+      allow update: if isAuthenticatedUser()
+        && isValidChatDoc(request.resource.data)
         && request.auth.uid in resource.data.participants
         && areImmutableFieldsUnchanged(['participants', 'clientId', 'artistId', 'bookingId', 'createdAt'])
         && areChatUnreadCountersValidOnUpdate();
       allow delete: if false;
 
       match /messages/{messageId} {
-        allow read: if isSignedIn()
+        allow read: if isAuthenticatedUser()
           && exists(/databases/$(database)/documents/chats/$(threadId))
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(threadId)).data.participants;
-        allow create: if isSignedIn()
-          && isDocSizeValid()
+        allow create: if isAuthenticatedUser()
+          && isValidChatMessage(request.resource.data)
           && exists(/databases/$(database)/documents/chats/$(threadId))
-          && request.auth.uid in get(/databases/$(database)/documents/chats/$(threadId)).data.participants
-          && request.resource.data.senderId == request.auth.uid;
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(threadId)).data.participants;
         allow update, delete: if false;
       }
     }
@@ -318,15 +755,18 @@ service cloud.firestore {
     // Notifications Collection (/notifications/{notificationId})
     // ===============================================================
     match /notifications/{notificationId} {
-      allow read: if isSignedIn()
+      allow read: if isAuthenticatedUser()
         && resource.data.recipientId == request.auth.uid;
-      allow create: if isSignedIn()
-        && isDocSizeValid()
-        && request.resource.data.senderId == request.auth.uid;
-      allow update: if isSignedIn()
+      allow create: if false;
+      allow update: if isAuthenticatedUser()
+        && isValidNotificationUpdate(request.resource.data)
         && resource.data.recipientId == request.auth.uid
-        && areImmutableFieldsUnchanged(['recipientId', 'senderId', 'createdAt', 'message', 'type']);
-      allow delete: if isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'isRead',
+          'readAt',
+          'updatedAt'
+        ]);
+      allow delete: if isAuthenticatedUser()
         && resource.data.recipientId == request.auth.uid;
     }
 
@@ -334,9 +774,7 @@ service cloud.firestore {
     // Support Escalations Collection (/support_escalations/{ticketId})
     // ===============================================================
     match /support_escalations/{ticketId} {
-      allow create: if isDocSizeValid()
-        && request.resource.data.status == 'open'
-        && (!('uid' in request.resource.data) || (isSignedIn() && request.resource.data.uid == request.auth.uid));
+      allow create: if isValidSupportEscalation(request.resource.data);
       allow read, update, delete: if false;
     }
 
@@ -350,10 +788,10 @@ service cloud.firestore {
 
     // ===============================================================
     // Core Config Collection (/core_config/{configId})
+    // Admin SDK only: fee rates and internal platform configuration.
     // ===============================================================
     match /core_config/{configId} {
-      allow read: if isSignedIn();
-      allow write: if false;
+      allow read, write: if false;
     }
 
     // ===============================================================

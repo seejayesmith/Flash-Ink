@@ -191,12 +191,17 @@ class BooksStatusCard extends StatelessWidget {
             ),
         ],
       ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(AppRadius.radiusLg),
-        child: InkWell(
-          onTap: onOpenSettings,
+      child: Semantics(
+        button: onOpenSettings != null,
+        label: onOpenSettings != null
+            ? 'Open booking settings, $statusBadge'
+            : null,
+        child: Material(
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(AppRadius.radiusLg),
+          child: InkWell(
+            onTap: onOpenSettings,
+            borderRadius: BorderRadius.circular(AppRadius.radiusLg),
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -254,7 +259,10 @@ class BooksStatusCard extends StatelessWidget {
                         // Main switch for backwards-compatible test assertions
                         FlashSwitch(
                           key: const Key('books_status_switch'),
-                          value: payoutsReady && schedule.isBooksOpen && !isPaused,
+                          semanticLabel: 'Toggle books open or closed',
+                          value: payoutsReady &&
+                              schedule.isBooksOpen &&
+                              !isPaused,
                           onChanged: (val) {
                             if (!val) {
                               ArtistDashboardRepository.closeBooks();
@@ -334,8 +342,9 @@ class BooksStatusCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 
   String _formatLaunchDateTime(DateTime dt) {
     const months = [

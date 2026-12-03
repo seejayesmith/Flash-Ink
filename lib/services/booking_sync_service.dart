@@ -348,11 +348,19 @@ class BookingSyncService {
   }
 
   /// Persists or updates a [BookingRequest] in Cloud Firestore (`custom_requests` collection).
+  ///
+  /// When [status] is `'pending'` (client submission), authoritative pricing fields
+  /// (`estimatedPrice`, `deposit`, `durationMinutes`) are intentionally omitted and
+  /// client-suggested hints are stored under `clientEstimatedPrice` and
+  /// `clientSuggestedDeposit` so Firestore rules can strictly block client price
+  /// tampering. Authoritative pricing is only written when the artist quotes,
+  /// accepts, proposes, or declines (`status != 'pending'`).
   static Future<void> syncCustomRequestToCloud(
     BookingRequest request, {
     String? clientId,
     String? artistId,
     String status = 'pending',
+    FirebaseFirestore? firestore,
   }) async {
     final effectiveClientId = (clientId != null && clientId.trim().isNotEmpty)
         ? clientId.trim()
@@ -365,7 +373,14 @@ class BookingSyncService {
             ? request.artistId!.trim()
             : 'artist_unknown');
 
-    final payload = {
+    final normalizedStatus = status.trim().toLowerCase();
+    final isClientSubmission = normalizedStatus == 'pending';
+    final isArtistQuoteOrApproval = normalizedStatus == 'quoted' ||
+        normalizedStatus == 'accepted' ||
+        normalizedStatus == 'proposal_sent';
+    final nowIso = DateTime.now().toIso8601String();
+
+    final payload = <String, dynamic>{
       'id': request.id,
       'clientId': effectiveClientId,
       'artistId': effectiveArtistId,
@@ -381,20 +396,27 @@ class BookingSyncService {
       'size': request.size,
       'sketchImageUrl': request.sketchImageUrl,
       'referenceImageUrls': request.referenceImageUrls,
-      'estimatedPrice': request.estimatedPrice,
-      'deposit': request.deposit,
+      if (isClientSubmission) ...{
+        'clientEstimatedPrice': request.estimatedPrice,
+        'clientSuggestedDeposit': request.deposit,
+      } else ...{
+        'estimatedPrice': request.estimatedPrice,
+        'deposit': request.deposit,
+        if (isArtistQuoteOrApproval) 'artistQuotedAt': nowIso,
+      },
       'isSilentAppointment': request.isSilentAppointment,
       'preferredDate': request.preferredDate?.toIso8601String(),
       'preferredTimeSlot': request.preferredTimeSlot,
       'status': status,
-      'updatedAt': DateTime.now().toIso8601String(),
+      'updatedAt': nowIso,
     };
 
     syncedPayloads.add({'collection': 'custom_requests', 'data': payload});
 
-    if (!enableCloudWrites) return;
+    if (!enableCloudWrites && firestore == null) return;
     try {
-      await FirebaseFirestore.instance
+      final db = firestore ?? FirebaseFirestore.instance;
+      await db
           .collection('custom_requests')
           .doc(request.id)
           .set(payload, SetOptions(merge: true));
@@ -465,12 +487,14 @@ class BookingSyncService {
   static Future<void> syncWaitlistToCloud(
     List<WaitlistEntry> entries, {
     required String artistId,
+    FirebaseFirestore? firestore,
   }) =>
       ScheduleCloudSync.syncWaitlistToCloud(
         entries,
         artistId: artistId,
         syncedPayloads: syncedPayloads,
         enableCloudWrites: enableCloudWrites,
+        firestore: firestore,
       );
 
   static Future<void> syncChatThreadToCloud(
@@ -778,15 +802,9 @@ class BookingSyncService {
     syncedPayloads
         .add({'collection': 'notifications', 'data': notification.toMap()});
 
-    if (enableCloudWrites) {
-      try {
-        FirebaseFirestore.instance
-            .collection('notifications')
-            .doc(notification.id)
-            .set(notification.toMap())
-            .catchError((_) {});
-      } catch (_) {}
-    }
+    // Direct client writes to `/notifications/{id}` are blocked by Firestore
+    // security rules (`allow create: if false`); real FCM and notification docs
+    // are emitted server-side by Cloud Functions.
 
     return notification;
   }

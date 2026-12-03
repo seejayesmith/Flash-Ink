@@ -1,3 +1,4 @@
+import * as crypto from 'crypto';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { admin, db } from './firebase';
 import {
@@ -37,6 +38,16 @@ function sanitizeLockSegment(raw: string): string {
     .replace(/^_+|_+$/g, '');
 }
 
+export function generateServerBookingId(prefix = 'INK'): string {
+  const cleanPrefix = prefix.trim().replace(/[^A-Za-z0-9_-]+/g, '') || 'INK';
+  const suffix = crypto.randomBytes(6).toString('hex').toUpperCase();
+  return `${cleanPrefix}-${suffix}`;
+}
+
+export function buildDayLockId(artistId: string, dateKey: string): string {
+  return `day_${sanitizeLockSegment(artistId)}_${sanitizeLockSegment(dateKey)}`;
+}
+
 export function buildSlotLockId(
   artistId: string,
   dateKey: string,
@@ -47,6 +58,145 @@ export function buildSlotLockId(
 
 export function buildFlashLockId(artistId: string, flashId: string): string {
   return `flash_${sanitizeLockSegment(artistId)}_${sanitizeLockSegment(flashId)}`;
+}
+
+export interface ActiveDayLockEntry {
+  bookingId: string;
+  holderClientId: string;
+  timeSlot: string;
+  startMinutes: number;
+  durationMinutes: number;
+  bufferMinutes: number;
+  endMinutes: number;
+  expiresAtMs: number;
+  createdAtMs: number;
+}
+
+function parseLockEntryMillis(raw: unknown): number {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return raw;
+  }
+  if (raw && typeof (raw as admin.firestore.Timestamp).toMillis === 'function') {
+    return (raw as admin.firestore.Timestamp).toMillis();
+  }
+  if (typeof raw === 'string') {
+    const parsed = Date.parse(raw);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  return 0;
+}
+
+export function pruneExpiredDayLocks(
+  locksMap: unknown,
+  nowMs: number
+): Record<string, ActiveDayLockEntry> {
+  const pruned: Record<string, ActiveDayLockEntry> = {};
+  if (!locksMap || typeof locksMap !== 'object' || Array.isArray(locksMap)) {
+    return pruned;
+  }
+
+  for (const [key, rawValue] of Object.entries(locksMap as Record<string, unknown>)) {
+    if (!rawValue || typeof rawValue !== 'object' || Array.isArray(rawValue)) {
+      continue;
+    }
+    const rec = rawValue as Record<string, unknown>;
+    const bookingId =
+      typeof rec.bookingId === 'string' && rec.bookingId.trim().length > 0
+        ? rec.bookingId.trim()
+        : key.trim();
+    if (!bookingId) continue;
+
+    const expiresAtMs = parseLockEntryMillis(rec.expiresAtMs ?? rec.expiresAt);
+    if (expiresAtMs <= nowMs) continue;
+
+    const startMinutes =
+      typeof rec.startMinutes === 'number' && Number.isFinite(rec.startMinutes)
+        ? Math.floor(rec.startMinutes)
+        : parseTimeLabelToMinutes(rec.timeSlot);
+    if (startMinutes === null) continue;
+
+    const durationMinutes =
+      typeof rec.durationMinutes === 'number' && rec.durationMinutes > 0
+        ? Math.floor(rec.durationMinutes)
+        : DEFAULT_FALLBACK_DURATION_MINUTES;
+    const bufferMinutes =
+      typeof rec.bufferMinutes === 'number' && rec.bufferMinutes >= 0
+        ? Math.floor(rec.bufferMinutes)
+        : DEFAULT_FALLBACK_BUFFER_MINUTES;
+    const endMinutes =
+      typeof rec.endMinutes === 'number' && rec.endMinutes > startMinutes
+        ? Math.floor(rec.endMinutes)
+        : startMinutes + durationMinutes + bufferMinutes;
+
+    pruned[bookingId] = {
+      bookingId,
+      holderClientId: String(rec.holderClientId || '').trim(),
+      timeSlot: String(rec.timeSlot || formatMinutesToTimeLabel(startMinutes)).trim(),
+      startMinutes,
+      durationMinutes,
+      bufferMinutes,
+      endMinutes,
+      expiresAtMs,
+      createdAtMs: parseLockEntryMillis(rec.createdAtMs ?? rec.createdAt),
+    };
+  }
+
+  return pruned;
+}
+
+export function assertNoDayLockOverlap(params: {
+  activeLocks: Record<string, ActiveDayLockEntry>;
+  candidateStart: number;
+  candidateEnd: number;
+  clientUid?: string;
+  currentBookingId?: string;
+}): void {
+  const { activeLocks, candidateStart, candidateEnd, currentBookingId } = params;
+  const cleanCurrentBookingId = (currentBookingId || '').trim();
+
+  for (const entry of Object.values(activeLocks)) {
+    if (cleanCurrentBookingId && entry.bookingId === cleanCurrentBookingId) {
+      continue;
+    }
+    if (intervalsOverlap(candidateStart, candidateEnd, entry.startMinutes, entry.endMinutes)) {
+      throwTimeSlotConflict(
+        'TIME_SLOT_CONFLICT: Another collector is currently checking out an overlapping time slot. Please try again in a few minutes or choose another slot.'
+      );
+    }
+  }
+}
+
+export function appendBookedSlotIfAbsent(
+  existingBookedSlots: unknown,
+  newEntry: IntervalSlotRecord
+): IntervalSlotRecord[] {
+  const existing = Array.isArray(existingBookedSlots)
+    ? existingBookedSlots.filter(
+        (item): item is Record<string, unknown> =>
+          !!item && typeof item === 'object' && !Array.isArray(item)
+      )
+    : [];
+
+  const alreadyPresent = existing.some((rec) => {
+    const recDate = extractDateKey(rec.date ?? rec.dateKey);
+    if (recDate !== newEntry.date) return false;
+    if (
+      typeof rec.startMinutes === 'number' &&
+      typeof rec.endMinutes === 'number'
+    ) {
+      return (
+        Math.floor(rec.startMinutes) === newEntry.startMinutes &&
+        Math.floor(rec.endMinutes) === newEntry.endMinutes
+      );
+    }
+    const parsedStart = parseTimeLabelToMinutes(rec.time ?? rec.timeSlot);
+    return parsedStart === newEntry.startMinutes;
+  });
+
+  if (!alreadyPresent) {
+    existing.push(newEntry as unknown as Record<string, unknown>);
+  }
+  return existing as unknown as IntervalSlotRecord[];
 }
 
 export function normalizeSlotLabel(raw: unknown): string {
@@ -134,52 +284,22 @@ export async function assertSlotIsAvailable(
     isTouchUp: options?.isTouchUp === true,
   });
 
-  // 2. Check active 10-minute checkout locks on the same artist + date for interval overlap.
-  const locksSnap = await db
+  // 2. Check active 10-minute per-day checkout locks on the same artist + date for interval overlap.
+  const dayLockId = buildDayLockId(artistId, dateKey);
+  const dayLockSnap = await db
     .collection(CHECKOUT_LOCKS_COLLECTION)
-    .where('artistId', '==', artistId)
+    .doc(dayLockId)
     .get();
-  for (const lockDoc of locksSnap.docs) {
-    const lockData = lockDoc.data() as Record<string, unknown>;
-    if (String(lockData.lockType || '') !== 'slot') continue;
-    if (String(lockData.dateKey || '').trim() !== dateKey) continue;
-
-    const expiresAtMs =
-      lockData.expiresAt instanceof admin.firestore.Timestamp
-        ? lockData.expiresAt.toMillis()
-        : typeof lockData.expiresAt === 'string'
-          ? Date.parse(lockData.expiresAt)
-          : 0;
-    const holderUid = String(lockData.holderClientId || '').trim();
-    const lockBookingId = String(lockData.bookingId || '').trim();
-    const isSameHolder =
-      (clientUid.length > 0 && holderUid === clientUid) ||
-      (currentBookingId.length > 0 && lockBookingId === currentBookingId);
-    if (expiresAtMs <= nowMs || isSameHolder) continue;
-
-    const lockStart =
-      typeof lockData.startMinutes === 'number'
-        ? Math.floor(lockData.startMinutes)
-        : parseTimeLabelToMinutes(lockData.timeSlot);
-    if (lockStart === null) continue;
-    const lockDuration =
-      typeof lockData.durationMinutes === 'number' && lockData.durationMinutes > 0
-        ? Math.floor(lockData.durationMinutes)
-        : defaultDuration;
-    const lockBuffer =
-      typeof lockData.bufferMinutes === 'number' && lockData.bufferMinutes >= 0
-        ? Math.floor(lockData.bufferMinutes)
-        : defaultBuffer;
-    const lockEnd =
-      typeof lockData.endMinutes === 'number' && lockData.endMinutes > lockStart
-        ? Math.floor(lockData.endMinutes)
-        : lockStart + lockDuration + lockBuffer;
-
-    if (intervalsOverlap(candidateStart, candidateEnd, lockStart, lockEnd)) {
-      throwTimeSlotConflict(
-        'TIME_SLOT_CONFLICT: Another collector is currently checking out an overlapping time slot. Please try again in a few minutes or choose another slot.'
-      );
-    }
+  if (dayLockSnap.exists) {
+    const dayLockData = (dayLockSnap.data() || {}) as Record<string, unknown>;
+    const activeLocks = pruneExpiredDayLocks(dayLockData.locks, nowMs);
+    assertNoDayLockOverlap({
+      activeLocks,
+      candidateStart,
+      candidateEnd,
+      clientUid,
+      currentBookingId,
+    });
   }
 
   // 3. Cross-check `/appointments` and `/bookings` directly for interval overlaps.

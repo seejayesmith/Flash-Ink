@@ -164,7 +164,11 @@ class UserRepository {
 
     final sanitized = Map<String, dynamic>.from(fields)
       ..remove('isArtist')
-      ..remove('claimsUpdatedAt');
+      ..remove('claimsUpdatedAt')
+      ..remove('roles')
+      ..remove('free_bookings_remaining')
+      ..remove('freeBookingsRemaining')
+      ..remove('phoneVerified');
 
     // Never allow client SDK to write 'role': 'artist' (forbidden by firestore.rules).
     if (sanitized['role'] != null && sanitized['role'] != 'client') {

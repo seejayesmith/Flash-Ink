@@ -220,17 +220,17 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                 glassEnabled: true,
                 androidSurfaceColor: const Color(0xFF171A1A),
                 topRadius: AppRadius.radiusSheet,
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(
-                    20,
-                    20,
-                    20,
-                    MediaQuery.viewInsetsOf(ctx).bottom + 24,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                       Center(
                         child: Container(
                           width: 40,
@@ -276,17 +276,32 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                             ),
                           ),
                           if (selectedOptions.isNotEmpty)
-                            GestureDetector(
-                              onTap: () => setModalState(() {
-                                selectedOptions.clear();
-                                limitHint = null;
-                              }),
-                              child: Text(
-                                'Clear',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: const Color(0xFF8C9191),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
+                            Semantics(
+                              button: true,
+                              label: 'Clear proposed options',
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => setModalState(() {
+                                  selectedOptions.clear();
+                                  limitHint = null;
+                                }),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  child: Center(
+                                    widthFactor: 1.0,
+                                    heightFactor: 1.0,
+                                    child: Text(
+                                      'Clear',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        color: const Color(0xFF8C9191),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -316,44 +331,62 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                       else
                         Wrap(
                           spacing: 8,
-                          runSpacing: 8,
+                          runSpacing: 0,
                           children: selectedOptions.asMap().entries.map((entry) {
                             final opt = entry.value;
-                            return Container(
-                              key: Key('selected_proposal_chip_${entry.key}'),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0x24EEC200),
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(
-                                  color: const Color(0xFFEEC200),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+                            final chipText =
+                                '${_formatShortDate(opt.date)} • ${opt.timeSlot}';
+                            return SizedBox(
+                              height: 48,
+                              child: Stack(
+                                alignment: Alignment.center,
                                 children: [
-                                  Text(
-                                    '${_formatShortDate(opt.date)} • ${opt.timeSlot}',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      color: const Color(0xFFEEC200),
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
+                                  Container(
+                                    key: Key(
+                                        'selected_proposal_chip_${entry.key}'),
+                                    padding: const EdgeInsets.fromLTRB(
+                                        10, 6, 32, 6),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0x24EEC200),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: const Color(0xFFEEC200),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      chipText,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        color: const Color(0xFFEEC200),
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
-                                  GestureDetector(
-                                    key: Key('remove_proposal_chip_${entry.key}'),
-                                    onTap: () => setModalState(() {
-                                      selectedOptions.removeAt(entry.key);
-                                      limitHint = null;
-                                    }),
-                                    child: const Icon(
-                                      Icons.close_rounded,
-                                      color: Color(0xFFEEC200),
-                                      size: 14,
+                                  Positioned(
+                                    right: 0,
+                                    top: 0,
+                                    bottom: 0,
+                                    width: 48,
+                                    child: Semantics(
+                                      button: true,
+                                      label: 'Remove $chipText',
+                                      child: GestureDetector(
+                                        key: Key(
+                                            'remove_proposal_chip_${entry.key}'),
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => setModalState(() {
+                                          selectedOptions.removeAt(entry.key);
+                                          limitHint = null;
+                                        }),
+                                        child: const Align(
+                                          alignment: Alignment(0.45, 0),
+                                          child: Icon(
+                                            Icons.close_rounded,
+                                            color: Color(0xFFEEC200),
+                                            size: 14,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -399,6 +432,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                               children: [
                                 IconButton(
                                   key: const Key('proposal_calendar_prev_month'),
+                                  tooltip: 'Previous month',
                                   icon: Icon(
                                     Icons.chevron_left,
                                     color: displayMonth.isAfter(firstOfCurrentMonth)
@@ -406,8 +440,6 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                         : const Color(0xFF444848),
                                     size: 20,
                                   ),
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
                                   onPressed: displayMonth.isAfter(firstOfCurrentMonth)
                                       ? () => setModalState(() {
                                             displayMonth = DateTime(
@@ -418,23 +450,27 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                           })
                                       : null,
                                 ),
-                                Text(
-                                  '${_monthNames[displayMonth.month - 1]} ${displayMonth.year}',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    color: Colors.white,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      '${_monthNames[displayMonth.month - 1]} ${displayMonth.year}',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        color: Colors.white,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 IconButton(
                                   key: const Key('proposal_calendar_next_month'),
+                                  tooltip: 'Next month',
                                   icon: const Icon(
                                     Icons.chevron_right,
                                     color: Colors.white,
                                     size: 20,
                                   ),
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
                                   onPressed: () => setModalState(() {
                                     displayMonth = DateTime(
                                       displayMonth.year,
@@ -447,11 +483,9 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                             ),
                             const SizedBox(height: 10),
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceAround,
                               children: _weekdays
                                   .map(
-                                    (d) => SizedBox(
-                                      width: 30,
+                                    (d) => Expanded(
                                       child: Center(
                                         child: Text(
                                           d,
@@ -470,17 +504,14 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                             Column(
                               children: List.generate(rowCount, (rowIndex) {
                                 return Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 2),
+                                  padding: const EdgeInsets.symmetric(vertical: 1),
                                   child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceAround,
                                     children: List.generate(7, (colIndex) {
                                       final dayNum =
                                           rowIndex * 7 + colIndex - firstWeekday + 1;
                                       if (dayNum < 1 || dayNum > daysInMonth) {
-                                        return const SizedBox(
-                                          width: 32,
-                                          height: 32,
+                                        return const Expanded(
+                                          child: SizedBox(height: 48),
                                         );
                                       }
                                       final cellDate = DateTime(
@@ -505,44 +536,70 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                             o.date.month == cellDate.month &&
                                             o.date.day == cellDate.day,
                                       );
+                                      final monthLabel =
+                                          _monthNames[displayMonth.month - 1];
 
-                                      return GestureDetector(
-                                        key: Key('proposal_calendar_day_$dayNum'),
-                                        onTap: !isBookable
-                                            ? null
-                                            : () => setModalState(() {
-                                                  tempDate = cellDate;
-                                                  limitHint = null;
-                                                }),
-                                        child: Container(
-                                          width: 32,
-                                          height: 32,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: isSelectedDay
-                                                ? const Color(0xFFEEC200)
-                                                : Colors.transparent,
-                                            border: hasPickedOption && !isSelectedDay
-                                                ? Border.all(
-                                                    color: const Color(0xFFEEC200),
-                                                    width: 1.2,
-                                                  )
-                                                : null,
-                                          ),
-                                          child: Center(
-                                            child: Text(
-                                              '$dayNum',
-                                              style: GoogleFonts.plusJakartaSans(
-                                                color: isSelectedDay
-                                                    ? const Color(0xFF121414)
-                                                    : (!isBookable
-                                                        ? const Color(0xFF424747)
-                                                        : Colors.white),
-                                                fontSize: 12,
-                                                fontWeight: isSelectedDay ||
-                                                        hasPickedOption
-                                                    ? FontWeight.bold
-                                                    : FontWeight.w500,
+                                      return Expanded(
+                                        child: Semantics(
+                                          button: true,
+                                          selected: isSelectedDay,
+                                          enabled: isBookable,
+                                          label:
+                                              '$monthLabel $dayNum, ${displayMonth.year}${!isBookable ? ', unavailable' : ''}',
+                                          child: GestureDetector(
+                                            key: Key(
+                                                'proposal_calendar_day_$dayNum'),
+                                            behavior: HitTestBehavior.opaque,
+                                            onTap: !isBookable
+                                                ? null
+                                                : () => setModalState(() {
+                                                      tempDate = cellDate;
+                                                      limitHint = null;
+                                                    }),
+                                            child: SizedBox(
+                                              height: 48,
+                                              child: Center(
+                                                child: Container(
+                                                  width: 32,
+                                                  height: 32,
+                                                  decoration: BoxDecoration(
+                                                    shape: BoxShape.circle,
+                                                    color: isSelectedDay
+                                                        ? const Color(0xFFEEC200)
+                                                        : Colors.transparent,
+                                                    border: hasPickedOption &&
+                                                            !isSelectedDay
+                                                        ? Border.all(
+                                                            color: const Color(
+                                                                0xFFEEC200),
+                                                            width: 1.2,
+                                                          )
+                                                        : null,
+                                                  ),
+                                                  child: Center(
+                                                    child: Text(
+                                                      '$dayNum',
+                                                      style: GoogleFonts
+                                                          .plusJakartaSans(
+                                                        color: isSelectedDay
+                                                            ? const Color(
+                                                                0xFF121414)
+                                                            : (!isBookable
+                                                                ? const Color(
+                                                                    0xFF424747)
+                                                                : Colors.white),
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            isSelectedDay ||
+                                                                    hasPickedOption
+                                                                ? FontWeight
+                                                                    .bold
+                                                                : FontWeight
+                                                                    .w500,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -593,6 +650,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
 
                           return ChoiceChip(
                             key: Key('proposal_slot_${slot.time}'),
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
                             label: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -686,6 +744,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                           final isSel = tempDurationMinutes == mins;
                           return ChoiceChip(
                             key: Key('proposal_duration_$mins'),
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
                             label: Text('$hrs ${hrs == 1 ? 'hr' : 'hrs'}'),
                             selected: isSel,
                             showCheckmark: false,
@@ -771,7 +830,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     IconButton(
-                                      visualDensity: VisualDensity.compact,
+                                      tooltip: 'Decrease estimated price',
                                       icon: const Icon(
                                         Icons.remove_circle_outline,
                                         color: Color(0xFF8C9191),
@@ -790,7 +849,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                       ),
                                     ),
                                     IconButton(
-                                      visualDensity: VisualDensity.compact,
+                                      tooltip: 'Increase estimated price',
                                       icon: const Icon(
                                         Icons.add_circle_outline,
                                         color: Color(0xFFEEC200),
@@ -820,7 +879,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     IconButton(
-                                      visualDensity: VisualDensity.compact,
+                                      tooltip: 'Decrease deposit',
                                       icon: const Icon(
                                         Icons.remove_circle_outline,
                                         color: Color(0xFF8C9191),
@@ -841,7 +900,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                       ),
                                     ),
                                     IconButton(
-                                      visualDensity: VisualDensity.compact,
+                                      tooltip: 'Increase deposit',
                                       icon: const Icon(
                                         Icons.add_circle_outline,
                                         color: Color(0xFFEEC200),
@@ -860,8 +919,23 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                           ],
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      AppButtons.primaryCTA(
+                          ],
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: EdgeInsets.fromLTRB(
+                        20,
+                        12,
+                        20,
+                        MediaQuery.viewInsetsOf(ctx).bottom + 20,
+                      ),
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          top: BorderSide(color: Color(0xFF262929)),
+                        ),
+                      ),
+                      child: AppButtons.primaryCTA(
                         key: const Key('confirm_proposal_button'),
                         onPressed: !canSend
                             ? null
@@ -895,8 +969,8 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                         backgroundColor: const Color(0xFFEEC200),
                         foregroundColor: const Color(0xFF121414),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             );
@@ -1238,6 +1312,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
         elevation: 0,
         leading: IconButton(
           key: const Key('request_back_button'),
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
           onPressed: () => Navigator.pop(context),
         ),

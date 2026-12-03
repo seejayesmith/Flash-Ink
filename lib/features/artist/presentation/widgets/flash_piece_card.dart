@@ -25,9 +25,13 @@ class FlashPieceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return Semantics(
+      button: true,
+      label:
+          '${piece.title}, ${piece.location}, ${piece.size}, deposit \$${piece.deposit}',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.radiusMd),
         child: Ink(
@@ -110,7 +114,8 @@ class FlashPieceCard extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   Widget _buildImage() {

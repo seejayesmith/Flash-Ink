@@ -143,7 +143,6 @@ class OnboardingStepScaffold extends StatelessWidget {
                             onBack!();
                           },
                           tooltip: 'Back',
-                          padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                         ),
                       )

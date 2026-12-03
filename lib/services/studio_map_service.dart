@@ -431,7 +431,7 @@ class StudioMapService {
       });
 
       final resolvedPhotoUrl =
-          placesService?.buildPhotoUrl(place.photoReference, maxWidth: 800);
+          placesService?.buildPhotoUrl(place.photoReference);
 
       if (existingIdx != -1) {
         final existing = merged[existingIdx];

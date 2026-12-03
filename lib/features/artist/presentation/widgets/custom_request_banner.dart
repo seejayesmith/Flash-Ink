@@ -21,9 +21,12 @@ class CustomRequestBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenGutter),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+      child: Semantics(
+        button: true,
+        label: 'Got an idea? Submit a Custom Request',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
           onTap: onTap ??
               () {
                 Navigator.push(
@@ -133,6 +136,7 @@ class CustomRequestBanner extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 }

@@ -113,11 +113,15 @@ class FeaturedArtistSpotlight extends StatelessWidget {
                             children: [
                               const Icon(Icons.star, color: AppTheme.gold, size: 13),
                               const SizedBox(width: 3),
-                              Text(
-                                '${artist.rating} rating • ${artist.availablePieces} available designs',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: AppTheme.navInactive,
-                                  fontSize: 11,
+                              Expanded(
+                                child: Text(
+                                  '${artist.rating} rating • ${artist.availablePieces} available designs',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: AppTheme.navInactive,
+                                    fontSize: 11,
+                                  ),
                                 ),
                               ),
                             ],

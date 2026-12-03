@@ -83,8 +83,14 @@ export const completeArtistOnboarding = onCall(async (request) => {
       ? data.minDeposit
       : 50;
 
-  // 1. Stamp the tamper-proof Custom Claim onto the user's Firebase Auth JWT
+  // 1. Stamp the tamper-proof Custom Claim onto the user's Firebase Auth JWT (merging existing claims)
+  const existingUserRecord = await admin.auth().getUser(uid);
+  const existingClaims = (existingUserRecord.customClaims || {}) as Record<
+    string,
+    unknown
+  >;
   await admin.auth().setCustomUserClaims(uid, {
+    ...existingClaims,
     role: 'artist',
     isArtist: true,
     isClient: true,

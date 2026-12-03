@@ -116,20 +116,51 @@ class ChatService {
     return ref.getDownloadURL();
   }
 
-  /// Uploads a custom request reference image for [userId] to Firebase Storage
-  /// under `custom_requests/{userId}/{timestamp}_{sanitizedName}` and returns
-  /// its download URL.
+  /// Builds the scoped Firebase Storage object path for a custom request
+  /// reference image or healed-tattoo touch-up photo:
+  /// `custom_requests/{sanitizedUserId}/{sanitizedArtistId}/{timestamp}_{sanitizedName}`.
+  ///
+  /// Both [userId] and [artistId] are sanitized to prevent path traversal and
+  /// must be non-empty so Storage rules can enforce participant-only reads.
+  static String buildCustomRequestImagePath({
+    required String userId,
+    required String artistId,
+    required String fileName,
+    int? timestampMs,
+  }) {
+    final sanitizedUserId =
+        userId.trim().replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final sanitizedArtistId =
+        artistId.trim().replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    if (sanitizedUserId.isEmpty) {
+      throw ArgumentError.value(userId, 'userId', 'Must be non-empty.');
+    }
+    if (sanitizedArtistId.isEmpty) {
+      throw ArgumentError.value(artistId, 'artistId', 'Must be non-empty.');
+    }
+    final sanitizedName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final ts = timestampMs ?? DateTime.now().millisecondsSinceEpoch;
+    return 'custom_requests/$sanitizedUserId/$sanitizedArtistId/${ts}_$sanitizedName';
+  }
+
+  /// Uploads a custom request reference image for [userId] scoped to [artistId]
+  /// in Firebase Storage under
+  /// `custom_requests/{userId}/{artistId}/{timestamp}_{sanitizedName}` and
+  /// returns its download URL.
   static Future<String> uploadCustomRequestImage({
     required String userId,
+    required String artistId,
     required Uint8List bytes,
     required String fileName,
     String? contentType,
     FirebaseStorage? storage,
   }) async {
     final resolvedStorage = storage ?? FirebaseStorage.instance;
-    final sanitizedName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-    final storagePath =
-        'custom_requests/$userId/${DateTime.now().millisecondsSinceEpoch}_$sanitizedName';
+    final storagePath = buildCustomRequestImagePath(
+      userId: userId,
+      artistId: artistId,
+      fileName: fileName,
+    );
     final ref = resolvedStorage.ref().child(storagePath);
     final metadata = SettableMetadata(
       contentType: contentType ?? inferMimeType(fileName),
@@ -146,6 +177,7 @@ class ChatService {
     if (lower.endsWith('.webp')) return 'image/webp';
     if (lower.endsWith('.gif')) return 'image/gif';
     if (lower.endsWith('.heic')) return 'image/heic';
+    if (lower.endsWith('.heif')) return 'image/heif';
     if (lower.endsWith('.pdf')) return 'application/pdf';
     if (lower.endsWith('.txt')) return 'text/plain';
     if (lower.endsWith('.doc')) return 'application/msword';

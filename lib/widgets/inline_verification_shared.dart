@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
+import 'app_underlined_field.dart';
 
 /// Manages the 30-second resend cooldown timer shared by inline phone and
 /// email verification tiles.
@@ -108,28 +109,40 @@ class InlineVerificationActionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      key: buttonKey,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: highlighted
-              ? AppTheme.gold.withAlpha(30)
-              : Colors.white.withAlpha(12),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: highlighted
-                ? AppTheme.gold.withAlpha(120)
-                : Colors.white.withAlpha(30),
-          ),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            color: highlighted ? AppTheme.gold : Colors.white70,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+    return Semantics(
+      button: true,
+      label: label,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: GestureDetector(
+          key: buttonKey,
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: highlighted
+                    ? AppTheme.gold.withAlpha(30)
+                    : Colors.white.withAlpha(12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: highlighted
+                      ? AppTheme.gold.withAlpha(120)
+                      : Colors.white.withAlpha(30),
+                ),
+              ),
+              child: Text(
+                label,
+                style: GoogleFonts.plusJakartaSans(
+                  color: highlighted ? AppTheme.gold : Colors.white70,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -164,36 +177,25 @@ class InlineVerificationErrorText extends StatelessWidget {
   }
 }
 
-/// Builds the dark onyx [InputDecoration] used by inline phone, OTP, and
+/// Builds the underlined [InputDecoration] used by inline phone, OTP, and
 /// email text fields.
 InputDecoration buildInlineVerificationInputDecoration({
   required String hintText,
-  required TextStyle hintStyle,
-  required double borderRadius,
-  required Color borderColor,
-  required EdgeInsetsGeometry contentPadding,
+  TextStyle? hintStyle,
+  double? borderRadius,
+  Color? borderColor,
+  EdgeInsetsGeometry? contentPadding,
   bool includeBaseBorder = false,
   String? counterText,
   Widget? prefixIcon,
+  BoxConstraints? prefixIconConstraints,
 }) {
-  final border = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(borderRadius),
-    borderSide: BorderSide(color: borderColor),
-  );
-  return InputDecoration(
+  return AppInputDecoration.underlined(
     counterText: counterText,
     hintText: hintText,
-    hintStyle: hintStyle,
     prefixIcon: prefixIcon,
-    filled: true,
-    fillColor: AppTheme.onyxSurface,
+    prefixIconConstraints: prefixIconConstraints,
     contentPadding: contentPadding,
-    border: includeBaseBorder ? border : null,
-    enabledBorder: border,
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(borderRadius),
-      borderSide: const BorderSide(color: AppTheme.gold, width: 1.5),
-    ),
   );
 }
 
@@ -221,6 +223,8 @@ class InlineVerificationSubmitButton extends StatelessWidget {
         backgroundColor: AppTheme.gold,
         foregroundColor: AppTheme.onyxBackground,
         disabledBackgroundColor: AppTheme.gold.withAlpha(110),
+        minimumSize: const Size(48, 48),
+        tapTargetSize: MaterialTapTargetSize.padded,
         padding: const EdgeInsets.symmetric(vertical: 12),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -279,31 +283,43 @@ class InlineVerificationFooterActions extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        TextButton(
-          key: editKey,
-          onPressed: onEdit,
-          child: Text(
-            editLabel,
-            style: GoogleFonts.plusJakartaSans(
-              color: editColor,
-              fontSize: 12,
-              fontWeight: editFontWeight,
+        Flexible(
+          child: TextButton(
+            key: editKey,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
+            onPressed: onEdit,
+            child: Text(
+              editLabel,
+              style: GoogleFonts.plusJakartaSans(
+                color: editColor,
+                fontSize: 12,
+                fontWeight: editFontWeight,
+              ),
             ),
           ),
         ),
-        TextButton(
-          key: resendKey,
-          onPressed: onResend,
-          child: Text(
-            cooldownSeconds > 0
-                ? 'Resend in ${cooldownSeconds}s'
-                : resendLabel,
-            style: GoogleFonts.plusJakartaSans(
-              color: cooldownSeconds > 0
-                  ? disabledCooldownColor
-                  : AppTheme.gold,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+        Flexible(
+          child: TextButton(
+            key: resendKey,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
+            onPressed: onResend,
+            child: Text(
+              cooldownSeconds > 0
+                  ? 'Resend in ${cooldownSeconds}s'
+                  : resendLabel,
+              style: GoogleFonts.plusJakartaSans(
+                color: cooldownSeconds > 0
+                    ? disabledCooldownColor
+                    : AppTheme.gold,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),

@@ -136,58 +136,79 @@ class FlashCard extends StatelessWidget {
                       ],
                     ),
 
-                    const SizedBox(height: 4),
+                    if (onViewArtist == null) const SizedBox(height: 4),
 
                     // Artist attribution line
-                    GestureDetector(
-                      onTap: onViewArtist,
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.brush_outlined,
-                            size: 13,
-                            color: Color(0xFFEEC200),
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              'by $_artistDisplayName',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(
-                                color: const Color(0xFFEEC200),
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
+                    Builder(
+                      builder: (context) {
+                        final attributionRow = Row(
+                          children: [
+                            const Icon(
+                              Icons.brush_outlined,
+                              size: 13,
+                              color: Color(0xFFEEC200),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'by $_artistDisplayName',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: const Color(0xFFEEC200),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                              child: Text(
+                                '•',
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: const Color(0xFF6B7280),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            Flexible(
+                              child: Text(
+                                _locationDisplayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: const Color(0xFF919696),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                        if (onViewArtist == null) {
+                          return attributionRow;
+                        }
+                        return Semantics(
+                          button: true,
+                          label: 'View artist $_artistDisplayName',
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: onViewArtist,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: 1.0,
+                                heightFactor: 1.0,
+                                child: attributionRow,
                               ),
                             ),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: Text(
-                              '•',
-                              style: GoogleFonts.plusJakartaSans(
-                                color: const Color(0xFF6B7280),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                          Flexible(
-                            child: Text(
-                              _locationDisplayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(
-                                color: const Color(0xFF919696),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
 
                     if (showFullDetails) ...[
-                      const SizedBox(height: 12),
+                      SizedBox(height: onViewArtist != null ? 4 : 12),
                       // Flash Specs Chips Row (Dimensions, Estimated Time, Placement)
                       _buildSpecsRow(),
                     ],
@@ -294,8 +315,8 @@ class FlashCard extends StatelessWidget {
 
             // Top-Right: Quick Favorite Button
             Positioned(
-              top: 10,
-              right: 10,
+              top: 4,
+              right: 4,
               child: AnimatedFavoriteButton(
                 isFavorited: isFavorited,
                 onToggle: onToggleFavorite != null
@@ -312,6 +333,9 @@ class FlashCard extends StatelessWidget {
                 iconSize: 18,
                 backgroundColor: const Color(0xFF171A1A).withAlpha(200),
                 inactiveBorderColor: const Color(0xFF383B3B),
+                semanticLabel: isFavorited
+                    ? 'Remove ${flash.title} from saved'
+                    : 'Save ${flash.title} to favorites',
               ),
             ),
           ],

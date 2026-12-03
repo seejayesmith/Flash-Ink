@@ -105,7 +105,6 @@ class _StudioPlaceDetailsSheetState extends State<StudioPlaceDetailsSheet> {
     if (details != null && details.photoReferences.isNotEmpty) {
       final url = widget.placesService.buildPhotoUrl(
         details.photoReferences.first,
-        maxWidth: 900,
       );
       if (url != null && url.isNotEmpty) return url;
     }
@@ -113,7 +112,6 @@ class _StudioPlaceDetailsSheetState extends State<StudioPlaceDetailsSheet> {
         widget.studio.photoReference!.isNotEmpty) {
       final url = widget.placesService.buildPhotoUrl(
         widget.studio.photoReference,
-        maxWidth: 900,
       );
       if (url != null && url.isNotEmpty) return url;
     }
@@ -164,10 +162,13 @@ class _StudioPlaceDetailsSheetState extends State<StudioPlaceDetailsSheet> {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.radiusXl),
-            child: InkWell(
-              key: const Key('details_sheet_view_shop_button'),
-              onTap: _openShopPage,
-              borderRadius: BorderRadius.circular(AppRadius.radiusXl),
+            child: Semantics(
+              button: true,
+              label: 'View $studioName studio details',
+              child: InkWell(
+                key: const Key('details_sheet_view_shop_button'),
+                onTap: _openShopPage,
+                borderRadius: BorderRadius.circular(AppRadius.radiusXl),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -273,21 +274,41 @@ class _StudioPlaceDetailsSheetState extends State<StudioPlaceDetailsSheet> {
                               ),
                             // Top-right: Close button
                             Positioned(
-                              right: 10,
-                              top: 10,
-                              child: Material(
-                                color: Colors.black.withAlpha(160),
-                                shape: const CircleBorder(),
-                                child: InkWell(
-                                  key: const Key('studio_preview_close_button'),
-                                  customBorder: const CircleBorder(),
-                                  onTap: () => Navigator.of(context).pop(),
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(6),
-                                    child: Icon(
-                                      Icons.close_rounded,
-                                      color: Colors.white,
-                                      size: 16,
+                              right: 0,
+                              top: 0,
+                              child: Semantics(
+                                container: true,
+                                button: true,
+                                label: 'Close studio preview',
+                                child: Tooltip(
+                                  message: 'Close',
+                                  child: SizedBox(
+                                    width: 48,
+                                    height: 48,
+                                    child: Material(
+                                      type: MaterialType.transparency,
+                                      shape: const CircleBorder(),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: InkWell(
+                                        key: const Key('studio_preview_close_button'),
+                                        customBorder: const CircleBorder(),
+                                        onTap: () => Navigator.of(context).pop(),
+                                        child: Center(
+                                          child: Container(
+                                            width: 28,
+                                            height: 28,
+                                            decoration: BoxDecoration(
+                                              color: Colors.black.withAlpha(160),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: const Icon(
+                                              Icons.close_rounded,
+                                              color: Colors.white,
+                                              size: 16,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -357,11 +378,15 @@ class _StudioPlaceDetailsSheetState extends State<StudioPlaceDetailsSheet> {
                               ),
                               if (reviewCount > 0) ...[
                                 const SizedBox(width: 4),
-                                Text(
-                                  '($reviewCount reviews)',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    color: AppTheme.navInactive,
-                                    fontSize: 12,
+                                Flexible(
+                                  child: Text(
+                                    '($reviewCount reviews)',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: AppTheme.navInactive,
+                                      fontSize: 12,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -471,6 +496,7 @@ class _StudioPlaceDetailsSheetState extends State<StudioPlaceDetailsSheet> {
                   ),
                 ],
               ),
+            ),
             ),
           ),
         ),

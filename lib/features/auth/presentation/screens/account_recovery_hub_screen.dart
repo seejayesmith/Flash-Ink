@@ -8,6 +8,7 @@ import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../theme/app_typography.dart';
 import '../../../../widgets/adaptive_glass_container.dart';
+import '../../../../widgets/app_underlined_field.dart';
 import '../../../../widgets/fade_page_route.dart';
 import '../../../../widgets/flash_glass_app_bar.dart';
 import '../../../../widgets/flash_snack_bar.dart';
@@ -129,39 +130,28 @@ class _AccountRecoveryHubScreenState
                         ],
 
                         if (status == AuthTroubleshootingStatus.accountMatched) ...[
+                          const AppFieldLabel('New Phone Number'),
                           TextFormField(
                             key: const Key('recovery_new_phone_field'),
                             controller: _newPhoneController,
                             keyboardType: TextInputType.phone,
+                            cursorColor: AppTheme.textPrimary,
                             style: GoogleFonts.plusJakartaSans(
                               color: AppTheme.textPrimary,
                               fontSize: 14,
                             ),
-                            decoration: InputDecoration(
+                            decoration: AppInputDecoration.underlined(
                               hintText: 'New phone number (e.g. +1 555 019 2834)',
-                              hintStyle: GoogleFonts.plusJakartaSans(
-                                color: AppTheme.navInactive,
-                                fontSize: 13,
-                              ),
-                              prefixIcon: const Icon(
-                                Icons.phone_android,
-                                color: AppTheme.gold,
-                                size: 18,
-                              ),
-                              filled: true,
-                              fillColor: AppTheme.cardBackground,
-                              border: OutlineInputBorder(
-                                borderRadius: AppBorderRadius.md,
-                                borderSide: const BorderSide(
-                                  color: AppTheme.cardBorder,
+                              prefixIcon: const Padding(
+                                padding: EdgeInsets.only(right: 12),
+                                child: Icon(
+                                  Icons.phone_android,
+                                  size: 18,
                                 ),
                               ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: AppBorderRadius.md,
-                                borderSide: const BorderSide(
-                                  color: AppTheme.gold,
-                                  width: 1.5,
-                                ),
+                              prefixIconConstraints: const BoxConstraints(
+                                minWidth: 30,
+                                minHeight: 24,
                               ),
                             ),
                           ),
@@ -193,43 +183,31 @@ class _AccountRecoveryHubScreenState
                         ] else if (status ==
                                 AuthTroubleshootingStatus.codeSent ||
                             _otpController.text.isNotEmpty) ...[
+                          const AppFieldLabel('Verification Code'),
                           TextFormField(
                             key: const Key('recovery_otp_field'),
                             controller: _otpController,
                             keyboardType: TextInputType.number,
                             maxLength: 6,
+                            cursorColor: AppTheme.textPrimary,
                             style: GoogleFonts.plusJakartaSans(
                               color: AppTheme.textPrimary,
                               fontSize: 16,
                               letterSpacing: 4,
                             ),
-                            decoration: InputDecoration(
+                            decoration: AppInputDecoration.underlined(
                               counterText: '',
                               hintText: 'Enter 6-digit OTP',
-                              hintStyle: GoogleFonts.plusJakartaSans(
-                                color: AppTheme.navInactive,
-                                fontSize: 13,
-                                letterSpacing: 0,
-                              ),
-                              prefixIcon: const Icon(
-                                Icons.lock_clock_outlined,
-                                color: AppTheme.gold,
-                                size: 18,
-                              ),
-                              filled: true,
-                              fillColor: AppTheme.cardBackground,
-                              border: OutlineInputBorder(
-                                borderRadius: AppBorderRadius.md,
-                                borderSide: const BorderSide(
-                                  color: AppTheme.cardBorder,
+                              prefixIcon: const Padding(
+                                padding: EdgeInsets.only(right: 12),
+                                child: Icon(
+                                  Icons.lock_clock_outlined,
+                                  size: 18,
                                 ),
                               ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: AppBorderRadius.md,
-                                borderSide: const BorderSide(
-                                  color: AppTheme.gold,
-                                  width: 1.5,
-                                ),
+                              prefixIconConstraints: const BoxConstraints(
+                                minWidth: 30,
+                                minHeight: 24,
                               ),
                             ),
                           ),
@@ -253,39 +231,28 @@ class _AccountRecoveryHubScreenState
                                   },
                           ),
                         ] else ...[
+                          const AppFieldLabel('Recovery Email'),
                           TextFormField(
                             key: const Key('recovery_email_field'),
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
+                            cursorColor: AppTheme.textPrimary,
                             style: GoogleFonts.plusJakartaSans(
                               color: AppTheme.textPrimary,
                               fontSize: 14,
                             ),
-                            decoration: InputDecoration(
+                            decoration: AppInputDecoration.underlined(
                               hintText: 'Secondary or recovery email',
-                              hintStyle: GoogleFonts.plusJakartaSans(
-                                color: AppTheme.navInactive,
-                                fontSize: 13,
-                              ),
-                              prefixIcon: const Icon(
-                                Icons.alternate_email,
-                                color: AppTheme.gold,
-                                size: 18,
-                              ),
-                              filled: true,
-                              fillColor: AppTheme.cardBackground,
-                              border: OutlineInputBorder(
-                                borderRadius: AppBorderRadius.md,
-                                borderSide: const BorderSide(
-                                  color: AppTheme.cardBorder,
+                              prefixIcon: const Padding(
+                                padding: EdgeInsets.only(right: 12),
+                                child: Icon(
+                                  Icons.alternate_email,
+                                  size: 18,
                                 ),
                               ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: AppBorderRadius.md,
-                                borderSide: const BorderSide(
-                                  color: AppTheme.gold,
-                                  width: 1.5,
-                                ),
+                              prefixIconConstraints: const BoxConstraints(
+                                minWidth: 30,
+                                minHeight: 24,
                               ),
                             ),
                           ),
@@ -372,38 +339,27 @@ class _AccountRecoveryHubScreenState
                       ),
                     ),
                     AppGaps.gapMd,
+                    const AppFieldLabel('Email or Phone Number'),
                     TextFormField(
                       key: const Key('recovery_lookup_field'),
                       controller: _lookupController,
+                      cursorColor: AppTheme.textPrimary,
                       style: GoogleFonts.plusJakartaSans(
                         color: AppTheme.textPrimary,
                         fontSize: 14,
                       ),
-                      decoration: InputDecoration(
+                      decoration: AppInputDecoration.underlined(
                         hintText: 'Email or phone number',
-                        hintStyle: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.navInactive,
-                          fontSize: 13,
-                        ),
-                        prefixIcon: const Icon(
-                          Icons.search,
-                          color: AppTheme.gold,
-                          size: 18,
-                        ),
-                        filled: true,
-                        fillColor: AppTheme.cardBackground,
-                        border: OutlineInputBorder(
-                          borderRadius: AppBorderRadius.md,
-                          borderSide: const BorderSide(
-                            color: AppTheme.cardBorder,
+                        prefixIcon: const Padding(
+                          padding: EdgeInsets.only(right: 12),
+                          child: Icon(
+                            Icons.search,
+                            size: 18,
                           ),
                         ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: AppBorderRadius.md,
-                          borderSide: const BorderSide(
-                            color: AppTheme.gold,
-                            width: 1.5,
-                          ),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 30,
+                          minHeight: 24,
                         ),
                       ),
                     ),
@@ -704,60 +660,64 @@ class _AccountRecoveryHubScreenState
           ),
         ],
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.cardPadding),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppTheme.onyxContainer,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppTheme.goldBorder),
+      child: Semantics(
+        button: true,
+        label: '$title. $subtitle',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.cardPadding),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppTheme.onyxContainer,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppTheme.goldBorder),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: AppTheme.gold,
+                      size: 22,
+                    ),
                   ),
-                  child: Icon(
-                    icon,
-                    color: AppTheme.gold,
-                    size: 22,
-                  ),
-                ),
-                AppGaps.gapMd,
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.textPrimary,
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
+                  AppGaps.gapMd,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.textPrimary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      AppGaps.gapXxs,
-                      Text(
-                        subtitle,
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.navInactive,
-                          fontSize: 13,
-                          height: 1.3,
+                        AppGaps.gapXxs,
+                        Text(
+                          subtitle,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.navInactive,
+                            fontSize: 13,
+                            height: 1.3,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  color: AppTheme.navInactive,
-                  size: 16,
-                ),
-              ],
+                  const Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    color: AppTheme.navInactive,
+                    size: 16,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

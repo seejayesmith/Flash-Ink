@@ -187,10 +187,7 @@ class FlashSnackBar {
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
             child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
+              padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
               decoration: BoxDecoration(
                 color: _surfaceColor,
                 borderRadius: radius,
@@ -201,74 +198,107 @@ class FlashSnackBar {
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: resolvedAccent.withAlpha(32),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      resolvedIcon,
-                      color: resolvedAccent,
-                      size: 18,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: resolvedAccent.withAlpha(32),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        resolvedIcon,
+                        color: resolvedAccent,
+                        size: 18,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      message,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
-                        color: AppTheme.textPrimary,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13.5,
-                        height: 1.3,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        message,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          color: AppTheme.textPrimary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                          height: 1.3,
+                        ),
                       ),
                     ),
                   ),
                   if (action != null) ...[
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: () {
-                        action.onPressed();
-                        onDismiss?.call();
-                      },
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
+                    const SizedBox(width: 4),
+                    Semantics(
+                      button: true,
+                      label: action.label,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
                         ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.goldContainer,
-                          borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                        ),
-                        child: Text(
-                          action.label,
-                          style: GoogleFonts.plusJakartaSans(
-                            color: action.textColor ?? AppTheme.gold,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12.5,
+                        child: GestureDetector(
+                          onTap: () {
+                            action.onPressed();
+                            onDismiss?.call();
+                          },
+                          behavior: HitTestBehavior.opaque,
+                          child: Center(
+                            widthFactor: 1.0,
+                            heightFactor: 1.0,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.goldContainer,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.radiusSm),
+                              ),
+                              child: Text(
+                                action.label,
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: action.textColor ?? AppTheme.gold,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ],
-                  const SizedBox(width: 4),
                   Builder(
-                    builder: (innerContext) => InkWell(
-                      onTap: onDismiss ??
-                          () => ScaffoldMessenger.maybeOf(innerContext)
-                              ?.hideCurrentSnackBar(),
-                      borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                      child: const Padding(
-                        padding: EdgeInsets.all(6),
-                        child: Icon(
-                          Icons.close,
-                          color: AppTheme.navInactive,
-                          size: 18,
+                    builder: (innerContext) => Semantics(
+                      button: true,
+                      label: 'Dismiss notification',
+                      child: Tooltip(
+                        message: 'Dismiss',
+                        child: SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: InkWell(
+                              onTap: onDismiss ??
+                                  () => ScaffoldMessenger.maybeOf(innerContext)
+                                      ?.hideCurrentSnackBar(),
+                              customBorder: const CircleBorder(),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.close,
+                                  color: AppTheme.navInactive,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),

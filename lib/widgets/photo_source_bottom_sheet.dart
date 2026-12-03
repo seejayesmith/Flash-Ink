@@ -207,9 +207,10 @@ class PhotoSourceBottomSheet extends StatelessWidget {
       selectedBorderWidth: 0.8,
       unselectedBorderWidth: 0.8,
       topRadius: AppRadius.radiusSheet,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: Column(
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -299,6 +300,7 @@ class PhotoSourceBottomSheet extends StatelessWidget {
             ],
           ),
         ),
+      ),
     );
   }
 
@@ -312,14 +314,18 @@ class PhotoSourceBottomSheet extends StatelessWidget {
     Color? borderColor,
     Color? backgroundColor,
   }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: key,
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    return Semantics(
+      button: true,
+      label: '$title. $subtitle',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: key,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
             color: backgroundColor ?? const Color(0xFF141616),
             borderRadius: BorderRadius.circular(AppRadius.radiusMd),
@@ -372,6 +378,7 @@ class PhotoSourceBottomSheet extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

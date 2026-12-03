@@ -356,13 +356,12 @@ class _ArtistCalendarScreenState extends State<ArtistCalendarScreen> {
       leadingWidget: canGoBack
           ? IconButton(
               key: const Key('calendar_back_button'),
+              tooltip: 'Back',
               icon: const Icon(
                 Icons.arrow_back_ios_new,
                 color: Colors.white,
                 size: 22,
               ),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
               onPressed: () {
                 if (widget.onBack != null) {
                   widget.onBack!();
@@ -423,40 +422,55 @@ class _ArtistCalendarScreenState extends State<ArtistCalendarScreen> {
           ),
         ),
         const SizedBox(width: 8),
-        GestureDetector(
-          key: const Key('calendar_manage_time_off_button'),
-          onTap: _openManageTimeOffSheet,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E2121),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: overrideCount > 0
-                    ? AppTheme.gold.withAlpha(110)
-                    : const Color(0xFF2C2F30),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.date_range_rounded,
-                  size: 14,
-                  color: AppTheme.gold,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  overrideCount > 0
-                      ? 'Time Off ($overrideCount)'
-                      : 'Manage Time Off',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
+        Semantics(
+          button: true,
+          label: overrideCount > 0
+              ? 'Manage time off, $overrideCount active'
+              : 'Manage time off',
+          child: GestureDetector(
+            key: const Key('calendar_manage_time_off_button'),
+            behavior: HitTestBehavior.opaque,
+            onTap: _openManageTimeOffSheet,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Center(
+                widthFactor: 1.0,
+                heightFactor: 1.0,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1E2121),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: overrideCount > 0
+                          ? AppTheme.gold.withAlpha(110)
+                          : const Color(0xFF2C2F30),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.date_range_rounded,
+                        size: 14,
+                        color: AppTheme.gold,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        overrideCount > 0
+                            ? 'Time Off ($overrideCount)'
+                            : 'Manage Time Off',
+                        style: GoogleFonts.plusJakartaSans(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),

@@ -187,6 +187,8 @@ void main() {
       expect(find.text('Deposit: \$80'), findsOneWidget);
       expect(find.text('Size: 6" x 8"'), findsOneWidget);
       expect(find.text('Style: JAPANESE'), findsOneWidget);
+      expect(find.text('1 of 1'), findsWidgets);
+      expect(find.text('AVAILABLE'), findsNothing);
 
       // Action buttons
       expect(find.byKey(const Key('modal_edit_flash_button')), findsOneWidget);
@@ -374,6 +376,8 @@ void main() {
       expect(createdResult!.deposit, 100);
       expect(createdResult!.dimensions, '5" x 7"');
       expect(createdResult!.category, 'REALISM');
+      expect(createdResult!.isExclusive, isTrue);
+      expect(createdResult!.status, FlashStatus.available);
     });
 
     testWidgets('Editing existing artwork pre-populates fields and shows SAVE CHANGES CTA', (tester) async {

@@ -71,32 +71,46 @@ class StudioPoliciesCard extends StatelessWidget {
                   ),
                 ),
                 if (isOwner && onEditPolicies != null)
-                  InkWell(
-                    key: const Key('edit_studio_policies_button'),
-                    onTap: onEditPolicies,
-                    borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.edit_outlined,
-                            color: AppTheme.gold,
-                            size: 14,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Edit',
-                            style: AppTypography.labelBold.copyWith(
-                              color: AppTheme.gold,
-                              fontSize: 12,
+                  Semantics(
+                    button: true,
+                    label: 'Edit studio policies',
+                    child: InkWell(
+                      key: const Key('edit_studio_policies_button'),
+                      onTap: onEditPolicies,
+                      borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        child: Center(
+                          widthFactor: 1.0,
+                          heightFactor: 1.0,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.edit_outlined,
+                                  color: AppTheme.gold,
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Edit',
+                                  style: AppTypography.labelBold.copyWith(
+                                    color: AppTheme.gold,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),

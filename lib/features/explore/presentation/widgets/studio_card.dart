@@ -18,9 +18,13 @@ class StudioCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
+    return Semantics(
+      button: true,
+      label: '${studio.name}, ${studio.rating} stars, ${studio.city}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
         margin: const EdgeInsets.only(bottom: 14),
         decoration: BoxDecoration(
           color: AppTheme.cardBackground,
@@ -185,6 +189,7 @@ class StudioCard extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }

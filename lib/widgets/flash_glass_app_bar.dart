@@ -82,6 +82,8 @@ class FlashGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     final effectiveLeading = leading ??
         (showBackButton
             ? IconButton(
+                tooltip: 'Back',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: const Icon(Icons.arrow_back, color: Color(0xFFF9FAFA)),
                 onPressed: onBackPressed ?? () => Navigator.maybePop(context),
               )

@@ -45,6 +45,18 @@ class AppTheme {
   /// Bright primary text color.
   static const Color textPrimary = Color(0xFFF9FAFA);
 
+  /// Muted light gray for external input field labels.
+  static const Color inputLabel = Color(0xFFB0B5B5);
+
+  /// Subtle dark gray for input placeholder/hint text.
+  static const Color inputHint = Color(0xFF5A6060);
+
+  /// Border color for disabled input fields.
+  static const Color inputDisabledBorder = Color(0xFF262929);
+
+  /// Error border and validation text color for input fields.
+  static const Color inputError = Color(0xFFEF4444);
+
   /// Background color for books open / verified badges.
   static const Color goldBadgeBackground = Color(0xFF38351F);
 
@@ -179,6 +191,18 @@ class AppTheme {
   // ThemeData Integration
   // ---------------------------------------------------------------------------
 
+  /// Resolves prefix/suffix icon color for underlined inputs without gold accents.
+  static WidgetStateColor get inputIconColor =>
+      WidgetStateColor.resolveWith((states) {
+        if (states.contains(WidgetState.error)) {
+          return inputError;
+        }
+        if (states.contains(WidgetState.focused)) {
+          return textPrimary;
+        }
+        return navInactive;
+      });
+
   /// Creates a unified dark ThemeData configured with centralized tokens.
   static ThemeData darkTheme() {
     return ThemeData(
@@ -191,6 +215,56 @@ class AppTheme {
         surface: onyxSurface,
       ),
       scaffoldBackgroundColor: onyxBackground,
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: textPrimary,
+        selectionColor: textPrimary.withAlpha(50),
+        selectionHandleColor: textPrimary,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: false,
+        fillColor: Colors.transparent,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12.0),
+        labelStyle: GoogleFonts.plusJakartaSans(
+          color: inputLabel,
+          fontSize: 14.0,
+          fontWeight: FontWeight.w500,
+        ),
+        floatingLabelStyle: GoogleFonts.plusJakartaSans(
+          color: inputLabel,
+          fontSize: 14.0,
+          fontWeight: FontWeight.w500,
+        ),
+        hintStyle: GoogleFonts.plusJakartaSans(
+          color: inputHint,
+          fontSize: 15.0,
+          fontWeight: FontWeight.w400,
+        ),
+        errorStyle: GoogleFonts.plusJakartaSans(
+          color: inputError,
+          fontSize: 12.0,
+          fontWeight: FontWeight.w500,
+        ),
+        prefixIconColor: inputIconColor,
+        suffixIconColor: inputIconColor,
+        border: const UnderlineInputBorder(
+          borderSide: BorderSide(color: darkBorder, width: 1.0),
+        ),
+        enabledBorder: const UnderlineInputBorder(
+          borderSide: BorderSide(color: darkBorder, width: 1.0),
+        ),
+        focusedBorder: const UnderlineInputBorder(
+          borderSide: BorderSide(color: textPrimary, width: 1.5),
+        ),
+        errorBorder: const UnderlineInputBorder(
+          borderSide: BorderSide(color: inputError, width: 1.0),
+        ),
+        focusedErrorBorder: const UnderlineInputBorder(
+          borderSide: BorderSide(color: inputError, width: 1.5),
+        ),
+        disabledBorder: const UnderlineInputBorder(
+          borderSide: BorderSide(color: inputDisabledBorder, width: 1.0),
+        ),
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,

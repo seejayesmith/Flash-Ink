@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -122,6 +123,23 @@ void main() {
         final fakeAuth = _SwitchableFakeAuthService(firestore: fakeDb);
         addTearDown(fakeAuth.dispose);
 
+        ArtistRepository.debugCompleteOnboardingOverride = ({
+          required String uid,
+          required String name,
+          required bool isBooksOpen,
+        }) async {
+          final draft = await fakeDb.collection('artists').doc(uid).get();
+          expect(draft.data()?['profileCompleted'], isFalse);
+          expect(draft.data()?['isBooksOpen'], isFalse);
+          await fakeDb.collection('artists').doc(uid).set({
+            'profileCompleted': true,
+            'isBooksOpen': isBooksOpen,
+          }, SetOptions(merge: true));
+        };
+        addTearDown(() {
+          ArtistRepository.debugCompleteOnboardingOverride = null;
+        });
+
         final container = ProviderContainer(
           overrides: [
             firebaseFirestoreProvider.overrideWithValue(fakeDb),
@@ -184,6 +202,28 @@ void main() {
         final fakeDb = FakeFirebaseFirestore();
         final artistRepo = ArtistRepository(firestore: fakeDb);
         final userRepo = UserRepository(firestore: fakeDb);
+
+        // Simulate `completeArtistOnboarding` Cloud Function Admin SDK stamp
+        // after asserting the client draft obeys hardened firestore.rules.
+        ArtistRepository.debugCompleteOnboardingOverride = ({
+          required String uid,
+          required String name,
+          required bool isBooksOpen,
+        }) async {
+          final draft = await fakeDb.collection('artists').doc(uid).get();
+          expect(draft.exists, isTrue);
+          expect(draft.data()?['profileCompleted'], isFalse);
+          expect(draft.data()?['isBooksOpen'], isFalse);
+          expect(draft.data()!.containsKey('rating'), isFalse);
+          expect(draft.data()!.containsKey('isVerifiedStudio'), isFalse);
+          await fakeDb.collection('artists').doc(uid).set({
+            'profileCompleted': true,
+            'isBooksOpen': isBooksOpen,
+          }, SetOptions(merge: true));
+        };
+        addTearDown(() {
+          ArtistRepository.debugCompleteOnboardingOverride = null;
+        });
 
         // 1. Simulate full Private-Studio Artist onboarding with exact street address & PII
         const artistUid = 'artist_live_uid_001';
@@ -361,6 +401,23 @@ void main() {
         final fakeDb = FakeFirebaseFirestore();
         final fakeAuth = _SwitchableFakeAuthService(firestore: fakeDb);
         addTearDown(fakeAuth.dispose);
+
+        ArtistRepository.debugCompleteOnboardingOverride = ({
+          required String uid,
+          required String name,
+          required bool isBooksOpen,
+        }) async {
+          final draft = await fakeDb.collection('artists').doc(uid).get();
+          expect(draft.data()?['profileCompleted'], isFalse);
+          expect(draft.data()?['isBooksOpen'], isFalse);
+          await fakeDb.collection('artists').doc(uid).set({
+            'profileCompleted': true,
+            'isBooksOpen': isBooksOpen,
+          }, SetOptions(merge: true));
+        };
+        addTearDown(() {
+          ArtistRepository.debugCompleteOnboardingOverride = null;
+        });
 
         final container = ProviderContainer(
           overrides: [

@@ -177,7 +177,7 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
       final places = await _placesService.searchNearbyTattooStudios(
         latitude: targetCoords.latitude,
         longitude: targetCoords.longitude,
-        radiusMeters: 15000,
+        forceRefresh: forceRefresh,
       );
 
       if (!mounted) return;
@@ -422,26 +422,24 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
 
           // Row 3+ (or default view): Nearest tattoo shops
           if (studios.isNotEmpty) ...[
-            SliverToBoxAdapter(
-              child: TrendingStudiosSection(
-                title: studioSectionTitle,
-                studios: studios,
-                onStudioTap: (studio) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => StudioProfileScreen.fromExploreStudio(
-                        exploreStudio: studio,
-                        allArtists: allArtists,
-                        clientCoords: clientCoords,
-                        apiKey: widget.apiKey,
-                        placesService: _placesService,
-                        authService: widget.authService,
-                      ),
+            ...TrendingStudiosSection.buildSlivers(
+              title: studioSectionTitle,
+              studios: studios,
+              onStudioTap: (studio) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => StudioProfileScreen.fromExploreStudio(
+                      exploreStudio: studio,
+                      allArtists: allArtists,
+                      clientCoords: clientCoords,
+                      apiKey: widget.apiKey,
+                      placesService: _placesService,
+                      authService: widget.authService,
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 20)),
           ],
@@ -503,46 +501,59 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
   Widget _buildHeader(BuildContext context, String headerLocation) {
     return FlashTabHeader(
       title: 'Explore',
-      titleAccessory: GestureDetector(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const LocationSettingsScreen(),
-            ),
-          );
-        },
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: AppTheme.onyxContainer,
-            borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-            border: Border.all(color: AppTheme.darkBorder),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.location_on, color: AppTheme.gold, size: 12),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  headerLocation,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.textPrimary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
+      titleAccessory: Semantics(
+        button: true,
+        label: 'Change location, currently $headerLocation',
+        child: GestureDetector(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const LocationSettingsScreen(),
+              ),
+            );
+          },
+          behavior: HitTestBehavior.opaque,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Center(
+              widthFactor: 1.0,
+              heightFactor: 1.0,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppTheme.onyxContainer,
+                  borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                  border: Border.all(color: AppTheme.darkBorder),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.location_on, color: AppTheme.gold, size: 12),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        headerLocation,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          color: AppTheme.textPrimary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
       actions: [
         IconButton(
+          tooltip: 'Notifications',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(Icons.notifications_none_rounded, color: AppTheme.textPrimary),
           onPressed: () {
             FlashSnackBar.showInfo(
@@ -555,6 +566,7 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
         IconButton(
           key: const Key('explore_bookmark_button'),
           tooltip: 'Saved & Bookmarks',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(
             Icons.bookmark_outline_rounded,
             color: AppTheme.textPrimary,
@@ -586,9 +598,12 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
         children: [
           Expanded(
             child: Container(
-              height: 46,
+              height: 48,
               decoration: BoxDecoration(
                 color: AppTheme.cardBackground,
+                borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+              ),
+              foregroundDecoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppRadius.radiusFull),
                 border: Border.all(color: AppTheme.cardBorder, width: 1.2),
               ),
@@ -626,9 +641,12 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
                     fontSize: 13,
                   ),
                   prefixIcon: const Icon(Icons.search, color: AppTheme.gold, size: 20),
-                  prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 46),
+                  prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
+                          tooltip: 'Clear search',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                           icon: const Icon(Icons.close, color: AppTheme.navInactive, size: 18),
                           onPressed: () {
                             _searchController.clear();
@@ -638,27 +656,37 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
                           },
                         )
                       : null,
-                  suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 46),
+                  suffixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 14),
-          GestureDetector(
-            key: const Key('explore_map_tab_button'),
-            onTap: _openMapWithOutwardAnimation,
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              key: _mapKey,
-              width: 44,
-              height: 46,
-              alignment: Alignment.center,
-              child: const Icon(
-                Icons.map_outlined,
-                color: AppTheme.textPrimary,
-                size: 28,
+          const SizedBox(width: 12),
+          Semantics(
+            button: true,
+            label: 'Open studio map',
+            child: Tooltip(
+              message: 'Studio map',
+              child: GestureDetector(
+                key: const Key('explore_map_tab_button'),
+                onTap: _openMapWithOutwardAnimation,
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  key: _mapKey,
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.map_outlined,
+                    color: AppTheme.textPrimary,
+                    size: 28,
+                  ),
+                ),
               ),
             ),
           ),

@@ -207,31 +207,46 @@ class _ClientNotificationsScreenState extends State<ClientNotificationsScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          AdaptiveGlassContainer(
-            borderRadius: 14,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            useGradient: false,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Enable Push Notifications',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textPrimary,
+          MergeSemantics(
+            child: InkWell(
+              onTap: () =>
+                  setState(() => _notificationsEnabled = !_notificationsEnabled),
+              borderRadius: BorderRadius.circular(14),
+              child: AdaptiveGlassContainer(
+                borderRadius: 14,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                useGradient: false,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Enable Push Notifications',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Switch(
+                        key: const Key('notification_permission_switch'),
+                        value: _notificationsEnabled,
+                        activeThumbColor: AppTheme.gold,
+                        activeTrackColor: AppTheme.gold.withAlpha(80),
+                        inactiveThumbColor: const Color(0xFF8C9191),
+                        inactiveTrackColor: const Color(0xFF262929),
+                        onChanged: (val) =>
+                            setState(() => _notificationsEnabled = val),
+                      ),
+                    ],
                   ),
                 ),
-                Switch(
-                  key: const Key('notification_permission_switch'),
-                  value: _notificationsEnabled,
-                  activeThumbColor: AppTheme.gold,
-                  activeTrackColor: AppTheme.gold.withAlpha(80),
-                  inactiveThumbColor: const Color(0xFF8C9191),
-                  inactiveTrackColor: const Color(0xFF262929),
-                  onChanged: (val) => setState(() => _notificationsEnabled = val),
-                ),
-              ],
+              ),
             ),
           ),
         ],

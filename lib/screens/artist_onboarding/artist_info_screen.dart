@@ -12,6 +12,7 @@ import '../../services/auth/dev_mock_user.dart';
 import '../../services/username_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/adaptive_glass_container.dart';
+import '../../widgets/app_underlined_field.dart';
 import '../../widgets/fade_page_route.dart';
 import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/flow_page_layout.dart';
@@ -360,7 +361,6 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
           if (enteredBackupEmail.isNotEmpty)
             'pendingBackupEmail': enteredBackupEmail,
           if (persistedPhone.isNotEmpty) 'phoneNumber': persistedPhone,
-          if (hasVerifiedPhone) 'phoneVerified': true,
           'onboardingRole': 'artist',
           'activeMode': 'artist',
           if (!clientAlreadyCompleted) 'profileCompleted': false,
@@ -377,10 +377,8 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
           'username': cleanUsername,
           'isBooksOpen': false,
           'profileCompleted': false,
-          'rating': 5.0,
           'availablePieces': 0,
           'minDeposit': 50,
-          if (hasVerifiedPhone) 'phoneVerified': true,
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true)).timeout(timeoutDuration);
 
@@ -547,75 +545,43 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
     FocusNode? focusNode,
     VoidCallback? onTap,
   }) {
+    final field = TextFormField(
+      key: key,
+      controller: controller,
+      focusNode: focusNode,
+      onTap: onTap,
+      keyboardType: keyboardType,
+      textInputAction: TextInputAction.done,
+      onFieldSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+      onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+      scrollPadding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      inputFormatters: inputFormatters,
+      style: GoogleFonts.plusJakartaSans(
+        color: const Color(0xFFF9FAFA),
+        fontSize: 15,
+      ),
+      decoration: AppInputDecoration.underlined(hintText: hintText),
+      validator: validator,
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              label,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFFD8DDDD),
-              ),
-            ),
-            if (trailingLabelWidget != null) ...[
+        if (trailingLabelWidget == null)
+          AppFieldLabel(label)
+        else ...[
+          Row(
+            children: [
+              AppFieldLabel(label, bottomSpacing: 0),
               const SizedBox(width: 8),
               trailingLabelWidget,
             ],
-          ],
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          key: key,
-          controller: controller,
-          focusNode: focusNode,
-          onTap: onTap,
-          keyboardType: keyboardType,
-          textInputAction: TextInputAction.done,
-          onFieldSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-          scrollPadding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
           ),
-          inputFormatters: inputFormatters,
-          style: GoogleFonts.plusJakartaSans(
-            color: const Color(0xFFF9FAFA),
-            fontSize: 15,
-          ),
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: const Color(0xFF242727),
-            hintText: hintText,
-            hintStyle: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFF6C7272),
-              fontSize: 15,
-            ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFF383C3C)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFF383C3C)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFFEEC200), width: 1.5),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFFEF4444)),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
-            ),
-          ),
-          validator: validator,
-        ),
+          const SizedBox(height: 6),
+        ],
+        field,
       ],
     );
   }
@@ -761,21 +727,28 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: Checkbox(
-                          value: _agreedToTerms,
-                          activeColor: const Color(0xFFEEC200),
-                          checkColor: const Color(0xFF121414),
-                          side: const BorderSide(color: Color(0xFF4D5252), width: 1.5),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                          onChanged: (val) {
-                            setState(() => _agreedToTerms = val ?? false);
-                          },
+                      Semantics(
+                        label: 'Agree to Terms of Service and Privacy Policy',
+                        child: SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Checkbox(
+                            value: _agreedToTerms,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.padded,
+                            activeColor: const Color(0xFFEEC200),
+                            checkColor: const Color(0xFF121414),
+                            side: const BorderSide(
+                                color: Color(0xFF4D5252), width: 1.5),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(4)),
+                            onChanged: (val) {
+                              setState(() => _agreedToTerms = val ?? false);
+                            },
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 2),
                       Expanded(
                         child: Text.rich(
                           TextSpan(

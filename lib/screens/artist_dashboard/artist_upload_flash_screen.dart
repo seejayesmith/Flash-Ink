@@ -15,6 +15,7 @@ import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/adaptive_glass_container.dart';
+import '../../widgets/app_underlined_field.dart';
 import '../../widgets/flash_glass_app_bar.dart';
 import '../../widgets/flash_image.dart';
 import '../../widgets/flash_snack_bar.dart';
@@ -106,7 +107,7 @@ class _ArtistUploadFlashScreenState extends State<ArtistUploadFlashScreen> {
 
     _isRepeatable = existing != null
         ? (existing.status == FlashStatus.repeatable)
-        : true;
+        : false;
 
     _imageBytes = widget.initialImageBytes;
     _assetPath = widget.initialAssetPath;
@@ -400,9 +401,15 @@ class _ArtistUploadFlashScreenState extends State<ArtistUploadFlashScreen> {
     final hasImage = _imageBytes != null || _existingImageUrl != null || _assetPath != null;
 
     return Center(
-      child: GestureDetector(
-        key: const Key('flash_artwork_photo_selector'),
-        onTap: _showImageSourcePicker,
+      child: Semantics(
+        button: true,
+        label: hasImage
+            ? 'Change flash artwork photo'
+            : 'Select flash artwork photo',
+        child: GestureDetector(
+          key: const Key('flash_artwork_photo_selector'),
+          behavior: HitTestBehavior.opaque,
+          onTap: _showImageSourcePicker,
         child: Container(
           width: double.infinity,
           height: 240,
@@ -509,7 +516,8 @@ class _ArtistUploadFlashScreenState extends State<ArtistUploadFlashScreen> {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   Widget _buildTextField({
@@ -521,67 +529,14 @@ class _ArtistUploadFlashScreenState extends State<ArtistUploadFlashScreen> {
     String? prefixText,
     String? Function(String?)? validator,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label.toUpperCase(),
-          style: GoogleFonts.plusJakartaSans(
-            color: const Color(0xFF8C9191),
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.2,
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          key: key,
-          controller: controller,
-          keyboardType: keyboardType,
-          style: GoogleFonts.plusJakartaSans(
-            color: Colors.white,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
-          validator: validator,
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFF555B5B),
-              fontSize: 15,
-            ),
-            prefixText: prefixText,
-            prefixStyle: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFFEEC200),
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
-            filled: true,
-            fillColor: const Color(0xFF1B1E1E),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-              borderSide: const BorderSide(color: Color(0xFF333737)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-              borderSide: const BorderSide(color: Color(0xFF333737)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-              borderSide: const BorderSide(color: Color(0xFFEEC200), width: 1.5),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-              borderSide: const BorderSide(color: AppTheme.favoriteActive, width: 1.2),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-              borderSide: const BorderSide(color: AppTheme.favoriteActive, width: 1.5),
-            ),
-          ),
-        ),
-      ],
+    return AppUnderlinedTextField(
+      key: key,
+      label: label,
+      controller: controller,
+      keyboardType: keyboardType,
+      hintText: hint,
+      prefixText: prefixText,
+      validator: validator,
     );
   }
 
@@ -606,6 +561,7 @@ class _ArtistUploadFlashScreenState extends State<ArtistUploadFlashScreen> {
             final isSelected = _selectedStyle == style;
             return ChoiceChip(
               key: Key('style_chip_${style.toLowerCase()}'),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
               label: Text(style),
               labelStyle: GoogleFonts.plusJakartaSans(
                 color: isSelected ? const Color(0xFF121414) : Colors.white,
@@ -632,58 +588,68 @@ class _ArtistUploadFlashScreenState extends State<ArtistUploadFlashScreen> {
   }
 
   Widget _buildRepeatableSection() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1B1E1E),
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () => setState(() => _isRepeatable = !_isRepeatable),
         borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-        border: Border.all(color: const Color(0xFF333737)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1B1E1E),
+            borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+            border: Border.all(color: const Color(0xFF333737)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      _isRepeatable ? Icons.repeat : Icons.stars_rounded,
-                      color: const Color(0xFFEEC200),
-                      size: 18,
+                    Row(
+                      children: [
+                        Icon(
+                          _isRepeatable ? Icons.repeat : Icons.stars_rounded,
+                          color: const Color(0xFFEEC200),
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            _isRepeatable
+                                ? 'Repeatable Design'
+                                : '1 of 1 Design',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(height: 4),
                     Text(
-                      _isRepeatable ? 'Repeatable Design' : 'One-Off Exclusive',
+                      _isRepeatable
+                          ? 'Multiple clients can book this flash piece.'
+                          : '1 of 1 piece. Automatically marked claimed after first booking.',
                       style: GoogleFonts.plusJakartaSans(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF8C9191),
+                        fontSize: 12,
+                        height: 1.3,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  _isRepeatable
-                      ? 'Multiple clients can book this flash piece.'
-                      : 'Exclusive piece. Automatically marked claimed after first booking.',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFF8C9191),
-                    fontSize: 12,
-                    height: 1.3,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 12),
+              FlashSwitch(
+                key: const Key('flash_repeatable_switch'),
+                value: _isRepeatable,
+                onChanged: (val) => setState(() => _isRepeatable = val),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          FlashSwitch(
-            key: const Key('flash_repeatable_switch'),
-            value: _isRepeatable,
-            onChanged: (val) => setState(() => _isRepeatable = val),
-          ),
-        ],
+        ),
       ),
     );
   }

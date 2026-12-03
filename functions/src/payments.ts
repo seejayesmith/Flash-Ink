@@ -3,31 +3,141 @@ import { onCall, HttpsError, onRequest } from 'firebase-functions/v2/https';
 import Stripe from 'stripe';
 import { admin, db } from './firebase';
 import {
+  ActiveDayLockEntry,
+  appendBookedSlotIfAbsent,
+  assertNoDayLockOverlap,
   assertSlotIsAvailable,
+  buildDayLockId,
   buildFlashLockId,
-  buildSlotLockId,
   CHECKOUT_LOCK_TTL_MS,
   CHECKOUT_LOCKS_COLLECTION,
   extractDateKey,
+  generateServerBookingId,
   normalizeSlotLabel,
+  pruneExpiredDayLocks,
 } from './schedule';
 import {
   assertIntervalIsAvailable,
   DEFAULT_FALLBACK_BUFFER_MINUTES,
   DEFAULT_FALLBACK_DURATION_MINUTES,
+  formatMinutesToTimeLabel,
   parseDurationStringMinutes,
   parseTimeLabelToMinutes,
-  throwTimeSlotConflict,
 } from './scheduling/intervalUtils';
 import {
   formatDurationLabel,
   validateTouchUpEligibility,
 } from './touchups';
 
+export { generateServerBookingId } from './schedule';
+
 const stripeSecretKey = defineSecret('STRIPE_SECRET_KEY');
 const stripeWebhookSecret = defineSecret('STRIPE_WEBHOOK_SECRET');
 
 const DEFAULT_FREE_BOOKINGS_ALLOWANCE = 2;
+const STRIPE_WEBHOOK_EVENTS_COLLECTION = 'stripe_webhook_events';
+const TERMINAL_OR_CONFIRMED_BOOKING_STATUSES = new Set([
+  'deposit_confirmed',
+  'confirmed',
+  'completed',
+  'refunded',
+  'overbooked_refund_pending',
+]);
+const MIN_CUSTOM_DEPOSIT_FLOOR_DOLLARS = 20;
+const DEFAULT_CUSTOM_MIN_DEPOSIT_DOLLARS = 50;
+const PAYABLE_CUSTOM_REQUEST_STATUSES = new Set(['quoted', 'accepted']);
+
+export interface ValidatedCustomRequestPricing {
+  depositCents: number;
+  totalPriceCents: number;
+  minDepositCents: number;
+  status: 'quoted' | 'accepted';
+}
+
+export const resolveArtistMinDepositCents = (
+  artistData: Record<string, unknown>
+): number => {
+  const rawMinDeposit = artistData.minDeposit;
+  const minDepositDollars =
+    typeof rawMinDeposit === 'number' &&
+    Number.isFinite(rawMinDeposit) &&
+    rawMinDeposit > 0
+      ? Math.max(MIN_CUSTOM_DEPOSIT_FLOOR_DOLLARS, rawMinDeposit)
+      : DEFAULT_CUSTOM_MIN_DEPOSIT_DOLLARS;
+  return Math.round(minDepositDollars * 100);
+};
+
+export const validatePayableCustomRequest = (params: {
+  reqData: Record<string, unknown>;
+  artistData: Record<string, unknown>;
+  clientUid: string;
+  targetArtistId: string;
+}): ValidatedCustomRequestPricing => {
+  const { reqData, artistData, clientUid, targetArtistId } = params;
+
+  if (
+    String(reqData.clientId || '').trim() !== clientUid ||
+    String(reqData.artistId || '').trim() !== targetArtistId
+  ) {
+    throw new HttpsError(
+      'permission-denied',
+      'You are not authorized to pay for this custom request.'
+    );
+  }
+
+  const normalizedStatus =
+    typeof reqData.status === 'string'
+      ? reqData.status.trim().toLowerCase()
+      : '';
+  if (!PAYABLE_CUSTOM_REQUEST_STATUSES.has(normalizedStatus)) {
+    throw new HttpsError(
+      'failed-precondition',
+      'This custom request has not been quoted by the artist yet or is no longer payable.'
+    );
+  }
+
+  const minDepositCents = resolveArtistMinDepositCents(artistData);
+
+  if (reqData.deposit !== undefined && reqData.deposit !== null) {
+    if (
+      typeof reqData.deposit !== 'number' ||
+      !Number.isFinite(reqData.deposit)
+    ) {
+      throw new HttpsError(
+        'failed-precondition',
+        'Custom request deposit amount is invalid.'
+      );
+    }
+  }
+
+  const depositDollars =
+    typeof reqData.deposit === 'number'
+      ? reqData.deposit
+      : minDepositCents / 100;
+  const depositCents = Math.round(depositDollars * 100);
+
+  if (depositCents < minDepositCents) {
+    throw new HttpsError(
+      'failed-precondition',
+      `Custom request deposit must be at least $${(minDepositCents / 100).toFixed(2)}.`
+    );
+  }
+
+  const fullDollars =
+    typeof reqData.estimatedPrice === 'number' &&
+    Number.isFinite(reqData.estimatedPrice) &&
+    reqData.estimatedPrice > 0
+      ? Math.max(reqData.estimatedPrice, depositDollars)
+      : depositDollars * 3;
+  const totalPriceCents = Math.round(fullDollars * 100);
+
+  return {
+    depositCents,
+    totalPriceCents,
+    minDepositCents,
+    status: normalizedStatus as 'quoted' | 'accepted',
+  };
+};
 
 export const getStripeClient = (): Stripe => {
   const secretKey = stripeSecretKey.value() || process.env.STRIPE_SECRET_KEY || '';
@@ -87,12 +197,67 @@ function readTimestampMillis(raw: unknown): number {
   return 0;
 }
 
-function sanitizeBookingId(raw: unknown): string {
-  const cleaned = typeof raw === 'string' ? raw.trim() : '';
-  if (/^[A-Za-z0-9_-]{4,64}$/.test(cleaned)) {
-    return cleaned;
+export function canTransitionBookingToFailure(currentStatus: unknown): boolean {
+  const normalized = String(currentStatus || '').trim().toLowerCase();
+  if (!normalized) return true;
+  return !TERMINAL_OR_CONFIRMED_BOOKING_STATUSES.has(normalized);
+}
+
+export function canConfirmBookingFromStatus(
+  currentStatus: unknown
+): 'confirm' | 'already_confirmed' | 'reject_stale' {
+  const normalized = String(currentStatus || '').trim().toLowerCase();
+  if (normalized === 'deposit_confirmed' || normalized === 'confirmed') {
+    return 'already_confirmed';
   }
-  return `INK-${Date.now()}`;
+  if (
+    normalized === 'canceled' ||
+    normalized === 'cancelled' ||
+    normalized === 'payment_failed' ||
+    normalized === 'expired' ||
+    normalized === 'completed' ||
+    normalized === 'refunded' ||
+    normalized === 'overbooked_refund_pending'
+  ) {
+    return 'reject_stale';
+  }
+  return 'confirm';
+}
+
+export function shouldApplyAccountUpdateEvent(
+  lastEventCreated: unknown,
+  incomingEventCreated: unknown
+): boolean {
+  if (
+    typeof lastEventCreated === 'number' &&
+    Number.isFinite(lastEventCreated) &&
+    typeof incomingEventCreated === 'number' &&
+    Number.isFinite(incomingEventCreated) &&
+    incomingEventCreated < lastEventCreated
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function formatUsdFromCents(cents: number): string {
+  const safeCents = Number.isFinite(cents) ? Math.round(cents) : 0;
+  if (safeCents % 100 === 0) {
+    return String(safeCents / 100);
+  }
+  return (safeCents / 100).toFixed(2);
+}
+
+async function mergeCustomUserClaims(
+  uid: string,
+  patch: Record<string, unknown>
+): Promise<void> {
+  const userRecord = await admin.auth().getUser(uid);
+  const existingClaims = (userRecord.customClaims || {}) as Record<string, unknown>;
+  await admin.auth().setCustomUserClaims(uid, {
+    ...existingClaims,
+    ...patch,
+  });
 }
 
 function isFlashExclusive(flashRecord: Record<string, unknown>): boolean {
@@ -107,32 +272,198 @@ function isFlashClaimed(flashRecord: Record<string, unknown>): boolean {
   return status === 'claimed';
 }
 
+function applyLockReleaseWritesInTx(params: {
+  tx: FirebaseFirestore.Transaction;
+  nowMs: number;
+  nowTs: FirebaseFirestore.Timestamp;
+  bookingId: string;
+  dayLockRef: FirebaseFirestore.DocumentReference | null;
+  dayLockSnap: FirebaseFirestore.DocumentSnapshot | null;
+  legacySlotLockRef: FirebaseFirestore.DocumentReference | null;
+  legacySlotLockSnap: FirebaseFirestore.DocumentSnapshot | null;
+  flashLockRef: FirebaseFirestore.DocumentReference | null;
+  flashLockSnap: FirebaseFirestore.DocumentSnapshot | null;
+}): void {
+  const {
+    tx,
+    nowMs,
+    nowTs,
+    bookingId,
+    dayLockRef,
+    dayLockSnap,
+    legacySlotLockRef,
+    legacySlotLockSnap,
+    flashLockRef,
+    flashLockSnap,
+  } = params;
+
+  if (dayLockRef && dayLockSnap && dayLockSnap.exists) {
+    const dayData = (dayLockSnap.data() || {}) as Record<string, unknown>;
+    const pruned = pruneExpiredDayLocks(dayData.locks, nowMs);
+    if (bookingId) {
+      delete pruned[bookingId];
+    }
+    const remainingEntries = Object.values(pruned);
+    if (remainingEntries.length === 0) {
+      tx.delete(dayLockRef);
+    } else {
+      const maxExpMs = Math.max(...remainingEntries.map((e) => e.expiresAtMs));
+      tx.set(dayLockRef, {
+        ...(dayData.artistId ? { artistId: dayData.artistId } : {}),
+        ...(dayData.dateKey ? { dateKey: dayData.dateKey } : {}),
+        locks: pruned,
+        expiresAt: admin.firestore.Timestamp.fromMillis(maxExpMs),
+        updatedAt: nowTs,
+      });
+    }
+  }
+
+  if (legacySlotLockRef && legacySlotLockSnap && legacySlotLockSnap.exists) {
+    const lockOwnerBooking = String(
+      legacySlotLockSnap.data()?.bookingId || ''
+    ).trim();
+    if (bookingId && lockOwnerBooking === bookingId) {
+      tx.delete(legacySlotLockRef);
+    }
+  }
+
+  if (flashLockRef && flashLockSnap && flashLockSnap.exists) {
+    const flashOwnerBooking = String(
+      flashLockSnap.data()?.bookingId || ''
+    ).trim();
+    if (bookingId && flashOwnerBooking === bookingId) {
+      tx.delete(flashLockRef);
+    }
+  }
+}
+
 async function cleanupCheckoutLocks(params: {
+  dayLockId?: string;
   slotLockId?: string;
   flashLockId?: string;
   bookingId?: string;
   markStatus?: 'payment_failed' | 'canceled';
 }): Promise<void> {
-  const { slotLockId, flashLockId, bookingId, markStatus } = params;
-    const batch = db.batch();
-  if (slotLockId) {
-    batch.delete(db.collection(CHECKOUT_LOCKS_COLLECTION).doc(slotLockId));
+  const { dayLockId, slotLockId, flashLockId, bookingId, markStatus } = params;
+  const cleanBookingId = (bookingId || '').trim();
+  const effectiveDayLockId = (dayLockId || '').trim();
+  const legacySlotLockId =
+    slotLockId && slotLockId.trim() !== effectiveDayLockId
+      ? slotLockId.trim()
+      : '';
+  const cleanFlashLockId = (flashLockId || '').trim();
+
+  if (
+    !cleanBookingId &&
+    !effectiveDayLockId &&
+    !legacySlotLockId &&
+    !cleanFlashLockId
+  ) {
+    return;
   }
-  if (flashLockId) {
-    batch.delete(db.collection(CHECKOUT_LOCKS_COLLECTION).doc(flashLockId));
-  }
-  if (bookingId && markStatus) {
-    batch.set(
-      db.collection('bookings').doc(bookingId),
-      {
-        status: markStatus,
-        escrowStatus: 'canceled',
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      },
-      { merge: true }
-    );
-  }
-  await batch.commit();
+
+  const bookingRef = cleanBookingId
+    ? db.collection('bookings').doc(cleanBookingId)
+    : null;
+  const dayLockRef = effectiveDayLockId
+    ? db.collection(CHECKOUT_LOCKS_COLLECTION).doc(effectiveDayLockId)
+    : null;
+  const legacySlotLockRef = legacySlotLockId
+    ? db.collection(CHECKOUT_LOCKS_COLLECTION).doc(legacySlotLockId)
+    : null;
+  const flashLockRef = cleanFlashLockId
+    ? db.collection(CHECKOUT_LOCKS_COLLECTION).doc(cleanFlashLockId)
+    : null;
+
+  await db.runTransaction(async (tx) => {
+    const nowMs = Date.now();
+    const nowTs = admin.firestore.Timestamp.fromMillis(nowMs);
+
+    const [bookingSnap, dayLockSnap, legacySlotLockSnap, flashLockSnap] =
+      await Promise.all([
+        bookingRef ? tx.get(bookingRef) : Promise.resolve(null),
+        dayLockRef ? tx.get(dayLockRef) : Promise.resolve(null),
+        legacySlotLockRef ? tx.get(legacySlotLockRef) : Promise.resolve(null),
+        flashLockRef ? tx.get(flashLockRef) : Promise.resolve(null),
+      ]);
+
+    const bookingData = (
+      bookingSnap && bookingSnap.exists ? bookingSnap.data() : {}
+    ) as Record<string, unknown>;
+    const canMarkFailure =
+      bookingSnap !== null &&
+      bookingSnap.exists &&
+      canTransitionBookingToFailure(bookingData.status);
+
+    let inferredDayLockRef: FirebaseFirestore.DocumentReference | null = null;
+    let inferredDayLockSnap: FirebaseFirestore.DocumentSnapshot | null = null;
+    const bookingDayLockId = String(
+      bookingData.dayLockId || bookingData.slotLockId || ''
+    ).trim();
+    if (!dayLockRef && bookingDayLockId.startsWith('day_')) {
+      inferredDayLockRef = db
+        .collection(CHECKOUT_LOCKS_COLLECTION)
+        .doc(bookingDayLockId);
+      inferredDayLockSnap = await tx.get(inferredDayLockRef);
+    }
+
+    const clientId = String(bookingData.clientId || '').trim();
+    const shouldRestorePromo =
+      canMarkFailure &&
+      bookingData.promoReserved === true &&
+      bookingData.promoRestored !== true &&
+      clientId.length > 0;
+    const userRef = shouldRestorePromo
+      ? db.collection('users').doc(clientId)
+      : null;
+    const userSnap = userRef ? await tx.get(userRef) : null;
+
+    applyLockReleaseWritesInTx({
+      tx,
+      nowMs,
+      nowTs,
+      bookingId: cleanBookingId,
+      dayLockRef: dayLockRef || inferredDayLockRef,
+      dayLockSnap: dayLockSnap || inferredDayLockSnap,
+      legacySlotLockRef,
+      legacySlotLockSnap,
+      flashLockRef,
+      flashLockSnap,
+    });
+
+    if (bookingRef && canMarkFailure && markStatus) {
+      tx.set(
+        bookingRef,
+        {
+          status: markStatus,
+          escrowStatus: 'canceled',
+          ...(shouldRestorePromo ? { promoRestored: true } : {}),
+          updatedAt: nowTs,
+        },
+        { merge: true }
+      );
+    }
+
+    if (userRef && userSnap && shouldRestorePromo) {
+      const uData = (userSnap.exists ? userSnap.data() : {}) as Record<
+        string,
+        unknown
+      >;
+      const currentRemaining =
+        typeof uData.free_bookings_remaining === 'number'
+          ? Math.max(0, Math.floor(uData.free_bookings_remaining))
+          : 0;
+      tx.set(
+        userRef,
+        {
+          uid: clientId,
+          free_bookings_remaining: currentRemaining + 1,
+          updatedAt: nowTs,
+        },
+        { merge: true }
+      );
+    }
+  });
 }
 
 interface PersistedStripeStatus {
@@ -146,14 +477,10 @@ interface PersistedStripeStatus {
   externalAccountLabel: string;
 }
 
-function resolveStripeConnectRedirectBaseUrl(overrideOrigin?: string): string {
+export function resolveStripeConnectRedirectBaseUrl(): string {
   const configured = (process.env.STRIPE_CONNECT_REDIRECT_URL || '').trim();
   if (configured.startsWith('https://') || configured.startsWith('http://localhost')) {
     return configured.replace(/\/+$/, '');
-  }
-  const cleanOrigin = (overrideOrigin || '').trim();
-  if (cleanOrigin.startsWith('https://') || cleanOrigin.startsWith('http://localhost')) {
-    return `${cleanOrigin.replace(/\/+$/, '')}/stripeConnectRedirect`;
   }
   const projectId =
     process.env.GCLOUD_PROJECT ||
@@ -169,7 +496,8 @@ function resolveStripeConnectRedirectBaseUrl(overrideOrigin?: string): string {
 
 async function persistStripeAccountState(
   uid: string,
-  account: Stripe.Account
+  account: Stripe.Account,
+  eventCreated?: number
 ): Promise<PersistedStripeStatus> {
   const isReady =
     account.details_submitted === true &&
@@ -194,9 +522,42 @@ async function persistStripeAccountState(
   }
 
   const currentlyDue = account.requirements?.currently_due || [];
+  const financialsRef = db
+    .collection('artists')
+    .doc(uid)
+    .collection('private')
+    .doc('financials');
+  const artistRef = db.collection('artists').doc(uid);
+
+  if (typeof eventCreated === 'number' && Number.isFinite(eventCreated)) {
+    const preSnap = await financialsRef.get();
+    const lastCreated = preSnap.exists
+      ? preSnap.data()?.lastStripeAccountEventCreated
+      : undefined;
+    if (!shouldApplyAccountUpdateEvent(lastCreated, eventCreated)) {
+      const existingData = (preSnap.data() || {}) as Record<string, unknown>;
+      return {
+        hasAccount: true,
+        stripeAccountId: String(existingData.stripeAccountId || account.id),
+        stripePayoutsReady:
+          existingData.payoutsEnabled === true &&
+          existingData.chargesEnabled === true &&
+          existingData.detailsSubmitted === true,
+        payoutsEnabled: existingData.payoutsEnabled === true,
+        chargesEnabled: existingData.chargesEnabled === true,
+        detailsSubmitted: existingData.detailsSubmitted === true,
+        currentlyDue: Array.isArray(existingData.requirementsCurrentlyDue)
+          ? (existingData.requirementsCurrentlyDue as string[])
+          : currentlyDue,
+        externalAccountLabel: String(
+          existingData.externalAccountLabel || externalAccountLabel
+        ),
+      };
+    }
+  }
 
   if (isReady) {
-    await admin.auth().setCustomUserClaims(uid, {
+    await mergeCustomUserClaims(uid, {
       role: 'artist',
       isArtist: true,
       isClient: true,
@@ -205,36 +566,47 @@ async function persistStripeAccountState(
     });
   }
 
-  const batch = db.batch();
-  batch.set(
-    db.collection('artists').doc(uid).collection('private').doc('financials'),
-    {
-      stripeAccountId: account.id,
-      payoutsEnabled: account.payouts_enabled === true,
-      chargesEnabled: account.charges_enabled === true,
-      detailsSubmitted: account.details_submitted === true,
-      requirementsCurrentlyDue: currentlyDue,
-      ...(externalAccountLabel
-        ? {
-            externalAccountLabel,
-            externalAccountLast4,
-            externalAccountType,
-          }
-        : {}),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    },
-    { merge: true }
-  );
-  batch.set(
-    db.collection('artists').doc(uid),
-    {
-      stripePayoutsReady: isReady,
-      ...(!isReady ? { isBooksOpen: false } : {}),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    },
-    { merge: true }
-  );
-  await batch.commit();
+  await db.runTransaction(async (tx) => {
+    const finSnap = await tx.get(financialsRef);
+    const lastCreated = finSnap.exists
+      ? finSnap.data()?.lastStripeAccountEventCreated
+      : undefined;
+    if (!shouldApplyAccountUpdateEvent(lastCreated, eventCreated)) {
+      return;
+    }
+
+    tx.set(
+      financialsRef,
+      {
+        stripeAccountId: account.id,
+        payoutsEnabled: account.payouts_enabled === true,
+        chargesEnabled: account.charges_enabled === true,
+        detailsSubmitted: account.details_submitted === true,
+        requirementsCurrentlyDue: currentlyDue,
+        ...(typeof eventCreated === 'number' && Number.isFinite(eventCreated)
+          ? { lastStripeAccountEventCreated: eventCreated }
+          : {}),
+        ...(externalAccountLabel
+          ? {
+              externalAccountLabel,
+              externalAccountLast4,
+              externalAccountType,
+            }
+          : {}),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+    tx.set(
+      artistRef,
+      {
+        stripePayoutsReady: isReady,
+        ...(!isReady ? { isBooksOpen: false } : {}),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+  });
 
   return {
     hasAccount: true,
@@ -288,6 +660,13 @@ export const createStripeConnectAccountLink = onCall(
       financialsRef.get(),
       settingsRef.get(),
     ]);
+
+    if (!artistSnap.exists && request.auth.token?.isArtist !== true) {
+      throw new HttpsError(
+        'failed-precondition',
+        'Complete artist onboarding before connecting a Stripe payout account.'
+      );
+    }
 
     const artistData = (artistSnap.data() || {}) as Record<string, unknown>;
     const financialsData = (financialsSnap.data() || {}) as Record<string, unknown>;
@@ -356,7 +735,7 @@ export const createStripeConnectAccountLink = onCall(
     }
 
     const persisted = await persistStripeAccountState(uid, account);
-    const redirectBase = resolveStripeConnectRedirectBaseUrl(data.returnOrigin);
+    const redirectBase = resolveStripeConnectRedirectBaseUrl();
 
     const accountLink = await stripe.accountLinks.create({
       account: account.id,
@@ -680,7 +1059,7 @@ export const createPaymentIntent = onCall(
         ? data.holdId.trim()
         : undefined;
 
-    const bookingId = sanitizeBookingId(data.bookingId);
+    const bookingId = generateServerBookingId('INK');
     const flashId = typeof data.flashId === 'string' ? data.flashId.trim() : '';
     const customRequestId =
       typeof data.customRequestId === 'string' ? data.customRequestId.trim() : '';
@@ -705,8 +1084,8 @@ export const createPaymentIntent = onCall(
       throw new HttpsError('invalid-argument', 'Only USD deposits are supported.');
     }
 
-    // 1. Load payment config, artist profile, schedule, private artist Stripe account, and client profile.
-    const [config, artistSnap, schedulePreSnap, financialsSnap, userSnap] = await Promise.all([
+    // 1. Load payment config, artist profile, schedule, and private artist Stripe account.
+    const [config, artistSnap, schedulePreSnap, financialsSnap] = await Promise.all([
       loadPaymentConfig(),
       db.collection('artists').doc(targetArtistId).get(),
       db.collection('artist_schedules').doc(targetArtistId).get(),
@@ -716,7 +1095,6 @@ export const createPaymentIntent = onCall(
         .collection('private')
         .doc('financials')
         .get(),
-      db.collection('users').doc(clientUid).get(),
     ]);
 
     if (!artistSnap.exists) {
@@ -840,27 +1218,14 @@ export const createPaymentIntent = onCall(
         throw new HttpsError('not-found', 'Custom tattoo request could not be found.');
       }
       const reqData = (reqSnap.data() || {}) as Record<string, unknown>;
-      if (
-        String(reqData.clientId || '').trim() !== clientUid ||
-        String(reqData.artistId || '').trim() !== targetArtistId
-      ) {
-        throw new HttpsError(
-          'permission-denied',
-          'You are not authorized to pay for this custom request.'
-        );
-      }
-      const depositDollars =
-        typeof reqData.deposit === 'number' && reqData.deposit > 0
-          ? reqData.deposit
-          : typeof artistData.minDeposit === 'number' && artistData.minDeposit > 0
-            ? artistData.minDeposit
-            : 50;
-      const fullDollars =
-        typeof reqData.estimatedPrice === 'number' && reqData.estimatedPrice > 0
-          ? reqData.estimatedPrice
-          : depositDollars * 3;
-      depositCents = Math.round(depositDollars * 100);
-      totalPriceCents = Math.round(fullDollars * 100);
+      const validatedCustom = validatePayableCustomRequest({
+        reqData,
+        artistData,
+        clientUid,
+        targetArtistId,
+      });
+      depositCents = validatedCustom.depositCents;
+      totalPriceCents = validatedCustom.totalPriceCents;
       resolvedTitle =
         typeof reqData.category === 'string' && reqData.category.trim().length > 0
           ? `Custom: ${reqData.category.trim()}`
@@ -903,19 +1268,10 @@ export const createPaymentIntent = onCall(
       );
     }
 
-    // 3. Server-side `free_bookings_remaining` promotional allowance & platform fee calculation.
-    const userData = (userSnap.exists ? userSnap.data() : {}) as Record<string, unknown>;
-    const hasExistingAllowance = typeof userData.free_bookings_remaining === 'number';
-    const freeBookingsRemaining = hasExistingAllowance
-      ? Math.max(0, Math.floor(userData.free_bookings_remaining as number))
-      : config.defaultFreeBookingsAllowance;
-
+    // 3. Base platform fee (promo reservation & totalCharge are computed atomically in tx).
     const basePlatformFeeCents =
       Math.round(depositCents * (config.platformFeePercent / 100)) +
       config.platformFeeFlatCents;
-    const promoFeeWaived = freeBookingsRemaining > 0;
-    const platformFeeCents = promoFeeWaived ? 0 : basePlatformFeeCents;
-    const totalChargeCents = depositCents + platformFeeCents;
 
     const resolvedEndMinutes =
       parsedStartMinutes + resolvedDurationMinutes + resolvedBufferMinutes;
@@ -936,12 +1292,12 @@ export const createPaymentIntent = onCall(
       }
     );
 
-    // 5. Atomically acquire 10-minute checkout locks (time slot + one-off flash piece)
+    // 5. Atomically acquire per-day 10-minute checkout lock, reserve promo allowance,
     // and persist server-authoritative pending_payment booking document.
-    const slotLockId = buildSlotLockId(targetArtistId, dateKey, normalizedSlot);
+    const dayLockId = buildDayLockId(targetArtistId, dateKey);
     const flashLockId =
       flashId && exclusiveFlash ? buildFlashLockId(targetArtistId, flashId) : '';
-    const slotLockRef = db.collection(CHECKOUT_LOCKS_COLLECTION).doc(slotLockId);
+    const dayLockRef = db.collection(CHECKOUT_LOCKS_COLLECTION).doc(dayLockId);
     const flashLockRef = flashLockId
       ? db.collection(CHECKOUT_LOCKS_COLLECTION).doc(flashLockId)
       : null;
@@ -956,14 +1312,29 @@ export const createPaymentIntent = onCall(
     const expiresAtTimestamp = admin.firestore.Timestamp.fromMillis(lockExpiresAtMs);
     const transferGroup = `booking_${bookingId}`;
 
-    await db.runTransaction(async (tx) => {
-      const [schedTxSnap, slotLockSnap, flashLockSnap, artistTxSnap] =
-        await Promise.all([
-          tx.get(scheduleRef),
-          tx.get(slotLockRef),
-          flashLockRef ? tx.get(flashLockRef) : Promise.resolve(null),
-          flashId && exclusiveFlash ? tx.get(artistRef) : Promise.resolve(null),
-        ]);
+    const txOutcome = await db.runTransaction(async (tx) => {
+      const [
+        bookingSnap,
+        schedTxSnap,
+        dayLockSnap,
+        flashLockSnap,
+        artistTxSnap,
+        userTxSnap,
+      ] = await Promise.all([
+        tx.get(bookingRef),
+        tx.get(scheduleRef),
+        tx.get(dayLockRef),
+        flashLockRef ? tx.get(flashLockRef) : Promise.resolve(null),
+        flashId && exclusiveFlash ? tx.get(artistRef) : Promise.resolve(null),
+        tx.get(userRef),
+      ]);
+
+      if (bookingSnap.exists) {
+        throw new HttpsError(
+          'already-exists',
+          'A booking collision occurred. Please retry checkout.'
+        );
+      }
 
       // Re-verify schedule intervals inside transaction to eliminate race windows.
       if (schedTxSnap.exists) {
@@ -980,24 +1351,25 @@ export const createPaymentIntent = onCall(
         });
       }
 
-      // Re-verify slot checkout lock.
-      if (slotLockSnap.exists) {
-        const lockData = (slotLockSnap.data() || {}) as Record<string, unknown>;
-        const lockExp = readTimestampMillis(lockData.expiresAt);
-        const holder = String(lockData.holderClientId || '').trim();
-        if (lockExp > nowMs && holder && holder !== clientUid) {
-          throwTimeSlotConflict(
-            'TIME_SLOT_CONFLICT: Another collector is currently checking out this time slot. Please try again shortly or pick another time.'
-          );
-        }
-      }
+      // Re-verify per-day atomic slot checkout locks against interval overlap.
+      const activeDayLocks = pruneExpiredDayLocks(
+        dayLockSnap.exists ? dayLockSnap.data()?.locks : undefined,
+        nowMs
+      );
+      assertNoDayLockOverlap({
+        activeLocks: activeDayLocks,
+        candidateStart: parsedStartMinutes,
+        candidateEnd: resolvedEndMinutes,
+        clientUid,
+        currentBookingId: bookingId,
+      });
 
       // Re-verify exclusive flash artwork & flash lock.
       if (flashLockSnap && flashLockSnap.exists) {
         const lockData = (flashLockSnap.data() || {}) as Record<string, unknown>;
         const lockExp = readTimestampMillis(lockData.expiresAt);
-        const holder = String(lockData.holderClientId || '').trim();
-        if (lockExp > nowMs && holder && holder !== clientUid) {
+        const lockBookingId = String(lockData.bookingId || '').trim();
+        if (lockExp > nowMs && lockBookingId !== bookingId) {
           throw new HttpsError(
             'already-exists',
             'Another collector currently has this one-off flash piece reserved in checkout. Please try again in a few minutes.'
@@ -1023,20 +1395,47 @@ export const createPaymentIntent = onCall(
         }
       }
 
-      // Acquire locks atomically.
-      tx.set(slotLockRef, {
-        lockType: 'slot',
+      // Atomically reserve 1 promo credit inside the transaction so concurrent checkouts cannot reuse it.
+      const userData = (
+        userTxSnap.exists ? userTxSnap.data() : {}
+      ) as Record<string, unknown>;
+      const hasExistingAllowance =
+        typeof userData.free_bookings_remaining === 'number';
+      const currentRemaining = hasExistingAllowance
+        ? Math.max(0, Math.floor(userData.free_bookings_remaining as number))
+        : config.defaultFreeBookingsAllowance;
+      const txPromoFeeWaived = currentRemaining > 0;
+      const txPlatformFeeCents = txPromoFeeWaived ? 0 : basePlatformFeeCents;
+      const txTotalChargeCents = depositCents + txPlatformFeeCents;
+      const nextRemaining = txPromoFeeWaived
+        ? Math.max(0, currentRemaining - 1)
+        : currentRemaining;
+
+      // Acquire per-day slot lock atomically (full document replacement so expired entries prune cleanly).
+      const updatedDayLocks: Record<string, ActiveDayLockEntry> = {
+        ...activeDayLocks,
+        [bookingId]: {
+          bookingId,
+          holderClientId: clientUid,
+          timeSlot: normalizedSlot,
+          startMinutes: parsedStartMinutes,
+          durationMinutes: resolvedDurationMinutes,
+          bufferMinutes: resolvedBufferMinutes,
+          endMinutes: resolvedEndMinutes,
+          expiresAtMs: lockExpiresAtMs,
+          createdAtMs: nowMs,
+        },
+      };
+      const maxExpMs = Math.max(
+        ...Object.values(updatedDayLocks).map((entry) => entry.expiresAtMs)
+      );
+      tx.set(dayLockRef, {
+        lockType: 'day',
         artistId: targetArtistId,
         dateKey,
-        timeSlot: normalizedSlot,
-        startMinutes: parsedStartMinutes,
-        durationMinutes: resolvedDurationMinutes,
-        bufferMinutes: resolvedBufferMinutes,
-        endMinutes: resolvedEndMinutes,
-        bookingId,
-        holderClientId: clientUid,
-        createdAt: nowTimestamp,
-        expiresAt: expiresAtTimestamp,
+        locks: updatedDayLocks,
+        expiresAt: admin.firestore.Timestamp.fromMillis(maxExpMs),
+        updatedAt: nowTimestamp,
       });
 
       if (flashLockRef) {
@@ -1051,17 +1450,15 @@ export const createPaymentIntent = onCall(
         });
       }
 
-      if (!hasExistingAllowance) {
-        tx.set(
-          userRef,
-          {
-            uid: clientUid,
-            free_bookings_remaining: config.defaultFreeBookingsAllowance,
-            updatedAt: nowTimestamp,
-          },
-          { merge: true }
-        );
-      }
+      tx.set(
+        userRef,
+        {
+          uid: clientUid,
+          free_bookings_remaining: nextRemaining,
+          updatedAt: nowTimestamp,
+        },
+        { merge: true }
+      );
 
       tx.set(
         bookingRef,
@@ -1076,6 +1473,7 @@ export const createPaymentIntent = onCall(
           studioLocation: String(artistData.location || ''),
           ...(flashId ? { flashId, flashIsExclusive: exclusiveFlash } : {}),
           ...(customRequestId ? { customRequestId } : {}),
+          ...(cleanHoldId ? { holdId: cleanHoldId } : {}),
           ...(isTouchUp
             ? {
                 isTouchUp: true,
@@ -1113,12 +1511,15 @@ export const createPaymentIntent = onCall(
           totalAmount: Math.round(totalPriceCents / 100),
           depositAmountCents: depositCents,
           totalPriceCents,
-          platformFeeCents,
-          totalChargeCents,
+          platformFeeCents: txPlatformFeeCents,
+          totalChargeCents: txTotalChargeCents,
           artistPayoutCents: depositCents,
-          promoFeeWaived,
+          promoFeeWaived: txPromoFeeWaived,
+          promoReserved: txPromoFeeWaived,
+          promoRestored: false,
           transferGroup,
-          slotLockId,
+          dayLockId,
+          slotLockId: dayLockId,
           ...(flashLockId ? { flashLockId } : {}),
           lockExpiresAt: expiresAtTimestamp,
           status: 'pending_payment',
@@ -1128,9 +1529,24 @@ export const createPaymentIntent = onCall(
         },
         { merge: true }
       );
+
+      return {
+        promoFeeWaived: txPromoFeeWaived,
+        platformFeeCents: txPlatformFeeCents,
+        totalChargeCents: txTotalChargeCents,
+        freeBookingsRemaining: nextRemaining,
+      };
     });
 
+    const {
+      promoFeeWaived,
+      platformFeeCents,
+      totalChargeCents,
+      freeBookingsRemaining,
+    } = txOutcome;
+
     // 6. Create Stripe PaymentIntent held on platform account (Separate Charges & Transfers).
+    let createdPaymentIntentId = '';
     try {
       const stripe = getStripeClient();
       const customerEmail =
@@ -1172,12 +1588,16 @@ export const createPaymentIntent = onCall(
           platform_fee_cents: String(platformFeeCents),
           total_price_cents: String(totalPriceCents),
           promo_fee_waived: promoFeeWaived ? 'true' : 'false',
-          slot_lock_id: slotLockId,
+          day_lock_id: dayLockId,
+          slot_lock_id: dayLockId,
           flash_lock_id: flashLockId,
         },
       };
 
-      const paymentIntent = await stripe.paymentIntents.create(params);
+      const paymentIntent = await stripe.paymentIntents.create(params, {
+        idempotencyKey: `pi_create_${bookingId}`,
+      });
+      createdPaymentIntentId = paymentIntent.id;
 
       await bookingRef.set(
         {
@@ -1200,8 +1620,13 @@ export const createPaymentIntent = onCall(
         freeBookingsRemaining,
       };
     } catch (err: unknown) {
+      if (createdPaymentIntentId) {
+        await getStripeClient()
+          .paymentIntents.cancel(createdPaymentIntentId)
+          .catch(() => undefined);
+      }
       await cleanupCheckoutLocks({
-        slotLockId,
+        dayLockId,
         flashLockId: flashLockId || undefined,
         bookingId,
         markStatus: 'payment_failed',
@@ -1221,57 +1646,98 @@ export const createPaymentIntent = onCall(
  * Callable Cloud Function: Release an active 10-minute checkout lock
  * when a collector cancels or backs out of Stripe PaymentSheet.
  */
-export const releaseCheckoutLock = onCall(async (request) => {
-  if (!request.auth || !request.auth.uid) {
-    throw new HttpsError('unauthenticated', 'Sign in is required to release a checkout lock.');
-  }
+export const releaseCheckoutLock = onCall(
+  { secrets: [stripeSecretKey] },
+  async (request) => {
+    if (!request.auth || !request.auth.uid) {
+      throw new HttpsError(
+        'unauthenticated',
+        'Sign in is required to release a checkout lock.'
+      );
+    }
 
-  const clientUid = request.auth.uid;
-  const data = (request.data || {}) as {
-    bookingId?: string;
-    artistId?: string;
-    flashId?: string;
-    selectedDate?: string;
-    selectedTimeSlot?: string;
-  };
+    const clientUid = request.auth.uid;
+    const data = (request.data || {}) as {
+      bookingId?: string;
+      artistId?: string;
+      flashId?: string;
+      selectedDate?: string;
+      selectedTimeSlot?: string;
+    };
 
-  const bookingId = typeof data.bookingId === 'string' ? data.bookingId.trim() : '';
-  if (!bookingId) {
-    return { released: false };
-  }
+    const bookingId = typeof data.bookingId === 'string' ? data.bookingId.trim() : '';
+    if (!bookingId) {
+      return { released: false };
+    }
 
-  const bookingRef = db.collection('bookings').doc(bookingId);
-  const bookingSnap = await bookingRef.get();
-  if (!bookingSnap.exists) {
-    return { released: false };
-  }
+    const bookingRef = db.collection('bookings').doc(bookingId);
+    const bookingSnap = await bookingRef.get();
+    if (!bookingSnap.exists) {
+      return { released: false };
+    }
 
-  const bookingData = (bookingSnap.data() || {}) as Record<string, unknown>;
-  if (String(bookingData.clientId || '').trim() !== clientUid) {
-    throw new HttpsError('permission-denied', 'Cannot release another user’s checkout lock.');
-  }
-  if (String(bookingData.status || '').trim() !== 'pending_payment') {
-    return { released: false };
-  }
+    const bookingData = (bookingSnap.data() || {}) as Record<string, unknown>;
+    if (String(bookingData.clientId || '').trim() !== clientUid) {
+      throw new HttpsError(
+        'permission-denied',
+        'Cannot release another user’s checkout lock.'
+      );
+    }
+    if (String(bookingData.status || '').trim() !== 'pending_payment') {
+      return { released: false };
+    }
 
-  const slotLockId =
-    typeof bookingData.slotLockId === 'string' && bookingData.slotLockId.trim().length > 0
-      ? bookingData.slotLockId.trim()
+    const paymentIntentId = String(
+      bookingData.stripePaymentIntentId || bookingData.paymentIntentId || ''
+    ).trim();
+    if (paymentIntentId.startsWith('pi_')) {
+      try {
+        const stripe = getStripeClient();
+        await stripe.paymentIntents.cancel(paymentIntentId);
+      } catch (cancelErr: unknown) {
+        const code =
+          cancelErr && typeof cancelErr === 'object' && 'code' in cancelErr
+            ? String((cancelErr as { code?: unknown }).code || '')
+            : '';
+        if (
+          code &&
+          code !== 'payment_intent_unexpected_state' &&
+          code !== 'resource_missing'
+        ) {
+          console.warn(
+            'Non-fatal PaymentIntent cancel failure in releaseCheckoutLock:',
+            cancelErr
+          );
+        }
+      }
+    }
+
+    const rawDayOrSlotLockId = String(
+      bookingData.dayLockId || bookingData.slotLockId || ''
+    ).trim();
+    const dayLockId = rawDayOrSlotLockId.startsWith('day_')
+      ? rawDayOrSlotLockId
       : undefined;
-  const flashLockId =
-    typeof bookingData.flashLockId === 'string' && bookingData.flashLockId.trim().length > 0
-      ? bookingData.flashLockId.trim()
+    const slotLockId = rawDayOrSlotLockId.startsWith('slot_')
+      ? rawDayOrSlotLockId
       : undefined;
+    const flashLockId =
+      typeof bookingData.flashLockId === 'string' &&
+      bookingData.flashLockId.trim().length > 0
+        ? bookingData.flashLockId.trim()
+        : undefined;
 
-  await cleanupCheckoutLocks({
-    slotLockId,
-    flashLockId,
-    bookingId,
-    markStatus: 'canceled',
-  });
+    await cleanupCheckoutLocks({
+      dayLockId,
+      slotLockId,
+      flashLockId,
+      bookingId,
+      markStatus: 'canceled',
+    });
 
-  return { released: true, bookingId };
-});
+    return { released: true, bookingId };
+  }
+);
 
 function buildCanonicalThreadId(clientId: string, artistId: string): string {
   const cleanClient = clientId.trim().replace(/[/\s]+/g, '_');
@@ -1312,15 +1778,41 @@ export const stripeConnectWebhook = onRequest(
       return;
     }
 
+    const eventRef = db
+      .collection(STRIPE_WEBHOOK_EVENTS_COLLECTION)
+      .doc(event.id);
+
     if (event.type === 'account.updated') {
+      const existingEventSnap = await eventRef.get();
+      if (
+        existingEventSnap.exists &&
+        existingEventSnap.data()?.status === 'processed'
+      ) {
+        res.status(200).json({ received: true, duplicate: true });
+        return;
+      }
+
       const account = event.data.object as Stripe.Account;
       const uid = account.metadata?.firebaseUid;
 
       if (uid) {
-        await persistStripeAccountState(uid, account);
+        await persistStripeAccountState(uid, account, event.created);
       }
+
+      await eventRef.set({
+        eventId: event.id,
+        type: event.type,
+        status: 'processed',
+        created: event.created,
+        processedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
     } else if (event.type === 'payment_intent.succeeded') {
       const paymentIntent = event.data.object as Stripe.PaymentIntent;
+      if ((paymentIntent.currency || '').toLowerCase() !== 'usd') {
+        res.status(400).send('Unsupported payment currency.');
+        return;
+      }
+
       const metadata = paymentIntent.metadata || {};
       const bookingId = (metadata.booking_id || '').trim();
       const clientId = (metadata.client_id || '').trim();
@@ -1328,7 +1820,20 @@ export const stripeConnectWebhook = onRequest(
       const flashId = (metadata.flash_id || '').trim();
       const flashIsExclusive = metadata.flash_is_exclusive === 'true';
       const promoFeeWaived = metadata.promo_fee_waived === 'true';
-      const slotLockId = (metadata.slot_lock_id || '').trim();
+      const rawDayOrSlotLockId = (
+        metadata.day_lock_id ||
+        metadata.slot_lock_id ||
+        ''
+      ).trim();
+      const metadataDateKey = extractDateKey(metadata.selected_date);
+      const dayLockId = rawDayOrSlotLockId.startsWith('day_')
+        ? rawDayOrSlotLockId
+        : metadataDateKey && artistId
+          ? buildDayLockId(artistId, metadataDateKey)
+          : '';
+      const legacySlotLockId = rawDayOrSlotLockId.startsWith('slot_')
+        ? rawDayOrSlotLockId
+        : '';
       const flashLockId = (metadata.flash_lock_id || '').trim();
 
       const chargeId =
@@ -1338,42 +1843,72 @@ export const stripeConnectWebhook = onRequest(
 
       if (bookingId && clientId && artistId) {
         const bookingRef = db.collection('bookings').doc(bookingId);
+        const scheduleRef = db.collection('artist_schedules').doc(artistId);
         const artistRef = db.collection('artists').doc(artistId);
         const userRef = db.collection('users').doc(clientId);
-        const appointmentRef = db.collection('appointments').doc(`cal_${bookingId}`);
+        const appointmentRef = db
+          .collection('appointments')
+          .doc(`cal_${bookingId}`);
         const canonicalThreadId = buildCanonicalThreadId(clientId, artistId);
         const canonicalThreadRef = db.collection('chats').doc(canonicalThreadId);
+        const dayLockRef = dayLockId
+          ? db.collection(CHECKOUT_LOCKS_COLLECTION).doc(dayLockId)
+          : null;
+        const legacySlotLockRef = legacySlotLockId
+          ? db.collection(CHECKOUT_LOCKS_COLLECTION).doc(legacySlotLockId)
+          : null;
+        const flashLockRef = flashLockId
+          ? db.collection(CHECKOUT_LOCKS_COLLECTION).doc(flashLockId)
+          : null;
 
-        await db.runTransaction(async (tx) => {
-          const [bookingSnap, artistSnap, userSnap, canonicalThreadSnap] =
-            await Promise.all([
-              tx.get(bookingRef),
-              flashId && flashIsExclusive ? tx.get(artistRef) : Promise.resolve(null),
-              promoFeeWaived ? tx.get(userRef) : Promise.resolve(null),
-              tx.get(canonicalThreadRef),
-            ]);
+        const txResult = await db.runTransaction(async (tx) => {
+          const [
+            eventSnap,
+            bookingSnap,
+            schedSnap,
+            dayLockSnap,
+            legacySlotLockSnap,
+            flashLockSnap,
+            artistSnap,
+            userSnap,
+            canonicalThreadSnap,
+          ] = await Promise.all([
+            tx.get(eventRef),
+            tx.get(bookingRef),
+            tx.get(scheduleRef),
+            dayLockRef ? tx.get(dayLockRef) : Promise.resolve(null),
+            legacySlotLockRef ? tx.get(legacySlotLockRef) : Promise.resolve(null),
+            flashLockRef ? tx.get(flashLockRef) : Promise.resolve(null),
+            tx.get(artistRef),
+            promoFeeWaived ? tx.get(userRef) : Promise.resolve(null),
+            tx.get(canonicalThreadRef),
+          ]);
 
-          const existingBooking = (bookingSnap.exists ? bookingSnap.data() : {}) as Record<
-            string,
-            unknown
-          >;
-          const threadId = canonicalThreadId;
-          const threadRef = canonicalThreadRef;
-          const isTouchUp =
-            existingBooking.isTouchUp === true ||
-            metadata.is_touch_up === 'true';
-          const parentAppointmentId = String(
-            existingBooking.parentAppointmentId ||
-              metadata.parent_appointment_id ||
-              ''
-          ).trim();
-          const parentTattooTitle = String(
-            existingBooking.parentTattooTitle || ''
-          ).trim();
-          const healedPhotoUrl = String(
-            existingBooking.healedPhotoUrl || ''
-          ).trim();
-          const alreadyConfirmed = existingBooking.status === 'deposit_confirmed';
+          if (eventSnap.exists && eventSnap.data()?.status === 'processed') {
+            return { outcome: 'duplicate' as const };
+          }
+
+          const nowMs = Date.now();
+          const nowTs = admin.firestore.Timestamp.fromMillis(nowMs);
+          const nowIso = new Date(nowMs).toISOString();
+
+          const existingBooking = (
+            bookingSnap.exists ? bookingSnap.data() : {}
+          ) as Record<string, unknown>;
+          const transition = canConfirmBookingFromStatus(existingBooking.status);
+
+          if (transition === 'already_confirmed') {
+            tx.set(eventRef, {
+              eventId: event.id,
+              type: event.type,
+              bookingId,
+              status: 'processed',
+              outcome: 'already_confirmed',
+              created: event.created,
+              processedAt: nowTs,
+            });
+            return { outcome: 'already_confirmed' as const };
+          }
 
           const depositCents =
             Number(metadata.deposit_cents) ||
@@ -1391,23 +1926,190 @@ export const stripeConnectWebhook = onRequest(
               ? existingBooking.totalPriceCents
               : depositCents * 3);
 
-          const depositDollars = Math.round(depositCents / 100);
-          const fullPriceDollars = Math.round(totalPriceCents / 100);
-          const flashTitle =
-            String(existingBooking.flashTitle || metadata.flash_title || 'Flash Tattoo').trim();
-          const clientName =
-            String(existingBooking.clientName || metadata.customer_name || 'Client').trim();
-          const artistName = String(existingBooking.artistName || 'Artist').trim();
+          const expectedChargeCents = depositCents + platformFeeCents;
+          const receivedCents =
+            typeof paymentIntent.amount_received === 'number' &&
+            paymentIntent.amount_received > 0
+              ? paymentIntent.amount_received
+              : paymentIntent.amount;
+          if (receivedCents < expectedChargeCents) {
+            throw new Error(
+              `PaymentIntent ${paymentIntent.id} received ${receivedCents} cents, expected at least ${expectedChargeCents} cents.`
+            );
+          }
+
+          const isTouchUp =
+            existingBooking.isTouchUp === true ||
+            metadata.is_touch_up === 'true';
           const selectedDate = String(
             existingBooking.selectedDate || metadata.selected_date || ''
           ).trim();
+          const selectedDateKey =
+            extractDateKey(existingBooking.selectedDateKey) ||
+            extractDateKey(selectedDate) ||
+            metadataDateKey;
           const selectedTimeSlot = String(
             existingBooking.selectedTimeSlot || metadata.selected_time_slot || ''
+          ).trim();
+          const resolvedStartMin =
+            typeof existingBooking.startMinutes === 'number'
+              ? Math.floor(existingBooking.startMinutes)
+              : String(metadata.start_minutes || '').trim().length > 0 &&
+                  Number.isFinite(Number(metadata.start_minutes))
+                ? Math.floor(Number(metadata.start_minutes))
+                : parseTimeLabelToMinutes(selectedTimeSlot);
+          const resolvedDurMin =
+            typeof existingBooking.durationMinutes === 'number' &&
+            existingBooking.durationMinutes > 0
+              ? Math.floor(existingBooking.durationMinutes)
+              : Number(metadata.duration_minutes) > 0
+                ? Math.floor(Number(metadata.duration_minutes))
+                : DEFAULT_FALLBACK_DURATION_MINUTES;
+          const resolvedBufMin =
+            typeof existingBooking.bufferMinutes === 'number' &&
+            existingBooking.bufferMinutes >= 0
+              ? Math.floor(existingBooking.bufferMinutes)
+              : String(metadata.buffer_minutes || '').trim().length > 0 &&
+                  Number.isFinite(Number(metadata.buffer_minutes)) &&
+                  Number(metadata.buffer_minutes) >= 0
+                ? Math.floor(Number(metadata.buffer_minutes))
+                : DEFAULT_FALLBACK_BUFFER_MINUTES;
+          const resolvedEndMin =
+            typeof existingBooking.endMinutes === 'number' &&
+            resolvedStartMin !== null &&
+            existingBooking.endMinutes > resolvedStartMin
+              ? Math.floor(existingBooking.endMinutes)
+              : resolvedStartMin !== null
+                ? resolvedStartMin + resolvedDurMin + resolvedBufMin
+                : null;
+
+          let overbookReason = '';
+          if (transition === 'reject_stale') {
+            overbookReason = `Booking was already ${String(existingBooking.status)}.`;
+          }
+
+          if (!overbookReason && artistSnap.exists && flashId && flashIsExclusive) {
+            const aData = (artistSnap.data() || {}) as Record<string, unknown>;
+            const artworks = Array.isArray(aData.flashArtworks)
+              ? aData.flashArtworks
+              : [];
+            const matchedFlash = artworks.find(
+              (item) =>
+                item &&
+                typeof item === 'object' &&
+                String((item as Record<string, unknown>).id || '').trim() === flashId
+            ) as Record<string, unknown> | undefined;
+            if (matchedFlash && isFlashClaimed(matchedFlash)) {
+              overbookReason = 'Exclusive flash artwork was already claimed.';
+            }
+          }
+
+          if (
+            !overbookReason &&
+            schedSnap.exists &&
+            selectedDateKey &&
+            resolvedStartMin !== null
+          ) {
+            try {
+              const schedData = (schedSnap.data() || {}) as Record<string, unknown>;
+              const holdId =
+                typeof existingBooking.holdId === 'string' &&
+                existingBooking.holdId.trim().length > 0
+                  ? existingBooking.holdId.trim()
+                  : undefined;
+              assertIntervalIsAvailable({
+                scheduleData: schedData,
+                dateKey: selectedDateKey,
+                candidateStartMinutes: resolvedStartMin,
+                durationMinutes: resolvedDurMin,
+                bufferMinutes: resolvedBufMin,
+                nowMs,
+                ignoreHoldId: holdId,
+                isTouchUp,
+              });
+            } catch (availErr: unknown) {
+              overbookReason =
+                availErr instanceof Error
+                  ? availErr.message
+                  : 'Time slot was claimed before late payment completed.';
+            }
+          }
+
+          if (overbookReason) {
+            tx.set(
+              bookingRef,
+              {
+                status: 'overbooked_refund_pending',
+                escrowStatus: 'refund_pending',
+                overbookedReason: overbookReason,
+                paymentIntentId: paymentIntent.id,
+                stripePaymentIntentId: paymentIntent.id,
+                ...(chargeId ? { chargeId } : {}),
+                updatedAt: nowTs,
+              },
+              { merge: true }
+            );
+
+            applyLockReleaseWritesInTx({
+              tx,
+              nowMs,
+              nowTs,
+              bookingId,
+              dayLockRef,
+              dayLockSnap,
+              legacySlotLockRef,
+              legacySlotLockSnap,
+              flashLockRef,
+              flashLockSnap,
+            });
+
+            tx.set(eventRef, {
+              eventId: event.id,
+              type: event.type,
+              bookingId,
+              status: 'processed',
+              outcome: 'overbooked_refund',
+              created: event.created,
+              processedAt: nowTs,
+            });
+
+            return {
+              outcome: 'overbooked_refund' as const,
+              promoReserved: existingBooking.promoReserved === true,
+              promoRestored: existingBooking.promoRestored === true,
+            };
+          }
+
+          const threadId = canonicalThreadId;
+          const threadRef = canonicalThreadRef;
+          const parentAppointmentId = String(
+            existingBooking.parentAppointmentId ||
+              metadata.parent_appointment_id ||
+              ''
+          ).trim();
+          const parentTattooTitle = String(
+            existingBooking.parentTattooTitle || ''
+          ).trim();
+          const healedPhotoUrl = String(
+            existingBooking.healedPhotoUrl || ''
+          ).trim();
+
+          const depositDollars = Math.round(depositCents / 100);
+          const depositDisplay = formatUsdFromCents(depositCents);
+          const receiptAmountNumeric = Number((depositCents / 100).toFixed(2));
+          const fullPriceDollars = Math.round(totalPriceCents / 100);
+          const flashTitle = String(
+            existingBooking.flashTitle || metadata.flash_title || 'Flash Tattoo'
+          ).trim();
+          const clientName = String(
+            existingBooking.clientName || metadata.customer_name || 'Client'
+          ).trim();
+          const artistName = String(
+            existingBooking.artistName || 'Artist'
           ).trim();
           const placement = String(
             existingBooking.placement || metadata.placement || 'Forearm'
           ).trim();
-          const nowIso = new Date().toISOString();
 
           tx.set(
             bookingRef,
@@ -1419,7 +2121,7 @@ export const stripeConnectWebhook = onRequest(
               ...(chargeId ? { chargeId } : {}),
               depositPaidCents: depositCents,
               platformFeeCents,
-              totalChargeCents: paymentIntent.amount,
+              totalChargeCents: receivedCents,
               artistPayoutCents: depositCents,
               transferGroup: paymentIntent.transfer_group || `booking_${bookingId}`,
               depositPaidAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -1430,13 +2132,16 @@ export const stripeConnectWebhook = onRequest(
             { merge: true }
           );
 
-          // Decrement client's free booking promo allowance once (idempotently).
+          // Legacy pre-Batch-2 fallback: only decrement here if promo was NOT reserved at createPaymentIntent.
           if (
             promoFeeWaived &&
+            existingBooking.promoReserved !== true &&
             existingBooking.promoConsumed !== true &&
             userSnap
           ) {
-            const uData = (userSnap.exists ? userSnap.data() : {}) as Record<string, unknown>;
+            const uData = (
+              userSnap.exists ? userSnap.data() : {}
+            ) as Record<string, unknown>;
             const currentRemaining =
               typeof uData.free_bookings_remaining === 'number'
                 ? Math.floor(uData.free_bookings_remaining)
@@ -1452,9 +2157,11 @@ export const stripeConnectWebhook = onRequest(
           }
 
           // Mark one-off flash piece as claimed on the artist document.
-          if (artistSnap && artistSnap.exists && flashId && flashIsExclusive) {
+          if (artistSnap.exists && flashId && flashIsExclusive) {
             const aData = (artistSnap.data() || {}) as Record<string, unknown>;
-            const artworks = Array.isArray(aData.flashArtworks) ? aData.flashArtworks : [];
+            const artworks = Array.isArray(aData.flashArtworks)
+              ? aData.flashArtworks
+              : [];
             let modified = false;
             const updatedArtworks = artworks.map((item) => {
               if (
@@ -1507,9 +2214,9 @@ export const stripeConnectWebhook = onRequest(
               studioName: String(existingBooking.studioName || 'Studio'),
               studioAddress: String(existingBooking.studioLocation || ''),
               serviceType: isTouchUp
-                ? (flashTitle.startsWith('Touch-up')
-                    ? flashTitle
-                    : `Touch-up: ${flashTitle}`)
+                ? flashTitle.startsWith('Touch-up')
+                  ? flashTitle
+                  : `Touch-up: ${flashTitle}`
                 : `Flash: ${flashTitle}`,
               flashTitle,
               ...(isTouchUp
@@ -1521,25 +2228,18 @@ export const stripeConnectWebhook = onRequest(
                   }
                 : {}),
               duration: String(existingBooking.estimatedTime || '2.0 hrs'),
-              ...(typeof existingBooking.startMinutes === 'number'
-                ? { startMinutes: existingBooking.startMinutes }
-                : {}),
-              ...(typeof existingBooking.durationMinutes === 'number'
-                ? { durationMinutes: existingBooking.durationMinutes }
-                : {}),
-              ...(typeof existingBooking.bufferMinutes === 'number'
-                ? { bufferMinutes: existingBooking.bufferMinutes }
-                : {}),
-              ...(typeof existingBooking.endMinutes === 'number'
-                ? { endMinutes: existingBooking.endMinutes }
-                : {}),
+              ...(resolvedStartMin !== null ? { startMinutes: resolvedStartMin } : {}),
+              durationMinutes: resolvedDurMin,
+              bufferMinutes: resolvedBufMin,
+              ...(resolvedEndMin !== null ? { endMinutes: resolvedEndMin } : {}),
               time: selectedTimeSlot,
-              scheduledDate: selectedDate,
-              date: selectedDate,
+              scheduledDate: selectedDate || selectedDateKey || '',
+              date: selectedDateKey || selectedDate,
               placement,
               notes: String(existingBooking.clientNotes || ''),
               isSilentAppointment: existingBooking.isSilentAppointment === true,
               depositPaid: depositDollars,
+              depositPaidCents: depositCents,
               fullPrice: fullPriceDollars,
               balanceDue: Math.max(0, fullPriceDollars - depositDollars),
               artworkImageUrl: String(existingBooking.flashImageUrl || ''),
@@ -1552,11 +2252,38 @@ export const stripeConnectWebhook = onRequest(
             { merge: true }
           );
 
+          // Atomically persist booked interval onto artist_schedules BEFORE deleting lock (closes C-03 trigger lag).
+          if (selectedDateKey && resolvedStartMin !== null && resolvedEndMin !== null) {
+            const schedData = (
+              schedSnap.exists ? schedSnap.data() : {}
+            ) as Record<string, unknown>;
+            const updatedBookedSlots = appendBookedSlotIfAbsent(
+              schedData.bookedSlots,
+              {
+                date: selectedDateKey,
+                time: selectedTimeSlot || formatMinutesToTimeLabel(resolvedStartMin),
+                startMinutes: resolvedStartMin,
+                durationMinutes: resolvedDurMin,
+                bufferMinutes: resolvedBufMin,
+                endMinutes: resolvedEndMin,
+              }
+            );
+            tx.set(
+              scheduleRef,
+              {
+                artistId,
+                bookedSlots: updatedBookedSlots,
+                updatedAt: nowIso,
+              },
+              { merge: true }
+            );
+          }
+
           // Provision or update canonical deposit-gated chat thread (`dm_{clientId}_{artistId}`).
           const receiptMsgId = `msg_${bookingId}_receipt`;
           const receiptText = isTouchUp
-            ? `Touch-up booked for "${parentTattooTitle || flashTitle}" on ${selectedDate} at ${selectedTimeSlot}. $${depositDollars} fee paid.`
-            : `Flash piece "${flashTitle}" claimed for ${selectedDate} at ${selectedTimeSlot}. Deposit of $${depositDollars} received.`;
+            ? `Touch-up booked for "${parentTattooTitle || flashTitle}" on ${selectedDate} at ${selectedTimeSlot}. $${depositDisplay} fee paid.`
+            : `Flash piece "${flashTitle}" claimed for ${selectedDate} at ${selectedTimeSlot}. Deposit of $${depositDisplay} received.`;
           const receiptMessage: Record<string, unknown> = {
             id: receiptMsgId,
             senderId: clientId,
@@ -1565,11 +2292,13 @@ export const stripeConnectWebhook = onRequest(
             timestamp: nowIso,
             isFromArtist: false,
             type: 'receipt',
-            receiptAmount: depositDollars,
+            receiptAmount: receiptAmountNumeric,
             ...(selectedDate ? { appointmentDate: selectedDate } : {}),
             ...(selectedTimeSlot ? { appointmentTimeSlot: selectedTimeSlot } : {}),
             artistName,
-            studioLocation: String(existingBooking.studioLocation || existingBooking.studioName || ''),
+            studioLocation: String(
+              existingBooking.studioLocation || existingBooking.studioName || ''
+            ),
             flashTitle,
             placement,
             flashImageUrl: String(existingBooking.flashImageUrl || ''),
@@ -1628,7 +2357,7 @@ export const stripeConnectWebhook = onRequest(
               },
               { merge: true }
             );
-          } else if (!alreadyConfirmed && !receiptAlreadyInThread) {
+          } else if (!receiptAlreadyInThread) {
             tx.set(
               threadRef,
               {
@@ -1647,7 +2376,7 @@ export const stripeConnectWebhook = onRequest(
             tx.set(threadRef, baseThreadPayload, { merge: true });
           }
 
-          if (!alreadyConfirmed && !receiptAlreadyInThread) {
+          if (!receiptAlreadyInThread) {
             tx.set(
               threadRef.collection('messages').doc(receiptMsgId),
               receiptMessage,
@@ -1655,75 +2384,185 @@ export const stripeConnectWebhook = onRequest(
             );
           }
 
-          // Release temporary 10-minute checkout locks now that slot is permanently booked.
-          if (slotLockId) {
-            tx.delete(db.collection(CHECKOUT_LOCKS_COLLECTION).doc(slotLockId));
-          }
-          if (flashLockId) {
-            tx.delete(db.collection(CHECKOUT_LOCKS_COLLECTION).doc(flashLockId));
-          }
+          // Release ONLY this booking's checkout lock entries now that slot is permanently booked.
+          applyLockReleaseWritesInTx({
+            tx,
+            nowMs,
+            nowTs,
+            bookingId,
+            dayLockRef,
+            dayLockSnap,
+            legacySlotLockRef,
+            legacySlotLockSnap,
+            flashLockRef,
+            flashLockSnap,
+          });
 
-          if (!alreadyConfirmed) {
-            const artistNotifId = `notif_deposit_artist_${bookingId}`;
-            tx.set(
-              db.collection('notifications').doc(artistNotifId),
-              {
-                id: artistNotifId,
-                senderId: clientId,
-                recipientId: artistId,
-                category: 'booking_confirmed',
-                type: 'booking_confirmed',
-                title: 'New Booking Deposit Secured',
-                body: `${clientName} paid a $${depositDollars} deposit for "${flashTitle}" (held in escrow until check-in).`,
-                message: `${clientName} paid a $${depositDollars} deposit for "${flashTitle}".`,
-                appointmentId: `cal_${bookingId}`,
-                threadId,
-                createdAt: nowIso,
-              },
-              { merge: true }
-            );
+          const artistNotifId = `notif_deposit_artist_${bookingId}`;
+          tx.set(
+            db.collection('notifications').doc(artistNotifId),
+            {
+              id: artistNotifId,
+              senderId: clientId,
+              recipientId: artistId,
+              category: 'booking_confirmed',
+              type: 'booking_confirmed',
+              title: 'New Booking Deposit Secured',
+              body: `${clientName} paid a $${depositDisplay} deposit for "${flashTitle}" (held in escrow until check-in).`,
+              message: `${clientName} paid a $${depositDisplay} deposit for "${flashTitle}".`,
+              appointmentId: `cal_${bookingId}`,
+              threadId,
+              createdAt: nowIso,
+            },
+            { merge: true }
+          );
 
-            const clientNotifId = `notif_deposit_client_${bookingId}`;
-            tx.set(
-              db.collection('notifications').doc(clientNotifId),
-              {
-                id: clientNotifId,
-                senderId: artistId,
-                recipientId: clientId,
-                category: 'booking_confirmed',
-                type: 'booking_confirmed',
-                title: 'Booking Confirmed!',
-                body: `Your $${depositDollars} deposit for "${flashTitle}" is safely held in escrow. Direct chat with ${artistName} is now unlocked.`,
-                message: `Your $${depositDollars} deposit for "${flashTitle}" is confirmed.`,
-                appointmentId: `cal_${bookingId}`,
-                threadId,
-                createdAt: nowIso,
-              },
-              { merge: true }
-            );
-          }
+          const clientNotifId = `notif_deposit_client_${bookingId}`;
+          tx.set(
+            db.collection('notifications').doc(clientNotifId),
+            {
+              id: clientNotifId,
+              senderId: artistId,
+              recipientId: clientId,
+              category: 'booking_confirmed',
+              type: 'booking_confirmed',
+              title: 'Booking Confirmed!',
+              body: `Your $${depositDisplay} deposit for "${flashTitle}" is safely held in escrow. Direct chat with ${artistName} is now unlocked.`,
+              message: `Your $${depositDisplay} deposit for "${flashTitle}" is confirmed.`,
+              appointmentId: `cal_${bookingId}`,
+              threadId,
+              createdAt: nowIso,
+            },
+            { merge: true }
+          );
+
+          tx.set(eventRef, {
+            eventId: event.id,
+            type: event.type,
+            bookingId,
+            status: 'processed',
+            outcome: 'confirmed',
+            created: event.created,
+            processedAt: nowTs,
+          });
+
+          return { outcome: 'confirmed' as const };
         });
+
+        if (txResult.outcome === 'duplicate') {
+          res.status(200).json({ received: true, duplicate: true });
+          return;
+        }
+
+        if (txResult.outcome === 'overbooked_refund') {
+          const stripe = getStripeClient();
+          await stripe.refunds.create(
+            {
+              payment_intent: paymentIntent.id,
+              reason: 'duplicate',
+            },
+            { idempotencyKey: `overbook_refund_${bookingId}` }
+          );
+
+          await db.runTransaction(async (tx) => {
+            const nowTs = admin.firestore.FieldValue.serverTimestamp();
+            const bSnap = await tx.get(bookingRef);
+            const bData = (bSnap.exists ? bSnap.data() : {}) as Record<
+              string,
+              unknown
+            >;
+            const shouldRestore =
+              (bData.promoReserved === true || txResult.promoReserved) &&
+              bData.promoRestored !== true;
+            const uSnap = shouldRestore ? await tx.get(userRef) : null;
+
+            tx.set(
+              bookingRef,
+              {
+                status: 'refunded',
+                escrowStatus: 'refunded',
+                ...(shouldRestore ? { promoRestored: true } : {}),
+                updatedAt: nowTs,
+              },
+              { merge: true }
+            );
+
+            if (uSnap) {
+              const uData = (uSnap.exists ? uSnap.data() : {}) as Record<
+                string,
+                unknown
+              >;
+              const currentRemaining =
+                typeof uData.free_bookings_remaining === 'number'
+                  ? Math.max(0, Math.floor(uData.free_bookings_remaining))
+                  : 0;
+              tx.set(
+                userRef,
+                {
+                  uid: clientId,
+                  free_bookings_remaining: currentRemaining + 1,
+                  updatedAt: nowTs,
+                },
+                { merge: true }
+              );
+            }
+          });
+        }
       }
     } else if (
       event.type === 'payment_intent.payment_failed' ||
       event.type === 'payment_intent.canceled'
     ) {
+      const existingEventSnap = await eventRef.get();
+      if (
+        existingEventSnap.exists &&
+        existingEventSnap.data()?.status === 'processed'
+      ) {
+        res.status(200).json({ received: true, duplicate: true });
+        return;
+      }
+
       const paymentIntent = event.data.object as Stripe.PaymentIntent;
       const metadata = paymentIntent.metadata || {};
       const bookingId = (metadata.booking_id || '').trim();
-      const slotLockId = (metadata.slot_lock_id || '').trim();
+      const artistId = (metadata.artist_id || '').trim();
+      const metadataDateKey = extractDateKey(metadata.selected_date);
+      const rawDayOrSlotLockId = (
+        metadata.day_lock_id ||
+        metadata.slot_lock_id ||
+        ''
+      ).trim();
+      const dayLockId = rawDayOrSlotLockId.startsWith('day_')
+        ? rawDayOrSlotLockId
+        : metadataDateKey && artistId
+          ? buildDayLockId(artistId, metadataDateKey)
+          : '';
+      const legacySlotLockId = rawDayOrSlotLockId.startsWith('slot_')
+        ? rawDayOrSlotLockId
+        : '';
       const flashLockId = (metadata.flash_lock_id || '').trim();
       const markStatus =
         event.type === 'payment_intent.canceled' ? 'canceled' : 'payment_failed';
 
-      if (bookingId || slotLockId || flashLockId) {
+      if (bookingId || dayLockId || legacySlotLockId || flashLockId) {
         await cleanupCheckoutLocks({
-          slotLockId: slotLockId || undefined,
+          dayLockId: dayLockId || undefined,
+          slotLockId: legacySlotLockId || undefined,
           flashLockId: flashLockId || undefined,
           bookingId: bookingId || undefined,
           markStatus,
         });
       }
+
+      await eventRef.set({
+        eventId: event.id,
+        type: event.type,
+        bookingId,
+        status: 'processed',
+        outcome: markStatus,
+        created: event.created,
+        processedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
     }
 
     res.status(200).json({ received: true });

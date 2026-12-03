@@ -10,6 +10,7 @@ import '../services/auth_service.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_radius.dart';
 import '../widgets/adaptive_glass_container.dart';
+import '../widgets/app_underlined_field.dart';
 import '../widgets/fade_page_route.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../widgets/flash_logo.dart';
@@ -322,78 +323,26 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                   ),
                 ),
                 AppGaps.gapLg,
-                Text(
-                  'Email Address',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFFF9FAFA),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                AppGaps.gapXs,
-                TextFormField(
+                AppUnderlinedTextField(
+                  label: 'Email Address',
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  style: const TextStyle(color: Color(0xFFF9FAFA)),
+                  hintText: 'you@example.com',
+                  prefixIcon: Icons.email_outlined,
                   validator: (v) => (v == null || !v.contains('@'))
                       ? 'Enter a valid email'
                       : null,
-                  decoration: InputDecoration(
-                    hintText: 'you@example.com',
-                    hintStyle: const TextStyle(color: Color(0xFF4D5252)),
-                    prefixIcon: const Icon(
-                      Icons.email_outlined,
-                      color: Color(0xFFEEC200),
-                      size: 20,
-                    ),
-                    filled: true,
-                    fillColor: const Color(0xFF121414),
-                    border: OutlineInputBorder(
-                      borderRadius: AppBorderRadius.md,
-                      borderSide: const BorderSide(color: Color(0xFF262929)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: AppBorderRadius.md,
-                      borderSide: const BorderSide(color: Color(0xFFEEC200)),
-                    ),
-                  ),
                 ),
                 AppGaps.gapMd,
-                Text(
-                  'Password',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFFF9FAFA),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                AppGaps.gapXs,
-                TextFormField(
+                AppUnderlinedTextField(
+                  label: 'Password',
                   controller: _passwordController,
-                  obscureText: true,
-                  style: const TextStyle(color: Color(0xFFF9FAFA)),
+                  hintText: '••••••••',
+                  prefixIcon: Icons.lock_outline,
+                  isPassword: true,
                   validator: (v) => (v == null || v.length < 6)
                       ? 'Password must be at least 6 characters'
                       : null,
-                  decoration: InputDecoration(
-                    hintText: '••••••••',
-                    hintStyle: const TextStyle(color: Color(0xFF4D5252)),
-                    prefixIcon: const Icon(
-                      Icons.lock_outline,
-                      color: Color(0xFFEEC200),
-                      size: 20,
-                    ),
-                    filled: true,
-                    fillColor: const Color(0xFF121414),
-                    border: OutlineInputBorder(
-                      borderRadius: AppBorderRadius.md,
-                      borderSide: const BorderSide(color: Color(0xFF262929)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: AppBorderRadius.md,
-                      borderSide: const BorderSide(color: Color(0xFFEEC200)),
-                    ),
-                  ),
                 ),
                 if (_errorMessage != null) ...[
                   AppGaps.gapSm,

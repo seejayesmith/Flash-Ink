@@ -70,16 +70,20 @@ class VipWaitlistInvitationCard extends StatelessWidget {
                 child: const Icon(Icons.stars_rounded, color: Color(0xFFEEC200), size: 18),
               ),
               const SizedBox(width: 8),
-              Text(
-                'EXCLUSIVE VIP EARLY ACCESS',
-                style: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFFEEC200),
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.8,
+              Expanded(
+                child: Text(
+                  'EXCLUSIVE VIP EARLY ACCESS',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: const Color(0xFFEEC200),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
@@ -166,13 +170,17 @@ class VipWaitlistInvitationCard extends StatelessWidget {
                   children: [
                     const Icon(Icons.bookmark_outline_rounded, color: Color(0xFFEEC200), size: 14),
                     const SizedBox(width: 6),
-                    Text(
-                      'YOUR SAVED WAITLIST REQUEST',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: const Color(0xFFEEC200),
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
+                    Expanded(
+                      child: Text(
+                        'YOUR SAVED WAITLIST REQUEST',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          color: const Color(0xFFEEC200),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
                       ),
                     ),
                   ],
@@ -189,15 +197,19 @@ class VipWaitlistInvitationCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    Text(
-                      '${entry.placement} • ${entry.availabilityPreference}',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: const Color(0xFF8C9191),
-                        fontSize: 11,
+                    Expanded(
+                      child: Text(
+                        '${entry.placement} • ${entry.availabilityPreference}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          color: const Color(0xFF8C9191),
+                          fontSize: 11,
+                        ),
                       ),
                     ),
                     if (entry.budget != null) ...[
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       Text(
                         'Budget: \$${entry.budget}',
                         style: GoogleFonts.plusJakartaSans(

@@ -7,17 +7,18 @@ service firebase.storage {
     // HELPER FUNCTIONS
     // =========================================================================
 
-    function isSignedIn() {
-      return request.auth != null;
+    function isAuthenticatedUser() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
 
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return isAuthenticatedUser() && request.auth.uid == userId;
     }
 
     // Matches flat files named "{uid}.jpg", "{uid}.png", "{uid}.jpeg", or "{uid}.webp"
     function isOwnFlatProfileFile(fileName) {
-      return isSignedIn() && (
+      return isAuthenticatedUser() && (
         fileName == request.auth.uid + '.jpg' ||
         fileName == request.auth.uid + '.png' ||
         fileName == request.auth.uid + '.jpeg' ||
@@ -25,11 +26,23 @@ service firebase.storage {
       );
     }
 
-    // Ensures uploads (create/update) are images under 10 MB; allows delete (request.resource == null)
+    // Explicit raster image allowlist (blocks SVG XSS and non-raster image uploads)
+    function isAllowedRasterImage() {
+      return request.resource.contentType in [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'image/gif',
+        'image/heic',
+        'image/heif'
+      ];
+    }
+
+    // Ensures uploads (create/update) are raster images under 10 MB; allows delete (request.resource == null)
     function isValidImageWrite() {
       return request.resource == null || (
         request.resource.size < 10 * 1024 * 1024 &&
-        request.resource.contentType.matches('image/.*')
+        isAllowedRasterImage()
       );
     }
 
@@ -39,13 +52,15 @@ service firebase.storage {
 
     // Current flat structure: user_profiles/{uid}.png or user_profiles/{uid}.jpg
     match /user_profiles/{fileName} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow write: if isOwnFlatProfileFile(fileName) && isValidImageWrite();
     }
 
     // Future-proof subfolder structure: user_profiles/{userId}/{fileName}
     match /user_profiles/{userId}/{allPaths=**} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow write: if isOwner(userId) && isValidImageWrite();
     }
 
@@ -55,13 +70,15 @@ service firebase.storage {
 
     // Current flat structure: artist_profiles/{uid}.jpg or artist_profiles/{uid}.png
     match /artist_profiles/{fileName} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow write: if isOwnFlatProfileFile(fileName) && isValidImageWrite();
     }
 
     // Future-proof subfolder structure: artist_profiles/{artistId}/{fileName}
     match /artist_profiles/{artistId}/{allPaths=**} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow write: if isOwner(artistId) && isValidImageWrite();
     }
 
@@ -70,14 +87,17 @@ service firebase.storage {
     // =========================================================================
 
     // Actual path used in ArtistFlashUploadScreen: artists/{artistId}/flash/{itemId}.jpg
+    // Owner retains `list` access so account deletion can clean up flash files via listAll().
     match /artists/{artistId}/flash/{allPaths=**} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if isOwner(artistId);
       allow write: if isOwner(artistId) && isValidImageWrite();
     }
 
     // Optional portfolio subfolder if added later: artist_portfolios/{artistId}/{allPaths=**}
     match /artist_portfolios/{artistId}/{allPaths=**} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow write: if isOwner(artistId) && isValidImageWrite();
     }
 
@@ -88,7 +108,7 @@ service firebase.storage {
       return request.resource != null
         && request.resource.size < 15 * 1024 * 1024 // 15 MB max
         && (
-          request.resource.contentType.matches('image/.*')
+          isAllowedRasterImage()
           || request.resource.contentType == 'application/pdf'
           || request.resource.contentType == 'text/plain'
           || request.resource.contentType == 'application/msword'
@@ -97,23 +117,30 @@ service firebase.storage {
     }
 
     function isChatParticipant(threadId) {
-      return isSignedIn()
+      return isAuthenticatedUser()
         && firestore.exists(/databases/(default)/documents/chats/$(threadId))
         && request.auth.uid in firestore.get(/databases/(default)/documents/chats/$(threadId)).data.participants;
     }
 
     match /chat_attachments/{threadId}/{allPaths=**} {
       allow read: if isChatParticipant(threadId);
-      allow write: if isChatParticipant(threadId)
+      allow create: if isChatParticipant(threadId)
+        && resource == null
         && isValidChatAttachmentWrite()
+        && request.resource.metadata != null
         && 'senderId' in request.resource.metadata
-        && request.resource.metadata['senderId'] == request.auth.uid
-        && (resource == null || resource.metadata['senderId'] == request.auth.uid);
+        && request.resource.metadata['senderId'] == request.auth.uid;
+      allow update, delete: if false;
     }
 
-    match /custom_requests/{userId}/{allPaths=**} {
-      allow read: if isSignedIn();
-      allow write: if isOwner(userId) && isValidImageWrite();
+    match /custom_requests/{userId}/{artistId}/{fileName} {
+      allow get: if isAuthenticatedUser()
+        && (request.auth.uid == userId || request.auth.uid == artistId);
+      allow list: if false;
+      allow create: if isAuthenticatedUser()
+        && request.auth.uid == userId
+        && isValidImageWrite();
+      allow update, delete: if false;
     }
 
     // =========================================================================

@@ -76,6 +76,7 @@ class _ClientAestheticsScreenState extends State<ClientAestheticsScreen> {
         leading: IconButton(
           key: const Key('client_aesthetics_back_button'),
           tooltip: 'Back',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(Icons.arrow_back, color: Color(0xFFF9FAFA)),
           onPressed: () => Navigator.of(context).maybePop(),
         ),

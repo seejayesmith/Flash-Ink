@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -121,6 +122,7 @@ class CircularSocialIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool disabled = onPressed == null || isLoading;
+    final double effectiveHitSize = math.max(size, 48.0);
 
     return Semantics(
       button: true,
@@ -129,33 +131,41 @@ class CircularSocialIconButton extends StatelessWidget {
       child: Tooltip(
         message: tooltip,
         child: SizedBox(
-          width: size,
-          height: size,
+          width: effectiveHitSize,
+          height: effectiveHitSize,
           child: Material(
             key: buttonKey,
-            color: backgroundColor,
-            shape: CircleBorder(
-              side: BorderSide(
-                color: borderColor,
-                width: 1.0,
-              ),
-            ),
-            elevation: 0,
+            type: MaterialType.transparency,
+            shape: const CircleBorder(),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: disabled ? null : onPressed,
               customBorder: const CircleBorder(),
               child: Center(
-                child: isLoading
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.0,
-                          valueColor: AlwaysStoppedAnimation<Color>(loadingColor),
-                        ),
-                      )
-                    : icon,
+                child: Container(
+                  width: size,
+                  height: size,
+                  decoration: BoxDecoration(
+                    color: backgroundColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: borderColor,
+                      width: 1.0,
+                    ),
+                  ),
+                  child: Center(
+                    child: isLoading
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.0,
+                              valueColor: AlwaysStoppedAnimation<Color>(loadingColor),
+                            ),
+                          )
+                        : icon,
+                  ),
+                ),
               ),
             ),
           ),
@@ -284,6 +294,9 @@ class SocialAuthRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final extraHitPadding = math.max(0.0, 48.0 - buttonSize);
+    final effectiveGap = math.max(0.0, gap - extraHitPadding);
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -292,7 +305,7 @@ class SocialAuthRow extends StatelessWidget {
           isLoading: isGoogleLoading,
           size: buttonSize,
         ),
-        SizedBox(width: gap),
+        SizedBox(width: effectiveGap),
         CircularAppleSignInButton(
           onPressed: isLoading ? null : onApplePressed,
           isLoading: isAppleLoading,

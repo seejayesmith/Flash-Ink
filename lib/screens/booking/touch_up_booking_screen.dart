@@ -17,6 +17,7 @@ import '../../theme/app_buttons.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_underlined_field.dart';
 import '../../widgets/flash_image.dart';
 import '../../widgets/flash_snack_bar.dart';
 
@@ -274,11 +275,15 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
+          tooltip: 'Back',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Book Touch-up',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: GoogleFonts.plusJakartaSans(
             color: AppTheme.textPrimary,
             fontSize: 17,
@@ -315,13 +320,17 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        _buildSectionLabel('SELECT TIME SLOT'),
-                        Text(
-                          'Est. $durationLabel',
-                          style: GoogleFonts.plusJakartaSans(
-                            color: AppTheme.gold,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                        Flexible(child: _buildSectionLabel('SELECT TIME SLOT')),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            'Est. $durationLabel',
+                            textAlign: TextAlign.end,
+                            style: GoogleFonts.plusJakartaSans(
+                              color: AppTheme.gold,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
@@ -345,26 +354,9 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                         color: AppTheme.textPrimary,
                         fontSize: 13.5,
                       ),
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: AppTheme.cardBackground,
+                      decoration: AppInputDecoration.underlined(
                         hintText:
                             'e.g. Slight fading along the upper linework...',
-                        hintStyle: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.navInactive,
-                          fontSize: 13,
-                        ),
-                        contentPadding: const EdgeInsets.all(14),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.radiusMd),
-                          borderSide: const BorderSide(color: AppTheme.cardBorder),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.radiusMd),
-                          borderSide: const BorderSide(color: AppTheme.gold),
-                        ),
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -542,7 +534,7 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
     final today = DateTime(now.year, now.month, now.day);
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
       decoration: BoxDecoration(
         color: AppTheme.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.radiusLg),
@@ -555,6 +547,8 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
             children: [
               IconButton(
                 key: const Key('touch_up_prev_month'),
+                tooltip: 'Previous month',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon:
                     const Icon(Icons.chevron_left, color: AppTheme.textPrimary),
                 onPressed: () {
@@ -566,19 +560,22 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                     );
                   });
                 },
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
               ),
-              Text(
-                '${_monthNames[_currentMonth.month - 1]} ${_currentMonth.year}',
-                style: GoogleFonts.plusJakartaSans(
-                  color: AppTheme.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+              Flexible(
+                child: Text(
+                  '${_monthNames[_currentMonth.month - 1]} ${_currentMonth.year}',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: AppTheme.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               IconButton(
                 key: const Key('touch_up_next_month'),
+                tooltip: 'Next month',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: const Icon(
                   Icons.chevron_right,
                   color: AppTheme.textPrimary,
@@ -592,17 +589,13 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                     );
                   });
                 },
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: _weekdays.map((day) {
-              return SizedBox(
-                width: 32,
+              return Expanded(
                 child: Center(
                   child: Text(
                     day,
@@ -616,81 +609,96 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
               );
             }).toList(),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Column(
             children: List.generate(rowCount, (rowIndex) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: List.generate(7, (colIndex) {
-                    final dayNum = rowIndex * 7 + colIndex - firstWeekday + 1;
-                    if (dayNum < 1 || dayNum > daysInMonth) {
-                      return const SizedBox(width: 34, height: 34);
-                    }
-                    final cellDate = DateTime(
-                      _currentMonth.year,
-                      _currentMonth.month,
-                      dayNum,
-                    );
-                    final isBookable = _isDateBookable(cellDate);
-                    final isSelected = _selectedDate != null &&
-                        cellDate.year == _selectedDate!.year &&
-                        cellDate.month == _selectedDate!.month &&
-                        cellDate.day == _selectedDate!.day;
+              return Row(
+                children: List.generate(7, (colIndex) {
+                  final dayNum = rowIndex * 7 + colIndex - firstWeekday + 1;
+                  if (dayNum < 1 || dayNum > daysInMonth) {
+                    return const Expanded(child: SizedBox(height: 48));
+                  }
+                  final cellDate = DateTime(
+                    _currentMonth.year,
+                    _currentMonth.month,
+                    dayNum,
+                  );
+                  final isBookable = _isDateBookable(cellDate);
+                  final isSelected = _selectedDate != null &&
+                      cellDate.year == _selectedDate!.year &&
+                      cellDate.month == _selectedDate!.month &&
+                      cellDate.day == _selectedDate!.day;
 
-                    return GestureDetector(
-                      key: Key('touch_up_day_$dayNum'),
-                      onTap: !isBookable
-                          ? null
-                          : () {
-                              final nextSlots =
-                                  _availableSlotsForDate(cellDate);
-                              setState(() {
-                                _selectedDate = cellDate;
-                                _selectedTimeSlot = nextSlots.isNotEmpty
-                                    ? nextSlots.first.time
-                                    : '';
-                              });
-                            },
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color:
-                              isSelected ? AppTheme.gold : Colors.transparent,
-                          border: isSelected
-                              ? Border.all(color: AppTheme.gold, width: 1.5)
-                              : (cellDate.year == today.year &&
-                                      cellDate.month == today.month &&
-                                      cellDate.day == today.day
-                                  ? Border.all(
-                                      color: const Color(0xFF4D5252),
-                                      width: 1,
-                                    )
-                                  : null),
-                        ),
-                        child: Center(
-                          child: Text(
-                            '$dayNum',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: isSelected
-                                  ? AppTheme.onyxBackground
-                                  : (isBookable
-                                      ? AppTheme.textPrimary
-                                      : const Color(0xFF424747)),
-                              fontSize: 13,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.w500,
+                  return Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: isSelected,
+                      enabled: isBookable,
+                      label:
+                          '${_monthNames[_currentMonth.month - 1]} $dayNum, ${_currentMonth.year}',
+                      child: GestureDetector(
+                        key: Key('touch_up_day_$dayNum'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: !isBookable
+                            ? null
+                            : () {
+                                final nextSlots =
+                                    _availableSlotsForDate(cellDate);
+                                setState(() {
+                                  _selectedDate = cellDate;
+                                  _selectedTimeSlot = nextSlots.isNotEmpty
+                                      ? nextSlots.first.time
+                                      : '';
+                                });
+                              },
+                        child: ExcludeSemantics(
+                          child: SizedBox(
+                            height: 48,
+                            child: Center(
+                              child: Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: isSelected
+                                      ? AppTheme.gold
+                                      : Colors.transparent,
+                                  border: isSelected
+                                      ? Border.all(
+                                          color: AppTheme.gold, width: 1.5)
+                                      : (cellDate.year == today.year &&
+                                              cellDate.month == today.month &&
+                                              cellDate.day == today.day
+                                          ? Border.all(
+                                              color: const Color(0xFF4D5252),
+                                              width: 1,
+                                            )
+                                          : null),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    '$dayNum',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: isSelected
+                                          ? AppTheme.onyxBackground
+                                          : (isBookable
+                                              ? AppTheme.textPrimary
+                                              : const Color(0xFF424747)),
+                                      fontSize: 13,
+                                      fontWeight: isSelected
+                                          ? FontWeight.bold
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    );
-                  }),
-                ),
+                    ),
+                  );
+                }),
               );
             }),
           ),
@@ -721,29 +729,48 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
 
     return Wrap(
       spacing: 8,
-      runSpacing: 8,
+      runSpacing: 2,
       children: slots.map((slot) {
         final isSelected = _selectedTimeSlot == slot.time;
-        return GestureDetector(
-          key: Key('touch_up_slot_${slot.time}'),
-          onTap: () => setState(() => _selectedTimeSlot = slot.time),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: isSelected ? AppTheme.gold : AppTheme.cardBackground,
-              borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-              border: Border.all(
-                color: isSelected ? AppTheme.gold : AppTheme.cardBorder,
-              ),
-            ),
-            child: Text(
-              slot.time,
-              style: GoogleFonts.plusJakartaSans(
-                color: isSelected
-                    ? AppTheme.onyxBackground
-                    : AppTheme.textPrimary,
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
+        return Semantics(
+          button: true,
+          selected: isSelected,
+          label: 'Time slot ${slot.time}',
+          child: GestureDetector(
+            key: Key('touch_up_slot_${slot.time}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _selectedTimeSlot = slot.time),
+            child: ExcludeSemantics(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: Center(
+                  widthFactor: 1.0,
+                  heightFactor: 1.0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color:
+                          isSelected ? AppTheme.gold : AppTheme.cardBackground,
+                      borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+                      border: Border.all(
+                        color: isSelected ? AppTheme.gold : AppTheme.cardBorder,
+                      ),
+                    ),
+                    child: Text(
+                      slot.time,
+                      style: GoogleFonts.plusJakartaSans(
+                        color: isSelected
+                            ? AppTheme.onyxBackground
+                            : AppTheme.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -800,6 +827,8 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
             ),
             IconButton(
               key: const Key('remove_healed_photo_button'),
+              tooltip: 'Remove photo',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.close, color: AppTheme.navInactive),
               onPressed: () => setState(() {
                 _healedPhotoBytes = null;
@@ -843,6 +872,8 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                   ),
                   label: Text(
                     'Photo Library',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
                       color: AppTheme.textPrimary,
                       fontSize: 12,
@@ -850,6 +881,12 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 44),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     side: const BorderSide(color: AppTheme.darkBorder),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppRadius.radiusSm),
@@ -869,6 +906,8 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                   ),
                   label: Text(
                     'Camera',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
                       color: AppTheme.textPrimary,
                       fontSize: 12,
@@ -876,6 +915,12 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 44),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     side: const BorderSide(color: AppTheme.darkBorder),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppRadius.radiusSm),
@@ -897,11 +942,12 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
     return Scaffold(
       backgroundColor: AppTheme.onyxBackground,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.spaceLg),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.spaceLg),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
               Container(
                 width: 72,
                 height: 72,
@@ -919,6 +965,7 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
               const SizedBox(height: 20),
               Text(
                 'Touch-up Confirmed!',
+                textAlign: TextAlign.center,
                 style: GoogleFonts.plusJakartaSans(
                   color: AppTheme.textPrimary,
                   fontSize: 22,
@@ -1013,6 +1060,7 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                 foregroundColor: AppTheme.onyxBackground,
               ),
             ],
+            ),
           ),
         ),
       ),

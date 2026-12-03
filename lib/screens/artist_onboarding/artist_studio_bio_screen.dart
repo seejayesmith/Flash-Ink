@@ -11,6 +11,7 @@ import '../../models/google_place_models.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/adaptive_glass_container.dart';
+import '../../widgets/app_underlined_field.dart';
 import '../../widgets/fade_page_route.dart';
 import '../../widgets/flash_switch.dart';
 import '../../widgets/tattoo_background_wrapper.dart';
@@ -445,39 +446,28 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
             const SizedBox(height: 10),
 
             // Bio Input
-            AdaptiveGlassContainer(
-              useGradient: false,
-              borderRadius: AppRadius.radiusMd,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: TextField(
-                key: const Key('artist_bio_field'),
-                controller: _bioController,
-                keyboardType: TextInputType.text,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-                onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-                scrollPadding: EdgeInsets.only(
-                  bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
-                ),
-                maxLength: _maxBioLength,
-                maxLines: 4,
-                minLines: 3,
-                style: GoogleFonts.plusJakartaSans(
-                  color: AppTheme.textPrimary,
-                  fontSize: 14,
-                  height: 1.4,
-                ),
-                buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
-                decoration: InputDecoration(
-                  hintText: 'Share a brief introduction about your tattoo experience, art focus, or booking philosophy...',
-                  hintStyle: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFF6B7280),
-                    fontSize: 13,
-                  ),
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero,
-                ),
+            TextField(
+              key: const Key('artist_bio_field'),
+              controller: _bioController,
+              keyboardType: TextInputType.text,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+              onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+              scrollPadding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+              ),
+              maxLength: _maxBioLength,
+              maxLines: 4,
+              minLines: 3,
+              style: GoogleFonts.plusJakartaSans(
+                color: AppTheme.textPrimary,
+                fontSize: 14,
+                height: 1.4,
+              ),
+              decoration: AppInputDecoration.underlined(
+                hintText:
+                    'Share a brief introduction about your tattoo experience, art focus, or booking philosophy...',
+                counterText: '',
               ),
             ),
 
@@ -495,28 +485,42 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
-              runSpacing: 8,
+              runSpacing: 2,
               children: _inspirationPrompts.map((prompt) {
-                return InkWell(
-                  key: Key('inspiration_chip_${prompt.hashCode}'),
-                  onTap: () => _appendInspirationPrompt(prompt),
-                  borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E2020),
-                      borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                      border: Border.all(
-                        color: AppTheme.darkBorder,
-                        width: 1,
+                return Semantics(
+                  button: true,
+                  label: 'Add prompt, $prompt',
+                  child: InkWell(
+                    key: Key('inspiration_chip_${prompt.hashCode}'),
+                    onTap: () => _appendInspirationPrompt(prompt),
+                    borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
                       ),
-                    ),
-                    child: Text(
-                      '+ $prompt',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: const Color(0xFFCCCCCC),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
+                      child: Center(
+                        widthFactor: 1.0,
+                        heightFactor: 1.0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1E2020),
+                            borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                            border: Border.all(
+                              color: AppTheme.darkBorder,
+                              width: 1,
+                            ),
+                          ),
+                          child: Text(
+                            '+ $prompt',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: const Color(0xFFCCCCCC),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -563,7 +567,10 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
                       color: const Color(0xFF6B7280),
                       fontSize: 13,
                     ),
+                    filled: false,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
                   ),
                 ),
               ),
@@ -615,7 +622,7 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
                   final prediction = _predictions[index];
                   return ListTile(
                     key: Key('prediction_item_$index'),
-                    dense: true,
+                    minTileHeight: 48,
                     leading: const Icon(
                       Icons.location_on_outlined,
                       color: AppTheme.gold,
@@ -764,106 +771,69 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'MANUAL STUDIO ENTRY',
-                style: GoogleFonts.plusJakartaSans(
-                  color: AppTheme.gold,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.6,
-                ),
-              ),
-              GestureDetector(
-                key: const Key('switch_back_to_search_button'),
-                onTap: () {
-                  setState(() {
-                    _isManualEntry = false;
-                  });
-                },
+              Flexible(
                 child: Text(
-                  'Switch to Maps Search',
+                  'MANUAL STUDIO ENTRY',
                   style: GoogleFonts.plusJakartaSans(
                     color: AppTheme.gold,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ),
+              Semantics(
+                button: true,
+                label: 'Switch to Maps Search',
+                child: GestureDetector(
+                  key: const Key('switch_back_to_search_button'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    setState(() {
+                      _isManualEntry = false;
+                    });
+                  },
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    child: Center(
+                      widthFactor: 1.0,
+                      heightFactor: 1.0,
+                      child: Text(
+                        'Switch to Maps Search',
+                        style: GoogleFonts.plusJakartaSans(
+                          color: AppTheme.gold,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Text(
-            'Studio / Shop Name *',
-            style: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFFCCCCCC),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          TextField(
+          AppUnderlinedTextField(
             key: const Key('manual_studio_name_field'),
+            label: 'Studio / Shop Name *',
             controller: _manualStudioNameController,
             keyboardType: TextInputType.text,
             textInputAction: TextInputAction.done,
-            onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-            scrollPadding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
-            ),
-            style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 14),
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: const Color(0xFF121414),
-              hintText: 'e.g. Scapegoat Tattoo or Odd Studio',
-              hintStyle: GoogleFonts.plusJakartaSans(color: const Color(0xFF6B7280), fontSize: 13),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                borderSide: const BorderSide(color: AppTheme.darkBorder),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                borderSide: const BorderSide(color: AppTheme.darkBorder),
-              ),
-            ),
+            onFieldSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+            hintText: 'e.g. Scapegoat Tattoo or Odd Studio',
           ),
           const SizedBox(height: 14),
-          Text(
-            'City & State *',
-            style: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFFCCCCCC),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          TextField(
+          AppUnderlinedTextField(
             key: const Key('manual_studio_location_field'),
+            label: 'City & State *',
             controller: _manualLocationController,
             keyboardType: TextInputType.text,
             textInputAction: TextInputAction.done,
-            onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-            scrollPadding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
-            ),
-            style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 14),
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: const Color(0xFF121414),
-              hintText: 'e.g. Portland, OR',
-              hintStyle: GoogleFonts.plusJakartaSans(color: const Color(0xFF6B7280), fontSize: 13),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                borderSide: const BorderSide(color: AppTheme.darkBorder),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                borderSide: const BorderSide(color: AppTheme.darkBorder),
-              ),
-            ),
+            onFieldSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+            hintText: 'e.g. Portland, OR',
           ),
         ],
       ),
@@ -904,8 +874,7 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
                     ),
                     selected: _selectedStudioType == _studioTypes[i],
                     showCheckmark: false,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
                     labelPadding: EdgeInsets.zero,
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                     onSelected: (selected) {
@@ -947,39 +916,48 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
           const SizedBox(height: 10),
 
           // Private Studio / Hide Exact Street Address switch
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          MergeSemantics(
+            child: InkWell(
+              onTap: () => setState(() => _isPrivateStudio = !_isPrivateStudio),
+              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(
                   children: [
-                    Text(
-                      'Private Studio Mode',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: AppTheme.textPrimary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Private Studio Mode',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: AppTheme.textPrimary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Hides exact street address until booking is confirmed with deposit',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: const Color(0xFF919696),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Hides exact street address until booking is confirmed with deposit',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: const Color(0xFF919696),
-                        fontSize: 11,
-                      ),
+                    FlashSwitch(
+                      key: const Key('private_studio_switch'),
+                      value: _isPrivateStudio,
+                      onChanged: (val) {
+                        setState(() => _isPrivateStudio = val);
+                      },
                     ),
                   ],
                 ),
               ),
-              FlashSwitch(
-                key: const Key('private_studio_switch'),
-                value: _isPrivateStudio,
-                onChanged: (val) {
-                  setState(() => _isPrivateStudio = val);
-                },
-              ),
-            ],
+            ),
           ),
         ],
       ),

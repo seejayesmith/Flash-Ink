@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/adaptive_glass_container.dart';
+import '../../../widgets/app_underlined_field.dart';
 
 /// Bottom sheet allowing clients to pick a preset body placement or type a custom one.
 class PlacementSelectionBottomSheet extends StatefulWidget {
@@ -106,18 +107,20 @@ class _PlacementSelectionBottomSheetState
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Select Body Placement',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Text(
+                    'Select Body Placement',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: AppTheme.textPrimary,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 IconButton(
                   key: const Key('close_placement_sheet'),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                  tooltip: 'Close',
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   icon: const Icon(
                     Icons.close_rounded,
                     color: AppTheme.navInactive,
@@ -148,45 +151,54 @@ class _PlacementSelectionBottomSheetState
 
               return Column(
                 children: [
-                  InkWell(
-                    key: Key('placement_option_$option'),
-                    onTap: () {
-                      if (isOther) {
-                        _activateCustom();
-                      } else {
-                        _selectPreset(option);
-                      }
-                    },
-                    splashColor: AppTheme.gold.withAlpha(20),
-                    highlightColor: Colors.transparent,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 14,
-                        horizontal: 4,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              option,
-                              style: GoogleFonts.plusJakartaSans(
-                                color: isSelected
-                                    ? AppTheme.gold
-                                    : AppTheme.textPrimary,
-                                fontSize: 15,
-                                fontWeight: isSelected
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                              ),
-                            ),
+                  Semantics(
+                    button: true,
+                    selected: isSelected,
+                    label: option,
+                    child: InkWell(
+                      key: Key('placement_option_$option'),
+                      onTap: () {
+                        if (isOther) {
+                          _activateCustom();
+                        } else {
+                          _selectPreset(option);
+                        }
+                      },
+                      splashColor: AppTheme.gold.withAlpha(20),
+                      highlightColor: Colors.transparent,
+                      child: ExcludeSemantics(
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 4,
                           ),
-                          if (isSelected)
-                            const Icon(
-                              Icons.check_rounded,
-                              color: AppTheme.gold,
-                              size: 20,
-                            ),
-                        ],
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  option,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: isSelected
+                                        ? AppTheme.gold
+                                        : AppTheme.textPrimary,
+                                    fontSize: 15,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w600
+                                        : FontWeight.w400,
+                                  ),
+                                ),
+                              ),
+                              if (isSelected)
+                                const Icon(
+                                  Icons.check_rounded,
+                                  color: AppTheme.gold,
+                                  size: 20,
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -206,59 +218,33 @@ class _PlacementSelectionBottomSheetState
                               ),
                               textInputAction: TextInputAction.done,
                               onSubmitted: (_) => _submitCustom(),
-                              decoration: InputDecoration(
+                              decoration: AppInputDecoration.underlined(
                                 hintText: 'e.g. Behind ear, Ankle, Ribs',
-                                hintStyle: GoogleFonts.plusJakartaSans(
-                                  color: const Color(0xFF6B7280),
-                                  fontSize: 13,
-                                ),
-                                filled: true,
-                                fillColor: AppTheme.onyxBackground,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 12,
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadius.radiusSm),
-                                  borderSide: const BorderSide(
-                                    color: AppTheme.cardBorder,
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadius.radiusSm),
-                                  borderSide: const BorderSide(
-                                    color: AppTheme.gold,
-                                    width: 1.5,
-                                  ),
-                                ),
                               ),
                             ),
                           ),
                           const SizedBox(width: 10),
-                          SizedBox(
-                            height: 44,
-                            child: ElevatedButton(
-                              key: const Key('confirm_custom_placement_btn'),
-                              onPressed: _submitCustom,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppTheme.gold,
-                                foregroundColor: AppTheme.onyxBackground,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadius.radiusSm),
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
+                          ElevatedButton(
+                            key: const Key('confirm_custom_placement_btn'),
+                            onPressed: _submitCustom,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.gold,
+                              foregroundColor: AppTheme.onyxBackground,
+                              minimumSize: const Size(48, 44),
+                              tapTargetSize: MaterialTapTargetSize.padded,
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.radiusSm),
                               ),
-                              child: Text(
-                                'Set',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                            ),
+                            child: Text(
+                              'Set',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),

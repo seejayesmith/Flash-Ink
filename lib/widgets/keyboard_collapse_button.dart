@@ -41,7 +41,7 @@ class KeyboardCollapseButton extends StatelessWidget {
       key: buttonKey,
       tooltip: tooltip,
       padding: padding,
-      constraints: const BoxConstraints(),
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       icon: Icon(
         Icons.keyboard_hide_rounded,
         color: color ?? const Color(0xFF8C9191),

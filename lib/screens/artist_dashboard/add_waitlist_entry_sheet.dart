@@ -7,6 +7,7 @@ import '../../services/booking_sync_service.dart';
 import '../../theme/app_buttons.dart';
 import '../../theme/app_radius.dart';
 import '../../widgets/adaptive_glass_container.dart';
+import '../../widgets/app_underlined_field.dart';
 import '../../widgets/flash_image.dart';
 import '../../widgets/flash_snack_bar.dart';
 
@@ -216,6 +217,7 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
                 ),
                 IconButton(
                   key: const Key('close_waitlist_sheet'),
+                  tooltip: 'Close',
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close_rounded, color: Color(0xFF8C9191)),
                 ),
@@ -400,34 +402,42 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
 
   Widget _buildModeTab({required int index, required IconData icon, required String label}) {
     final isSelected = _activeTabIndex == index;
-    return InkWell(
-      onTap: () => setState(() => _activeTabIndex = index),
-      borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFEEC200) : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isSelected ? const Color(0xFF121414) : const Color(0xFF8C9191),
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: InkWell(
+        onTap: () => setState(() => _activeTabIndex = index),
+        borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: isSelected ? const Color(0xFFEEC200) : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.radiusFull),
             ),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: GoogleFonts.plusJakartaSans(
-                color: isSelected ? const Color(0xFF121414) : const Color(0xFF8C9191),
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
+                  color: isSelected ? const Color(0xFF121414) : const Color(0xFF8C9191),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: isSelected ? const Color(0xFF121414) : const Color(0xFF8C9191),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -458,11 +468,15 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
             filled: true,
             fillColor: const Color(0xFF1B1E1E),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+              borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+              borderSide: const BorderSide(color: Color(0xFF2C3232)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.radiusFull),
               borderSide: const BorderSide(color: Color(0xFF2C3232)),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+              borderRadius: BorderRadius.circular(AppRadius.radiusFull),
               borderSide: const BorderSide(color: Color(0xFFEEC200), width: 1.2),
             ),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -522,65 +536,73 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
                 final user = filtered[i];
                 final isSelected = _selectedFlashUserId == user['id'];
                 final avatarUrl = user['avatar'] ?? '';
-                return InkWell(
-                  onTap: () => _selectFlashUser(user),
-                  borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: isSelected ? const Color(0xFFEEC200).withAlpha(30) : const Color(0xFF1B1E1E),
-                      borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                      border: Border.all(
-                        color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF282D2D),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 16,
-                          backgroundColor: const Color(0xFF282D2D),
-                          child: avatarUrl.isNotEmpty
-                              ? ClipOval(
-                                  child: FlashImage(
-                                    urlOrPath: avatarUrl,
-                                    width: 32,
-                                    height: 32,
-                                    fit: BoxFit.cover,
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.person_rounded,
-                                  color: Color(0xFFEEC200),
-                                  size: 18,
-                                ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                user['name'] ?? '',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                user['handle'] ?? '',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: const Color(0xFF8C9191),
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
+                return Semantics(
+                  button: true,
+                  selected: isSelected,
+                  label: '${user['name'] ?? ''}, ${user['handle'] ?? ''}',
+                  child: InkWell(
+                    onTap: () => _selectFlashUser(user),
+                    borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: isSelected ? const Color(0xFFEEC200).withAlpha(30) : const Color(0xFF1B1E1E),
+                          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+                          border: Border.all(
+                            color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF282D2D),
                           ),
                         ),
-                        if (isSelected)
-                          const Icon(Icons.check_circle_rounded, color: Color(0xFFEEC200), size: 18),
-                      ],
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 16,
+                              backgroundColor: const Color(0xFF282D2D),
+                              child: avatarUrl.isNotEmpty
+                                  ? ClipOval(
+                                      child: FlashImage(
+                                        urlOrPath: avatarUrl,
+                                        width: 32,
+                                        height: 32,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.person_rounded,
+                                      color: Color(0xFFEEC200),
+                                      size: 18,
+                                    ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    user['name'] ?? '',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    user['handle'] ?? '',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: const Color(0xFF8C9191),
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (isSelected)
+                              const Icon(Icons.check_circle_rounded, color: Color(0xFFEEC200), size: 18),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 );
@@ -657,54 +679,47 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
     int maxLines = 1,
     TextInputType? keyboardType,
   }) {
-    return TextField(
+    return AppUnderlinedTextField(
       controller: controller,
       maxLines: maxLines,
       keyboardType: keyboardType,
-      style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 13),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: GoogleFonts.plusJakartaSans(color: const Color(0xFF6B7272), fontSize: 13),
-        filled: true,
-        fillColor: const Color(0xFF1B1E1E),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-          borderSide: const BorderSide(color: Color(0xFF2C3232)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-          borderSide: const BorderSide(color: Color(0xFF2C3232)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-          borderSide: const BorderSide(color: Color(0xFFEEC200), width: 1.2),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      ),
+      hintText: hint,
     );
   }
 
   Widget _buildTagChip(String label) {
     final isSelected = _relationshipTag == label;
-    return InkWell(
-      onTap: () => setState(() => _relationshipTag = label),
-      borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFEEC200).withAlpha(40) : const Color(0xFF1B1E1E),
-          borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-          border: Border.all(
-            color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF2E3333),
-          ),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            color: isSelected ? const Color(0xFFEEC200) : const Color(0xFFC7CDCD),
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: InkWell(
+        onTap: () => setState(() => _relationshipTag = label),
+        borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: isSelected ? const Color(0xFFEEC200).withAlpha(40) : const Color(0xFF1B1E1E),
+                borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                border: Border.all(
+                  color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF2E3333),
+                ),
+              ),
+              child: Text(
+                label,
+                style: GoogleFonts.plusJakartaSans(
+                  color: isSelected ? const Color(0xFFEEC200) : const Color(0xFFC7CDCD),
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -713,25 +728,37 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
 
   Widget _buildAvailabilityChip(String label) {
     final isSelected = _availability == label;
-    return InkWell(
-      onTap: () => setState(() => _availability = label),
-      borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF38BDF8).withAlpha(35) : const Color(0xFF1B1E1E),
-          borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-          border: Border.all(
-            color: isSelected ? const Color(0xFF38BDF8) : const Color(0xFF2E3333),
-          ),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            color: isSelected ? const Color(0xFF38BDF8) : const Color(0xFFC7CDCD),
-            fontSize: 11.5,
-            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: InkWell(
+        onTap: () => setState(() => _availability = label),
+        borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: isSelected ? const Color(0xFF38BDF8).withAlpha(35) : const Color(0xFF1B1E1E),
+                borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                border: Border.all(
+                  color: isSelected ? const Color(0xFF38BDF8) : const Color(0xFF2E3333),
+                ),
+              ),
+              child: Text(
+                label,
+                style: GoogleFonts.plusJakartaSans(
+                  color: isSelected ? const Color(0xFF38BDF8) : const Color(0xFFC7CDCD),
+                  fontSize: 11.5,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -740,37 +767,45 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
 
   Widget _buildTypePill(String type, IconData icon) {
     final isSelected = _designType == type;
-    return InkWell(
-      onTap: () => setState(() => _designType = type),
-      borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF1B1E1E),
-          borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-          border: Border.all(
-            color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF2E3333),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 17,
-              color: isSelected ? const Color(0xFF121414) : const Color(0xFF8C9191),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              type,
-              style: GoogleFonts.plusJakartaSans(
-                color: isSelected ? const Color(0xFF121414) : Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: type,
+      child: InkWell(
+        onTap: () => setState(() => _designType = type),
+        borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF1B1E1E),
+              borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+              border: Border.all(
+                color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF2E3333),
               ),
             ),
-          ],
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 17,
+                  color: isSelected ? const Color(0xFF121414) : const Color(0xFF8C9191),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  type,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: isSelected ? const Color(0xFF121414) : Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -784,12 +819,16 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
       'assets/images/flash_tiger_tattoo.jpg',
     ];
 
-    return Row(
+    return Wrap(
+      spacing: 10,
+      runSpacing: 8,
       children: [
         ...sampleImages.map((img) {
           final isSelected = _referenceImageUrl == img;
-          return Padding(
-            padding: const EdgeInsets.only(right: 10),
+          return Semantics(
+            button: true,
+            selected: isSelected,
+            label: 'Reference tattoo image',
             child: InkWell(
               onTap: () {
                 setState(() {
@@ -803,7 +842,9 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(AppRadius.radiusMd),
                   border: Border.all(
-                    color: isSelected ? const Color(0xFFEEC200) : const Color(0xFF2E3333),
+                    color: isSelected
+                        ? const Color(0xFFEEC200)
+                        : const Color(0xFF2E3333),
                     width: isSelected ? 2 : 1,
                   ),
                 ),
@@ -816,7 +857,8 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
                       if (isSelected)
                         Container(
                           color: const Color(0xFFEEC200).withAlpha(80),
-                          child: const Icon(Icons.check_rounded, color: Colors.white, size: 20),
+                          child: const Icon(Icons.check_rounded,
+                              color: Colors.white, size: 20),
                         ),
                     ],
                   ),

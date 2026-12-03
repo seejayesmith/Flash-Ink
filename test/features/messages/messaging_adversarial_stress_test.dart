@@ -2122,17 +2122,22 @@ void main() {
         ),
       );
       expect(rules, contains('allow delete: if false;'));
-      expect(rules, contains('request.resource.data.senderId == request.auth.uid'));
+      expect(rules, contains('isValidChatMessage(request.resource.data)'));
+      expect(rules, contains('data.senderId == request.auth.uid'));
+      expect(rules, contains('data.text.size() <= 2000'));
       expect(rules, contains('allow update, delete: if false;'));
-      // Hardened anti-hijacking, resource==null get-before-create, integer unread & participant checks
-      expect(rules, contains('allow get: if isSignedIn()'));
-      expect(rules, contains('allow list: if isSignedIn()'));
+      // Hardened non-anonymous auth, anti-hijacking, resource==null get-before-create,
+      // confirmed-booking chat creation gate, integer unread & participant checks
+      expect(rules, contains('allow get: if isAuthenticatedUser()'));
+      expect(rules, contains('allow list: if isAuthenticatedUser()'));
       expect(rules, contains('isCanonicalParticipantThreadId(threadId)'));
+      expect(rules, contains('isValidChatDoc(request.resource.data)'));
+      expect(rules, contains('hasConfirmedBookingForChat(request.resource.data)'));
       expect(rules, contains('val is int && val >= 0'));
-      expect(rules, contains('request.resource.data.clientId != request.resource.data.artistId'));
+      expect(rules, contains('data.clientId != data.artistId'));
       expect(rules, contains('exists(/databases/\$(database)/documents/chats/\$(threadId))'));
-      expect(rules, contains('request.resource.data.clientId in request.resource.data.participants'));
-      expect(rules, contains('request.resource.data.artistId in request.resource.data.participants'));
+      expect(rules, contains('data.clientId in data.participants'));
+      expect(rules, contains('data.artistId in data.participants'));
       expect(rules, contains("'dm_' + request.resource.data.clientId + '_' + request.resource.data.artistId"));
     });
 

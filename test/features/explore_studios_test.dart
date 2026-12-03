@@ -217,5 +217,57 @@ void main() {
       expect(find.text('TRENDING IN YOUR AREA'), findsNothing);
       expect(find.text('FEATURED ARTIST SPOTLIGHT'), findsNothing);
     });
+
+    testWidgets(
+      'ExploreScreen lazily mounts StudioCards instead of building all 20 off-screen cards at once',
+      (tester) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final studios = List<ExploreStudio>.generate(
+          20,
+          (index) => ExploreStudio(
+            id: 'lazy_shop_${index + 1}',
+            name: 'Studio #${index + 1}',
+            address: '${100 + index} Ink Ave',
+            city: 'Portland, OR',
+            imageUrl: 'assets/images/tattoo_setup.png',
+            rating: 4.8,
+            reviewCount: 40 + index,
+            residentArtistsCount: 0,
+            styles: const ['Fine Line'],
+            isVerified: false,
+            distance: '${index + 1}.0 mi away',
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: ExploreScreen(
+                  initialStudios: studios,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(StudioCard).evaluate().length, lessThan(20));
+        expect(find.text('Studio #20'), findsNothing);
+
+        await tester.scrollUntilVisible(
+          find.text('Studio #20'),
+          400,
+          scrollable: find.descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        expect(find.text('Studio #20'), findsOneWidget);
+      },
+    );
   });
 }

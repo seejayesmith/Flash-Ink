@@ -58,7 +58,7 @@ class ArtistCalendarCard extends StatelessWidget {
           width: 1.0,
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
       child: GestureDetector(
         onHorizontalDragEnd: isPickingMonth
             ? null
@@ -123,113 +123,148 @@ class ArtistCalendarCard extends StatelessWidget {
           tooltip: 'Previous month',
           onTap: onPrevMonth,
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GestureDetector(
-              key: const Key('calendar_month_dropdown'),
-              onTap: onToggleMonthPicker,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppTheme.onyxBackground,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isPickingMonth
-                        ? AppTheme.gold
-                        : const Color(0xFF282B2B),
-                    width: 1.0,
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  button: true,
+                  expanded: isPickingMonth,
+                  label: 'Select month, $currentMonthFull',
+                  child: GestureDetector(
+                    key: const Key('calendar_month_dropdown'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onToggleMonthPicker,
+                    child: ConstrainedBox(
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
+                      child: Center(
+                        widthFactor: 1.0,
+                        heightFactor: 1.0,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppTheme.onyxBackground,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: isPickingMonth
+                                  ? AppTheme.gold
+                                  : const Color(0xFF282B2B),
+                              width: 1.0,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                currentMonthFull,
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: isPickingMonth
+                                      ? AppTheme.gold
+                                      : Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              AnimatedRotation(
+                                turns: isPickingMonth ? 0.5 : 0.0,
+                                duration: const Duration(milliseconds: 250),
+                                curve: Curves.easeInOutCubic,
+                                child: Icon(
+                                  Icons.keyboard_arrow_down,
+                                  color: isPickingMonth
+                                      ? AppTheme.gold
+                                      : AppTheme.navInactiveAlt,
+                                  size: 18,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      currentMonthFull,
-                      style: GoogleFonts.plusJakartaSans(
-                        color: isPickingMonth ? AppTheme.gold : Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                const SizedBox(width: 6),
+                Semantics(
+                  button: true,
+                  label: 'Select year, $currentYear',
+                  child: PopupMenuButton<int>(
+                    key: const Key('calendar_year_dropdown'),
+                    tooltip: 'Select year',
+                    color: const Color(0xFF202323),
+                    elevation: 8,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: const BorderSide(color: AppTheme.actionButtonBorder),
+                    ),
+                    initialValue: currentYear,
+                    onSelected: onSelectYear,
+                    itemBuilder: (context) {
+                      const years = [2024, 2025, 2026, 2027, 2028];
+                      return years.map((year) {
+                        final isSelected = year == currentYear;
+                        return PopupMenuItem<int>(
+                          value: year,
+                          child: Text(
+                            '$year',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: isSelected ? AppTheme.gold : Colors.white,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              fontSize: 14,
+                            ),
+                          ),
+                        );
+                      }).toList();
+                    },
+                    child: ConstrainedBox(
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
+                      child: Center(
+                        widthFactor: 1.0,
+                        heightFactor: 1.0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppTheme.onyxBackground,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFF282B2B)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '$currentYear',
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.keyboard_arrow_down,
+                                color: AppTheme.navInactiveAlt,
+                                size: 18,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    AnimatedRotation(
-                      turns: isPickingMonth ? 0.5 : 0.0,
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeInOutCubic,
-                      child: Icon(
-                        Icons.keyboard_arrow_down,
-                        color: isPickingMonth
-                            ? AppTheme.gold
-                            : AppTheme.navInactiveAlt,
-                        size: 18,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-            const SizedBox(width: 8),
-            PopupMenuButton<int>(
-              key: const Key('calendar_year_dropdown'),
-              color: const Color(0xFF202323),
-              elevation: 8,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: AppTheme.actionButtonBorder),
-              ),
-              initialValue: currentYear,
-              onSelected: onSelectYear,
-              itemBuilder: (context) {
-                const years = [2024, 2025, 2026, 2027, 2028];
-                return years.map((year) {
-                  final isSelected = year == currentYear;
-                  return PopupMenuItem<int>(
-                    value: year,
-                    child: Text(
-                      '$year',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: isSelected ? AppTheme.gold : Colors.white,
-                        fontWeight:
-                            isSelected ? FontWeight.bold : FontWeight.normal,
-                        fontSize: 14,
-                      ),
-                    ),
-                  );
-                }).toList();
-              },
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppTheme.onyxBackground,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFF282B2B)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '$currentYear',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.keyboard_arrow_down,
-                      color: AppTheme.navInactiveAlt,
-                      size: 18,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
         _buildNavButton(
           key: const Key('calendar_next_month_button'),
@@ -249,28 +284,39 @@ class ArtistCalendarCard extends StatelessWidget {
   }) {
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: key,
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: AppTheme.onyxBackground,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: const Color(0xFF282B2B),
-                width: 1.0,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: key,
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Center(
+                widthFactor: 1.0,
+                heightFactor: 1.0,
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: AppTheme.onyxBackground,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: const Color(0xFF282B2B),
+                      width: 1.0,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    icon,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
               ),
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              icon,
-              color: Colors.white,
-              size: 20,
             ),
           ),
         ),
@@ -311,13 +357,13 @@ class ArtistCalendarCard extends StatelessWidget {
     return Column(
       children: List.generate(totalRows, (rowIndex) {
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(vertical: 1),
           child: Row(
             children: List.generate(7, (colIndex) {
               final cellIndex = rowIndex * 7 + colIndex;
 
               if (cellIndex < firstWeekdayOffset) {
-                return const Expanded(child: SizedBox(height: 44));
+                return const Expanded(child: SizedBox(height: 48));
               }
 
               final dayNumber = cellIndex - firstWeekdayOffset + 1;
@@ -393,70 +439,89 @@ class ArtistCalendarCard extends StatelessWidget {
             isForceOpened ||
             isWeeklyCapClosed);
 
-    return GestureDetector(
-      key: Key('calendar_day_$dayNumber'),
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Center(
-        child: Container(
-          width: 38,
-          height: 44,
-          decoration: BoxDecoration(
-            color: isSelected
-                ? const Color(0xFF2C3030)
-                : (isForceOpened && !isClosedOrBlocked
-                    ? const Color(0xFF142119)
-                    : (isClosedOrBlocked
-                        ? const Color(0xFF131515)
-                        : Colors.transparent)),
-            borderRadius: BorderRadius.circular(12),
-            border: isSelected
-                ? null
-                : (isForceOpened && !isClosedOrBlocked
-                    ? Border.all(
-                        color: const Color(0xFF22C55E).withAlpha(80),
-                        width: 0.9,
-                      )
-                    : (isClosedOrBlocked
-                        ? Border.all(color: const Color(0xFF1D2020), width: 0.8)
-                        : null)),
-          ),
-          alignment: Alignment.center,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '$dayNumber',
-                style: GoogleFonts.plusJakartaSans(
-                  color: isClosedOrBlocked && !isSelected
-                      ? const Color(0xFF4B5050)
-                      : Colors.white,
-                  fontSize: 15,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                ),
+    final monthName = _monthNames[activeMonth.month - 1];
+    final statusSuffix = isBlocked
+        ? ', blocked'
+        : (isForceOpened
+            ? ', open override'
+            : (isClosedOrBlocked
+                ? ', closed'
+                : (hasAppointments ? ', has appointments' : '')));
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '$monthName $dayNumber, ${activeMonth.year}$statusSuffix',
+      child: GestureDetector(
+        key: Key('calendar_day_$dayNumber'),
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          height: 48,
+          child: Center(
+            child: Container(
+              width: 38,
+              height: 44,
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? const Color(0xFF2C3030)
+                    : (isForceOpened && !isClosedOrBlocked
+                        ? const Color(0xFF142119)
+                        : (isClosedOrBlocked
+                            ? const Color(0xFF131515)
+                            : Colors.transparent)),
+                borderRadius: BorderRadius.circular(12),
+                border: isSelected
+                    ? null
+                    : (isForceOpened && !isClosedOrBlocked
+                        ? Border.all(
+                            color: const Color(0xFF22C55E).withAlpha(80),
+                            width: 0.9,
+                          )
+                        : (isClosedOrBlocked
+                            ? Border.all(
+                                color: const Color(0xFF1D2020), width: 0.8)
+                            : null)),
               ),
-              const SizedBox(height: 3),
-              if (isSelected)
-                Container(
-                  width: 4,
-                  height: 4,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
+              alignment: Alignment.center,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '$dayNumber',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: isClosedOrBlocked && !isSelected
+                          ? const Color(0xFF4B5050)
+                          : Colors.white,
+                      fontSize: 15,
+                      fontWeight:
+                          isSelected ? FontWeight.bold : FontWeight.w500,
+                    ),
                   ),
-                )
-              else if (showIndicatorDot)
-                Container(
-                  width: 4,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: dotColor,
-                    shape: BoxShape.circle,
-                  ),
-                )
-              else
-                const SizedBox(height: 4),
-            ],
+                  const SizedBox(height: 3),
+                  if (isSelected)
+                    Container(
+                      width: 4,
+                      height: 4,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                    )
+                  else if (showIndicatorDot)
+                    Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: dotColor,
+                        shape: BoxShape.circle,
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 4),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -464,24 +529,27 @@ class ArtistCalendarCard extends StatelessWidget {
   }
 
   Widget _buildTrailingDayCell(int trailingDay) {
-    return Center(
-      child: Container(
-        width: 38,
-        height: 44,
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '$trailingDay',
-              style: GoogleFonts.plusJakartaSans(
-                color: const Color(0xFF383C3C),
-                fontSize: 15,
-                fontWeight: FontWeight.normal,
+    return SizedBox(
+      height: 48,
+      child: Center(
+        child: Container(
+          width: 38,
+          height: 44,
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '$trailingDay',
+                style: GoogleFonts.plusJakartaSans(
+                  color: const Color(0xFF383C3C),
+                  fontSize: 15,
+                  fontWeight: FontWeight.normal,
+                ),
               ),
-            ),
-            const SizedBox(height: 7),
-          ],
+              const SizedBox(height: 7),
+            ],
+          ),
         ),
       ),
     );
@@ -492,7 +560,7 @@ class ArtistCalendarCard extends StatelessWidget {
       key: key,
       children: List.generate(4, (rowIndex) {
         return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.only(bottom: 8),
           child: Row(
             children: List.generate(3, (colIndex) {
               final monthIndex = rowIndex * 3 + colIndex;
@@ -506,32 +574,38 @@ class ArtistCalendarCard extends StatelessWidget {
                     left: colIndex == 0 ? 0 : 5,
                     right: colIndex == 2 ? 0 : 5,
                   ),
-                  child: GestureDetector(
-                    key: Key('calendar_select_month_$monthNum'),
-                    onTap: () => onSelectMonth(monthNum),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      height: 46,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppTheme.gold.withAlpha(35)
-                            : AppTheme.onyxSurface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
+                  child: Semantics(
+                    button: true,
+                    selected: isSelected,
+                    label: '$monthName ${activeMonth.year}',
+                    child: GestureDetector(
+                      key: Key('calendar_select_month_$monthNum'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onSelectMonth(monthNum),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
                           color: isSelected
-                              ? AppTheme.gold
-                              : const Color(0xFF282B2B),
-                          width: isSelected ? 1.5 : 1.0,
+                              ? AppTheme.gold.withAlpha(35)
+                              : AppTheme.onyxSurface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isSelected
+                                ? AppTheme.gold
+                                : const Color(0xFF282B2B),
+                            width: isSelected ? 1.5 : 1.0,
+                          ),
                         ),
-                      ),
-                      child: Text(
-                        monthName,
-                        style: GoogleFonts.plusJakartaSans(
-                          color: isSelected ? AppTheme.gold : Colors.white,
-                          fontSize: 13,
-                          fontWeight:
-                              isSelected ? FontWeight.bold : FontWeight.w600,
+                        child: Text(
+                          monthName,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: isSelected ? AppTheme.gold : Colors.white,
+                            fontSize: 13,
+                            fontWeight:
+                                isSelected ? FontWeight.bold : FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),

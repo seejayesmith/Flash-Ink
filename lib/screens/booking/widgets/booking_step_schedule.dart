@@ -84,21 +84,27 @@ class BookingStepSchedule extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'SELECT TIME SLOT',
-              style: GoogleFonts.plusJakartaSans(
-                color: AppTheme.navInactive,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.8,
+            Flexible(
+              child: Text(
+                'SELECT TIME SLOT',
+                style: GoogleFonts.plusJakartaSans(
+                  color: AppTheme.navInactive,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.8,
+                ),
               ),
             ),
-            Text(
-              'Session Est. ${flash.estimatedTime}',
-              style: GoogleFonts.plusJakartaSans(
-                color: AppTheme.gold,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                'Session Est. ${flash.estimatedTime}',
+                textAlign: TextAlign.end,
+                style: GoogleFonts.plusJakartaSans(
+                  color: AppTheme.gold,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -194,7 +200,7 @@ class BookingStepSchedule extends StatelessWidget {
     final today = DateTime(now.year, now.month, now.day);
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
       decoration: BoxDecoration(
         color: AppTheme.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.radiusLg),
@@ -206,35 +212,36 @@ class BookingStepSchedule extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
+                tooltip: 'Previous month',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon:
                     const Icon(Icons.chevron_left, color: AppTheme.textPrimary),
                 onPressed: onPrevMonth,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
               ),
-              Text(
-                '${_monthNames[currentMonth.month - 1]} ${currentMonth.year}',
-                style: GoogleFonts.plusJakartaSans(
-                  color: AppTheme.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+              Flexible(
+                child: Text(
+                  '${_monthNames[currentMonth.month - 1]} ${currentMonth.year}',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: AppTheme.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               IconButton(
+                tooltip: 'Next month',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: const Icon(Icons.chevron_right,
                     color: AppTheme.textPrimary),
                 onPressed: onNextMonth,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: _weekdays.map((day) {
-              return SizedBox(
-                width: 32,
+              return Expanded(
                 child: Center(
                   child: Text(
                     day,
@@ -248,81 +255,95 @@ class BookingStepSchedule extends StatelessWidget {
               );
             }).toList(),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 4),
           Column(
             children: List.generate(rowCount, (rowIndex) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: List.generate(7, (colIndex) {
-                    final cellIndex = rowIndex * 7 + colIndex;
-                    final dayNum = cellIndex - firstWeekday + 1;
+              return Row(
+                children: List.generate(7, (colIndex) {
+                  final cellIndex = rowIndex * 7 + colIndex;
+                  final dayNum = cellIndex - firstWeekday + 1;
 
-                    if (dayNum < 1 || dayNum > daysInMonth) {
-                      return const SizedBox(width: 34, height: 34);
-                    }
+                  if (dayNum < 1 || dayNum > daysInMonth) {
+                    return const Expanded(child: SizedBox(height: 48));
+                  }
 
-                    final cellDate = DateTime(
-                      currentMonth.year,
-                      currentMonth.month,
-                      dayNum,
-                    );
-                    final isPast = cellDate.isBefore(today);
-                    final isBookableDate = !isPast &&
-                        ArtistDashboardRepository.isDateBookable(
-                          date: cellDate,
-                          schedule: schedule,
-                          artistId: artistId,
-                          durationMinutes: flashDurationMinutes,
-                          slotType: BookingSlotType.flash,
-                        );
-                    final isDisabled = !isBookableDate;
-                    final isSelected = cellDate.year == selectedDate.year &&
-                        cellDate.month == selectedDate.month &&
-                        cellDate.day == selectedDate.day;
+                  final cellDate = DateTime(
+                    currentMonth.year,
+                    currentMonth.month,
+                    dayNum,
+                  );
+                  final isPast = cellDate.isBefore(today);
+                  final isBookableDate = !isPast &&
+                      ArtistDashboardRepository.isDateBookable(
+                        date: cellDate,
+                        schedule: schedule,
+                        artistId: artistId,
+                        durationMinutes: flashDurationMinutes,
+                        slotType: BookingSlotType.flash,
+                      );
+                  final isDisabled = !isBookableDate;
+                  final isSelected = cellDate.year == selectedDate.year &&
+                      cellDate.month == selectedDate.month &&
+                      cellDate.day == selectedDate.day;
 
-                    return GestureDetector(
-                      key: Key('flash_booking_day_$dayNum'),
-                      onTap: isDisabled ? null : () => onDateSelected(cellDate),
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: isSelected
-                              ? AppTheme.gold
-                              : Colors.transparent,
-                          border: isSelected
-                              ? Border.all(color: AppTheme.gold, width: 1.5)
-                              : (cellDate.day == today.day &&
-                                      cellDate.month == today.month
-                                  ? Border.all(
-                                      color: const Color(0xFF4D5252),
-                                      width: 1,
-                                    )
-                                  : null),
-                        ),
-                        child: Center(
-                          child: Text(
-                            '$dayNum',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: isSelected
-                                  ? AppTheme.onyxBackground
-                                  : (isDisabled
-                                      ? const Color(0xFF424747)
-                                      : AppTheme.textPrimary),
-                              fontSize: 13,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.w500,
+                  return Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: isSelected,
+                      enabled: !isDisabled,
+                      label:
+                          '${_monthNames[currentMonth.month - 1]} $dayNum, ${currentMonth.year}',
+                      child: GestureDetector(
+                        key: Key('flash_booking_day_$dayNum'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: isDisabled ? null : () => onDateSelected(cellDate),
+                        child: ExcludeSemantics(
+                          child: SizedBox(
+                            height: 48,
+                            child: Center(
+                              child: Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: isSelected
+                                      ? AppTheme.gold
+                                      : Colors.transparent,
+                                  border: isSelected
+                                      ? Border.all(
+                                          color: AppTheme.gold, width: 1.5)
+                                      : (cellDate.day == today.day &&
+                                              cellDate.month == today.month
+                                          ? Border.all(
+                                              color: const Color(0xFF4D5252),
+                                              width: 1,
+                                            )
+                                          : null),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    '$dayNum',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: isSelected
+                                          ? AppTheme.onyxBackground
+                                          : (isDisabled
+                                              ? const Color(0xFF424747)
+                                              : AppTheme.textPrimary),
+                                      fontSize: 13,
+                                      fontWeight: isSelected
+                                          ? FontWeight.bold
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    );
-                  }),
-                ),
+                    ),
+                  );
+                }),
               );
             }),
           ),
@@ -375,7 +396,7 @@ class BookingStepSchedule extends StatelessWidget {
 
     return Wrap(
       spacing: 8,
-      runSpacing: 8,
+      runSpacing: 2,
       children: slots.map((slot) {
         final isBooked = slot.isBookedConflict;
         final isHeld = slot.isHeldConflict;
@@ -387,121 +408,150 @@ class BookingStepSchedule extends StatelessWidget {
             : (isHeld ? '${slot.time} (Held)' : slot.time);
 
         return ChoiceChip(
-          label: Text(chipLabel),
+          label: Text(
+            chipLabel,
+            semanticsLabel: 'Time slot $chipLabel',
+          ),
           selected: isSelected,
-          showCheckmark: false,
-          onSelected: isDisabled
-              ? null
-              : (selected) {
-                  if (selected) onTimeSlotSelected(slot.time);
-                },
-          selectedColor: AppTheme.gold,
-          backgroundColor:
-              isDisabled ? AppTheme.onyxSurface : AppTheme.onyxContainer,
-          disabledColor: AppTheme.onyxSurface,
-          labelStyle: GoogleFonts.plusJakartaSans(
-            color: isDisabled
-                ? const Color(0xFF555A5A)
-                : (isSelected
-                    ? AppTheme.onyxBackground
-                    : AppTheme.textPrimary),
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-            decoration: isDisabled ? TextDecoration.lineThrough : null,
-          ),
-          side: BorderSide(
-            color: isSelected
-                ? AppTheme.gold
-                : (isDisabled
-                    ? const Color(0xFF222525)
-                    : AppTheme.actionButtonBorder),
-            width: 1,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-          ),
+            showCheckmark: false,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            onSelected: isDisabled
+                ? null
+                : (selected) {
+                    if (selected) onTimeSlotSelected(slot.time);
+                  },
+            selectedColor: AppTheme.gold,
+            backgroundColor:
+                isDisabled ? AppTheme.onyxSurface : AppTheme.onyxContainer,
+            disabledColor: AppTheme.onyxSurface,
+            labelStyle: GoogleFonts.plusJakartaSans(
+              color: isDisabled
+                  ? const Color(0xFF555A5A)
+                  : (isSelected
+                      ? AppTheme.onyxBackground
+                      : AppTheme.textPrimary),
+              fontSize: 12,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+              decoration: isDisabled ? TextDecoration.lineThrough : null,
+            ),
+            side: BorderSide(
+              color: isSelected
+                  ? AppTheme.gold
+                  : (isDisabled
+                      ? const Color(0xFF222525)
+                      : AppTheme.actionButtonBorder),
+              width: 1,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+            ),
         );
       }).toList(),
     );
   }
 
   Widget _buildPlacementSelector() {
-    return AdaptiveGlassContainer(
-      key: const Key('placement_selector_trigger'),
-      borderRadius: 14.0,
-      onTap: onPlacementTap,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      useGradient: true,
-      child: Row(
-        children: [
-          const Icon(
-            Icons.accessibility_new_rounded,
-            color: AppTheme.gold,
-            size: 22,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              selectedPlacement,
-              key: const Key('placement_selector_text'),
-              style: GoogleFonts.plusJakartaSans(
-                color: AppTheme.textPrimary,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
+    return Semantics(
+      button: true,
+      label: 'Body placement, $selectedPlacement',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: AdaptiveGlassContainer(
+          key: const Key('placement_selector_trigger'),
+          borderRadius: 14.0,
+          onTap: onPlacementTap,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          useGradient: true,
+          child: ExcludeSemantics(
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.accessibility_new_rounded,
+                  color: AppTheme.gold,
+                  size: 22,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    selectedPlacement,
+                    key: const Key('placement_selector_text'),
+                    style: GoogleFonts.plusJakartaSans(
+                      color: AppTheme.textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: AppTheme.gold,
+                  size: 22,
+                ),
+              ],
             ),
           ),
-          const Icon(
-            Icons.keyboard_arrow_down_rounded,
-            color: AppTheme.gold,
-            size: 22,
-          ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildSilentSessionTile() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-        border: Border.all(color: AppTheme.cardBorder),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.volume_off_outlined, color: AppTheme.gold, size: 24),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Silent Appointment',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.textPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
+    return MergeSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: () => onSilentChanged(!isSilentSession),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppTheme.cardBackground,
+            borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+            border: Border.all(color: AppTheme.cardBorder),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.volume_off_outlined,
+                  color: AppTheme.gold, size: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Silent Appointment',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppTheme.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Minimal chatter during session. Perfect for resting or reading.',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppTheme.navInactive,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: Center(
+                  widthFactor: 1.0,
+                  heightFactor: 1.0,
+                  child: FlashSwitch(
+                    value: isSilentSession,
+                    onChanged: onSilentChanged,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Minimal chatter during session. Perfect for resting or reading.',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.navInactive,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          FlashSwitch(
-            value: isSilentSession,
-            onChanged: onSilentChanged,
-          ),
-        ],
+        ),
       ),
     );
   }

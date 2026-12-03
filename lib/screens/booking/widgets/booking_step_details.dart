@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../models/artist.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_theme.dart';
+import '../../../widgets/app_underlined_field.dart';
 
 /// Step 2 of the flash booking flow: client contact details and studio policy agreement.
 class BookingStepDetails extends StatelessWidget {
@@ -81,21 +82,26 @@ class BookingStepDetails extends StatelessWidget {
                   ),
                 ),
               ),
-              TextButton(
-                key: const Key('booking_verify_phone_link'),
-                onPressed: onVerifyPhoneTap,
-                style: TextButton.styleFrom(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: Text(
-                  '+ Verify',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.gold,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
+              Semantics(
+                label: 'Verify phone number',
+                child: TextButton(
+                  key: const Key('booking_verify_phone_link'),
+                  onPressed: onVerifyPhoneTap,
+                  style: TextButton.styleFrom(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    minimumSize: const Size(48, 36),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                  ),
+                  child: ExcludeSemantics(
+                    child: Text(
+                      '+ Verify',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppTheme.gold,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -129,32 +135,40 @@ class BookingStepDetails extends StatelessWidget {
         const SizedBox(height: 10),
         _buildPoliciesCard(),
         const SizedBox(height: 16),
-        GestureDetector(
-          onTap: () => onAgreedChanged(!agreedToPolicies),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Checkbox(
-                value: agreedToPolicies,
-                onChanged: (val) => onAgreedChanged(val ?? false),
-                activeColor: AppTheme.gold,
-                checkColor: AppTheme.onyxBackground,
-                side: const BorderSide(color: Color(0xFF4D5252), width: 1.5),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text(
-                    'I confirm I am 18+ years old and agree to the studio deposit and cancellation policies.',
-                    style: GoogleFonts.plusJakartaSans(
-                      color: AppTheme.textPrimary,
-                      fontSize: 12,
-                      height: 1.4,
+        MergeSemantics(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: () => onAgreedChanged(!agreedToPolicies),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Checkbox(
+                    value: agreedToPolicies,
+                    onChanged: (val) => onAgreedChanged(val ?? false),
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    activeColor: AppTheme.gold,
+                    checkColor: AppTheme.onyxBackground,
+                    side: const BorderSide(color: Color(0xFF4D5252), width: 1.5),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Text(
+                        'I confirm I am 18+ years old and agree to the studio deposit and cancellation policies.',
+                        style: GoogleFonts.plusJakartaSans(
+                          color: AppTheme.textPrimary,
+                          fontSize: 12,
+                          height: 1.4,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ],
@@ -168,35 +182,27 @@ class BookingStepDetails extends StatelessWidget {
     TextInputType keyboardType = TextInputType.text,
     int maxLines = 1,
   }) {
-    return TextField(
-      controller: controller,
-      keyboardType: keyboardType,
-      maxLines: maxLines,
-      onChanged: (_) => onFieldChanged(),
-      style: GoogleFonts.plusJakartaSans(
-        color: AppTheme.textPrimary,
-        fontSize: 14,
-      ),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: GoogleFonts.plusJakartaSans(
-          color: AppTheme.navInactive,
-          fontSize: 13,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppFieldLabel(label),
+        TextField(
+          controller: controller,
+          keyboardType: keyboardType,
+          maxLines: maxLines,
+          onChanged: (_) => onFieldChanged(),
+          style: GoogleFonts.plusJakartaSans(
+            color: AppTheme.textPrimary,
+            fontSize: 15,
+          ),
+          decoration: AppInputDecoration.underlined(
+            prefixIcon: Padding(
+              padding: const EdgeInsets.only(right: 12.0),
+              child: Icon(icon, size: 20.0),
+            ),
+          ),
         ),
-        prefixIcon: Icon(icon, color: AppTheme.gold, size: 20),
-        filled: true,
-        fillColor: AppTheme.cardBackground,
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-          borderSide: const BorderSide(color: AppTheme.cardBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-          borderSide: const BorderSide(color: AppTheme.gold, width: 1.5),
-        ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      ),
+      ],
     );
   }
 

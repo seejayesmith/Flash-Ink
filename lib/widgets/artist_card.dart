@@ -166,82 +166,101 @@ class ArtistCard extends StatelessWidget {
                 // Profile Details (aligned next to the overlapping avatar) with top-aligned Books open badge
                 Padding(
                   padding: const EdgeInsets.only(left: 90.0),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Artist Name
-                            Text(
-                              artist.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(
-                                color: const Color(0xFFEEC200),
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: -0.2,
+                  child: Builder(
+                    builder: (context) {
+                      final stackBooksOpenBadge =
+                          MediaQuery.textScalerOf(context).scale(14) > 16.5;
+                      final booksOpenBadge = artist.isBooksOpen
+                          ? Container(
+                              padding: const EdgeInsets.fromLTRB(8, 2, 8, 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1A1D16),
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.radiusXs),
+                                border: Border.all(
+                                  color: const Color(0xFF8C7E55),
+                                  width: 1,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 3),
-                            // Studio Name Row
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.storefront_outlined,
-                                  size: 14,
-                                  color: Color(0xFF919696),
+                              child: Text(
+                                'Books open',
+                                maxLines: 1,
+                                softWrap: false,
+                                textHeightBehavior: const TextHeightBehavior(
+                                  leadingDistribution:
+                                      TextLeadingDistribution.even,
                                 ),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    artist.studioType,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.plusJakartaSans(
-                                      color: const Color(0xFF919696),
-                                      fontSize: 13,
-                                    ),
-                                  ),
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: const Color(0xFFEEC200),
+                                  fontSize: 10,
+                                  height: 1.0,
+                                  fontWeight: FontWeight.w600,
+                                ).copyWith(
+                                  leadingDistribution:
+                                      TextLeadingDistribution.even,
                                 ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (artist.isBooksOpen) ...[
-                        const SizedBox(width: AppSpacing.spaceSm),
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(8, 2, 8, 3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1A1D16),
-                            borderRadius: BorderRadius.circular(AppRadius.radiusXs),
-                            border: Border.all(
-                              color: const Color(0xFF8C7E55),
-                              width: 1,
-                            ),
-                          ),
-                          child: Text(
-                            'Books open',
+                              ),
+                            )
+                          : null;
+
+                      final detailsColumn = Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Artist Name
+                          Text(
+                            artist.name,
                             maxLines: 1,
-                            softWrap: false,
-                            textHeightBehavior: const TextHeightBehavior(
-                              leadingDistribution: TextLeadingDistribution.even,
-                            ),
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.plusJakartaSans(
                               color: const Color(0xFFEEC200),
-                              fontSize: 10,
-                              height: 1.0,
-                              fontWeight: FontWeight.w600,
-                            ).copyWith(
-                              leadingDistribution: TextLeadingDistribution.even,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: -0.2,
                             ),
                           ),
-                        ),
-                      ],
-                    ],
+                          const SizedBox(height: 3),
+                          // Studio Name Row
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.storefront_outlined,
+                                size: 14,
+                                color: Color(0xFF919696),
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  artist.studioType,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: const Color(0xFF919696),
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (stackBooksOpenBadge &&
+                              booksOpenBadge != null) ...[
+                            const SizedBox(height: 6),
+                            booksOpenBadge,
+                          ],
+                        ],
+                      );
+
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: detailsColumn),
+                          if (!stackBooksOpenBadge &&
+                              booksOpenBadge != null) ...[
+                            const SizedBox(width: AppSpacing.spaceSm),
+                            booksOpenBadge,
+                          ],
+                        ],
+                      );
+                    },
                   ),
                 ),
 
@@ -424,13 +443,17 @@ class ArtistCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  artist.statsDistanceCaption,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFF919696),
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.6,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    artist.statsDistanceCaption,
+                    maxLines: 1,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: const Color(0xFF919696),
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.6,
+                    ),
                   ),
                 ),
               ],
@@ -458,13 +481,17 @@ class ArtistCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  'AVAIL PIECES',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFF919696),
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.6,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'AVAIL PIECES',
+                    maxLines: 1,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: const Color(0xFF919696),
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.6,
+                    ),
                   ),
                 ),
               ],
@@ -492,13 +519,17 @@ class ArtistCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  'MIN DEPOSIT',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFF919696),
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.6,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'MIN DEPOSIT',
+                    maxLines: 1,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: const Color(0xFF919696),
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.6,
+                    ),
                   ),
                 ),
               ],
@@ -522,13 +553,16 @@ class ArtistCard extends StatelessWidget {
             foregroundColor: const Color(0xFF121414),
           ),
         ),
-        AppGaps.gapSm,
+        const SizedBox(width: 6),
         // Circular Outline Heart Button with micro-pulse animation
         AnimatedFavoriteButton(
           isFavorited: artist.isFavorited,
           onToggle: onToggleFavorite,
           size: AppButtons.ctaHeightPrimary,
           iconSize: 20,
+          semanticLabel: artist.isFavorited
+              ? 'Remove ${artist.name} from favorites'
+              : 'Favorite ${artist.name}',
         ),
       ],
     );

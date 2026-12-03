@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flash_ink/core/mock/mock_data_config.dart';
 import 'package:flash_ink/repositories/artist_dashboard_repository.dart';
+import 'package:flash_ink/repositories/artist_repository.dart';
 import 'package:flash_ink/screens/artist_dashboard/books_status_card.dart';
 import 'package:flash_ink/screens/artist_dashboard/artist_dashboard_screen.dart';
 import 'package:flash_ink/screens/artist_onboarding/artist_share_link_screen.dart';
@@ -106,6 +108,7 @@ void main() {
     binding.platformDispatcher.views.first.resetPhysicalSize();
     binding.platformDispatcher.views.first.resetDevicePixelRatio();
     MockDataConfig.resetDebugOverride();
+    ArtistRepository.debugCompleteOnboardingOverride = null;
   });
 
   group('Live Stripe Connect Links & Status Sync', () {
@@ -233,6 +236,24 @@ void main() {
         final fakeDb = FakeFirebaseFirestore();
         final fakeAuth = _FakeAuthService();
         Uri? openedUrl;
+        bool stripeVerifiedOnServer = false;
+
+        // Simulate `completeArtistOnboarding` Cloud Function Admin SDK stamp
+        // after verifying the client draft wrote `profileCompleted: false` & `isBooksOpen: false`.
+        ArtistRepository.debugCompleteOnboardingOverride = ({
+          required String uid,
+          required String name,
+          required bool isBooksOpen,
+        }) async {
+          final draft = await fakeDb.collection('artists').doc(uid).get();
+          expect(draft.data()?['profileCompleted'], isFalse);
+          expect(draft.data()?['isBooksOpen'], isFalse);
+          await fakeDb.collection('artists').doc(uid).set({
+            'profileCompleted': true,
+            'stripePayoutsReady': stripeVerifiedOnServer,
+            'isBooksOpen': stripeVerifiedOnServer && isBooksOpen,
+          }, SetOptions(merge: true));
+        };
 
         final fakeFunctions = _FakeConnectFunctions()
           ..handler = (name, _) {
@@ -247,6 +268,7 @@ void main() {
                 'detailsSubmitted': false,
               };
             }
+            stripeVerifiedOnServer = true;
             return {
               'hasAccount': true,
               'stripeAccountId': 'acct_live_999',

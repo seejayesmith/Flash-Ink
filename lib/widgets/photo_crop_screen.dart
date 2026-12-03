@@ -127,40 +127,51 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
     ];
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 4,
+        runSpacing: 0,
         children: ratios.map((r) {
           final val = r['value'] as double;
           final isSelected = (_selectedAspectRatio - val).abs() < 0.01;
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: InkWell(
-              key: Key(r['key'] as String),
-              onTap: () {
-                setState(() {
-                  _selectedAspectRatio = val;
-                  _userInteracted = false;
-                });
-              },
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: isSelected ? AppTheme.gold : const Color(0xFF202323),
-                  borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                  border: Border.all(
-                    color: isSelected ? AppTheme.gold : const Color(0xFF333636),
-                    width: 1.0,
-                  ),
-                ),
-                child: Text(
-                  r['label'] as String,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: isSelected ? const Color(0xFF121414) : const Color(0xFF919696),
+          return Semantics(
+            button: true,
+            selected: isSelected,
+            label: '${r['label']} ${r['sub']} aspect ratio',
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: InkWell(
+                key: Key(r['key'] as String),
+                onTap: () {
+                  setState(() {
+                    _selectedAspectRatio = val;
+                    _userInteracted = false;
+                  });
+                },
+                borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+                child: Center(
+                  widthFactor: 1.0,
+                  heightFactor: 1.0,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: isSelected ? AppTheme.gold : const Color(0xFF202323),
+                      borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+                      border: Border.all(
+                        color: isSelected ? AppTheme.gold : const Color(0xFF333636),
+                        width: 1.0,
+                      ),
+                    ),
+                    child: Text(
+                      r['label'] as String,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: isSelected ? const Color(0xFF121414) : const Color(0xFF919696),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -260,6 +271,8 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
         centerTitle: true,
         leading: IconButton(
           key: const Key('photo_crop_cancel_button'),
+          tooltip: 'Close',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(Icons.close, color: AppTheme.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),

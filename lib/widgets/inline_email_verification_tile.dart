@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_service.dart';
 import '../services/auth/auth_exceptions.dart';
 import '../theme/app_theme.dart';
+import 'app_underlined_field.dart';
 import 'flash_snack_bar.dart';
 import 'inline_verification_shared.dart';
 import 'reauthentication_bottom_sheet.dart';
@@ -384,31 +385,29 @@ class _InlineEmailVerificationTileState
           ),
         ),
         const SizedBox(height: 12),
+        const AppFieldLabel('Email Address'),
         TextField(
           key: const Key('inline_email_input_field'),
           controller: _emailController,
           keyboardType: TextInputType.emailAddress,
           autocorrect: false,
+          cursorColor: AppTheme.textPrimary,
           style: GoogleFonts.plusJakartaSans(
             color: Colors.white,
             fontSize: 14,
           ),
           decoration: buildInlineVerificationInputDecoration(
             hintText: 'you@example.com',
-            hintStyle: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFF6B7280),
-              fontSize: 14,
+            prefixIcon: const Padding(
+              padding: EdgeInsets.only(right: 10),
+              child: Icon(
+                Icons.email_outlined,
+                size: 18,
+              ),
             ),
-            prefixIcon: const Icon(
-              Icons.email_outlined,
-              color: AppTheme.gold,
-              size: 18,
-            ),
-            borderRadius: 12,
-            borderColor: Colors.white.withAlpha(25),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 12,
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 28,
+              minHeight: 24,
             ),
           ),
           onChanged: (_) {

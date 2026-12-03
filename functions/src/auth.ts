@@ -310,3 +310,79 @@ export const verifyRecoveryOtp = onCall(async (request) => {
       );
   }
 });
+
+/**
+ * Callable Cloud Function: Delete User Account
+ *
+ * Server-authoritative account deletion that cleans up user, artist, private
+ * artist subcollection, schedule, and reserved username documents via Admin SDK
+ * before deleting the Firebase Auth user record. Prevents clients from
+ * self-deleting `/users/{uid}` to reset server-managed quotas like
+ * `free_bookings_remaining` without terminating their Auth account.
+ */
+export const deleteUserAccount = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError(
+      'unauthenticated',
+      'You must be signed in to delete your account.'
+    );
+  }
+
+  const signInProvider = request.auth.token?.firebase?.sign_in_provider;
+  if (signInProvider === 'anonymous') {
+    throw new HttpsError(
+      'unauthenticated',
+      'Guest sessions do not have a permanent account to delete.'
+    );
+  }
+
+  const uid = request.auth.uid;
+  const artistRef = db.collection('artists').doc(uid);
+
+  const [artistPrivateSnap, usernamesSnap] = await Promise.all([
+    artistRef.collection('private').get(),
+    db.collection('usernames').where('uid', '==', uid).get(),
+  ]);
+
+  const refsToDelete = new Map<string, admin.firestore.DocumentReference>();
+  const addRef = (ref: admin.firestore.DocumentReference) => {
+    refsToDelete.set(ref.path, ref);
+  };
+
+  addRef(db.collection('users').doc(uid));
+  addRef(artistRef.collection('private').doc('settings'));
+  addRef(artistRef.collection('private').doc('waitlist'));
+  addRef(artistRef.collection('private').doc('financials'));
+  for (const privateDoc of artistPrivateSnap.docs) {
+    addRef(privateDoc.ref);
+  }
+  addRef(artistRef);
+  addRef(db.collection('artist_schedules').doc(uid));
+  for (const usernameDoc of usernamesSnap.docs) {
+    addRef(usernameDoc.ref);
+  }
+
+  const allRefs = Array.from(refsToDelete.values());
+  const chunkSize = 450;
+  for (let i = 0; i < allRefs.length; i += chunkSize) {
+    const batch = db.batch();
+    for (const ref of allRefs.slice(i, i + chunkSize)) {
+      batch.delete(ref);
+    }
+    await batch.commit();
+  }
+
+  try {
+    await admin.auth().deleteUser(uid);
+  } catch (err: unknown) {
+    const errorCode =
+      err && typeof err === 'object' && 'code' in err
+        ? String((err as { code?: unknown }).code || '')
+        : '';
+    if (errorCode !== 'auth/user-not-found') {
+      throw err;
+    }
+  }
+
+  return { deleted: true, uid };
+});

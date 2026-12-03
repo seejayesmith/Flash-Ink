@@ -9,6 +9,7 @@ import '../../../../theme/app_radius.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../theme/app_typography.dart';
+import '../../../../widgets/app_underlined_field.dart';
 import '../../../../widgets/flash_glass_app_bar.dart';
 import '../../../../widgets/flash_snack_bar.dart';
 import '../../../../widgets/pinned_bottom_action_scaffold.dart';
@@ -339,19 +340,12 @@ class _SupportEscalationScreenState
                 AppGaps.gapLg,
 
                 // Contact Email field
-                Text(
-                  'Contact Email Address',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                AppGaps.gapXs,
+                const AppFieldLabel('Contact Email Address'),
                 TextFormField(
                   key: const Key('support_contact_email_field'),
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
+                  cursorColor: AppTheme.textPrimary,
                   style: GoogleFonts.plusJakartaSans(
                     color: AppTheme.textPrimary,
                     fontSize: 14,
@@ -363,44 +357,25 @@ class _SupportEscalationScreenState
                     }
                     return null;
                   },
-                  decoration: InputDecoration(
+                  decoration: AppInputDecoration.underlined(
                     hintText: 'Where can our concierge team reach you?',
-                    hintStyle: GoogleFonts.plusJakartaSans(
-                      color: AppTheme.navInactive,
-                      fontSize: 13,
-                    ),
-                    prefixIcon: const Icon(
-                      Icons.mail_outline_rounded,
-                      color: AppTheme.gold,
-                      size: 18,
-                    ),
-                    filled: true,
-                    fillColor: AppTheme.cardBackground,
-                    border: OutlineInputBorder(
-                      borderRadius: AppBorderRadius.md,
-                      borderSide: const BorderSide(color: AppTheme.cardBorder),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: AppBorderRadius.md,
-                      borderSide: const BorderSide(
-                        color: AppTheme.gold,
-                        width: 1.5,
+                    prefixIcon: const Padding(
+                      padding: EdgeInsets.only(right: 12),
+                      child: Icon(
+                        Icons.mail_outline_rounded,
+                        size: 18,
                       ),
+                    ),
+                    prefixIconConstraints: const BoxConstraints(
+                      minWidth: 30,
+                      minHeight: 24,
                     ),
                   ),
                 ),
                 AppGaps.gapMd,
 
                 // Issue Category Dropdown
-                Text(
-                  'Issue Category',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                AppGaps.gapXs,
+                const AppFieldLabel('Issue Category'),
                 DropdownButtonFormField<String>(
                   key: const Key('support_category_dropdown'),
                   initialValue: _selectedCategory,
@@ -409,21 +384,7 @@ class _SupportEscalationScreenState
                     color: AppTheme.textPrimary,
                     fontSize: 14,
                   ),
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: AppTheme.cardBackground,
-                    border: OutlineInputBorder(
-                      borderRadius: AppBorderRadius.md,
-                      borderSide: const BorderSide(color: AppTheme.cardBorder),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: AppBorderRadius.md,
-                      borderSide: const BorderSide(
-                        color: AppTheme.gold,
-                        width: 1.5,
-                      ),
-                    ),
-                  ),
+                  decoration: AppInputDecoration.underlined(),
                   items: _categories.map((cat) {
                     return DropdownMenuItem<String>(
                       value: cat,
@@ -439,20 +400,13 @@ class _SupportEscalationScreenState
                 AppGaps.gapMd,
 
                 // Issue Description textarea
-                Text(
-                  'Description & Context',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                AppGaps.gapXs,
+                const AppFieldLabel('Description & Context'),
                 TextFormField(
                   key: const Key('support_description_field'),
                   controller: _descriptionController,
                   minLines: 4,
                   maxLines: 6,
+                  cursorColor: AppTheme.textPrimary,
                   style: GoogleFonts.plusJakartaSans(
                     color: AppTheme.textPrimary,
                     fontSize: 14,
@@ -467,26 +421,9 @@ class _SupportEscalationScreenState
                     }
                     return null;
                   },
-                  decoration: InputDecoration(
+                  decoration: AppInputDecoration.underlined(
                     hintText:
                         'Explain your issue, prior phone number, and any associated booking/artist references...',
-                    hintStyle: GoogleFonts.plusJakartaSans(
-                      color: AppTheme.navInactive,
-                      fontSize: 13,
-                    ),
-                    filled: true,
-                    fillColor: AppTheme.cardBackground,
-                    border: OutlineInputBorder(
-                      borderRadius: AppBorderRadius.md,
-                      borderSide: const BorderSide(color: AppTheme.cardBorder),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: AppBorderRadius.md,
-                      borderSide: const BorderSide(
-                        color: AppTheme.gold,
-                        width: 1.5,
-                      ),
-                    ),
                   ),
                 ),
                 AppGaps.gapLg,

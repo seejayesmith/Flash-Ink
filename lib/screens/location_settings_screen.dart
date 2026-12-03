@@ -229,66 +229,76 @@ class _LocationSettingsScreenState extends ConsumerState<LocationSettingsScreen>
     );
   }
 
+  Future<void> _handleLiveLocationToggle(bool val) async {
+    if (!val) {
+      ref.read(useLiveLocationPreferenceProvider.notifier).setEnabled(false);
+      return;
+    }
+    if (!_isLocationServiceEnabled) {
+      await _openLocationSettings();
+      return;
+    }
+    if (_permission == LocationPermission.deniedForever) {
+      await _openAppSettings();
+      return;
+    }
+    ref.read(useLiveLocationPreferenceProvider.notifier).setEnabled(true);
+    if (!_isGranted) {
+      await _requestPermission();
+    }
+  }
+
   Widget _buildPreferencesSection() {
     final useLive = ref.watch(useLiveLocationPreferenceProvider);
     final isToggleActive = useLive && _isGranted && _isLocationServiceEnabled;
 
     return _buildSettingsContainer([
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            const Icon(Icons.gps_fixed_rounded, color: AppTheme.gold, size: 20),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      MergeSemantics(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: _isLoading
+                ? null
+                : () => _handleLiveLocationToggle(!isToggleActive),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
                 children: [
-                  Text(
-                    'Use Live GPS Location',
-                    style: GoogleFonts.plusJakartaSans(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14.5,
+                  const Icon(Icons.gps_fixed_rounded, color: AppTheme.gold, size: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Use Live GPS Location',
+                          style: GoogleFonts.plusJakartaSans(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14.5,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Query live GPS coordinates for nearest studios and artists',
+                          style: GoogleFonts.plusJakartaSans(
+                            color: const Color(0xFF919696),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Query live GPS coordinates for nearest studios and artists',
-                    style: GoogleFonts.plusJakartaSans(
-                      color: const Color(0xFF919696),
-                      fontSize: 12,
-                    ),
+                  const SizedBox(width: 8),
+                  FlashSwitch(
+                    key: const Key('use_precise_location_switch'),
+                    value: isToggleActive,
+                    onChanged: _isLoading ? null : _handleLiveLocationToggle,
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            FlashSwitch(
-              key: const Key('use_precise_location_switch'),
-              value: isToggleActive,
-              onChanged: _isLoading
-                  ? null
-                  : (val) async {
-                      if (!val) {
-                        ref.read(useLiveLocationPreferenceProvider.notifier).setEnabled(false);
-                        return;
-                      }
-                      if (!_isLocationServiceEnabled) {
-                        await _openLocationSettings();
-                        return;
-                      }
-                      if (_permission == LocationPermission.deniedForever) {
-                        await _openAppSettings();
-                        return;
-                      }
-                      ref.read(useLiveLocationPreferenceProvider.notifier).setEnabled(true);
-                      if (!_isGranted) {
-                        await _requestPermission();
-                      }
-                    },
-            ),
-          ],
+          ),
         ),
       ),
       const Divider(color: AppTheme.darkBorder, height: 1),
@@ -318,6 +328,7 @@ class _LocationSettingsScreenState extends ConsumerState<LocationSettingsScreen>
         trailing: IconButton(
           key: const Key('refresh_location_button'),
           tooltip: 'Refresh Current Location',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: _isLocating
               ? const SizedBox(
                   width: 18,
@@ -406,6 +417,8 @@ class _LocationSettingsScreenState extends ConsumerState<LocationSettingsScreen>
       appBar: FlashGlassAppBar(
         leading: IconButton(
           key: const Key('location_settings_back_button'),
+          tooltip: 'Back',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(
             Icons.arrow_back_ios_new_rounded,
             color: AppTheme.textPrimary,

@@ -109,13 +109,17 @@ class _BookingReceiptMessageTileState extends State<BookingReceiptMessageTile> {
                 children: [
                   const Icon(Icons.check_circle, color: AppTheme.gold, size: 20),
                   const SizedBox(width: 8),
-                  Text(
-                    'BOOKING CONFIRMED',
-                    style: GoogleFonts.plusJakartaSans(
-                      color: AppTheme.gold,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
+                  Expanded(
+                    child: Text(
+                      'BOOKING CONFIRMED',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppTheme.gold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.2,
+                      ),
                     ),
                   ),
                 ],

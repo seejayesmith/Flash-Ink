@@ -702,8 +702,8 @@ class CalendarScheduleList extends StatelessWidget {
                   foregroundColor: AppTheme.gold,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  minimumSize: const Size(0, 36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: const Size(48, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded,
                 ),
                 child: Text(
                   'View Details',

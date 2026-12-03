@@ -525,8 +525,10 @@ void main() {
             .collection('users')
             .doc(fakeUser.uid)
             .get();
+        expect(userDoc.data()?['uid'], equals(fakeUser.uid));
         expect(userDoc.data()?['phoneNumber'], equals('+15552345678'));
-        expect(userDoc.data()?['phoneVerified'], isTrue);
+        expect(userDoc.data()?.containsKey('phoneVerified'), isFalse);
+        expect(userDoc.data()?.containsKey('updatedAt'), isTrue);
 
         // Support escalation
         final ticketId = await controller.submitSupportEscalation(

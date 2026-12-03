@@ -77,6 +77,41 @@ export const normalizeWaitlistStatus = (
   }
 };
 
+/**
+ * Pure helper resolving waitlist entries from `artists/{artistId}/private/waitlist`
+ * first, falling back to legacy `artistData.waitlistEntries` only when the private
+ * waitlist document does not exist yet.
+ */
+export const resolveWaitlistEntries = (
+  privateWaitlistData: Record<string, unknown> | null | undefined,
+  legacyArtistData: Record<string, unknown>
+): unknown[] => {
+  if (privateWaitlistData != null) {
+    return Array.isArray(privateWaitlistData.waitlistEntries)
+      ? privateWaitlistData.waitlistEntries
+      : [];
+  }
+  return Array.isArray(legacyArtistData.waitlistEntries)
+    ? legacyArtistData.waitlistEntries
+    : [];
+};
+
+const loadArtistWaitlistEntries = async (
+  artistId: string,
+  legacyArtistData: Record<string, unknown>
+): Promise<unknown[]> => {
+  const privateWaitlistSnap = await db
+    .collection('artists')
+    .doc(artistId)
+    .collection('private')
+    .doc('waitlist')
+    .get();
+  const privateWaitlistData = privateWaitlistSnap.exists
+    ? ((privateWaitlistSnap.data() || {}) as Record<string, unknown>)
+    : null;
+  return resolveWaitlistEntries(privateWaitlistData, legacyArtistData);
+};
+
 export interface BooksOpenTransition {
   mode: 'public' | 'early_access';
   fromEarlyAccess: boolean;
@@ -469,19 +504,19 @@ export const onArtistFlashDrop = onDocumentUpdated(
     const artistId = event.params.artistId;
     const recipientIds = new Set<string>();
 
-    const followersSnap = await db
-      .collection('users')
-      .where('followedArtistIds', 'array-contains', artistId)
-      .get();
+    const [followersSnap, waitlistEntries] = await Promise.all([
+      db
+        .collection('users')
+        .where('followedArtistIds', 'array-contains', artistId)
+        .get(),
+      loadArtistWaitlistEntries(artistId, afterData),
+    ]);
     for (const doc of followersSnap.docs) {
       if (doc.id && doc.id !== artistId) {
         recipientIds.add(doc.id);
       }
     }
 
-    const waitlistEntries = Array.isArray(afterData.waitlistEntries)
-      ? afterData.waitlistEntries
-      : [];
     for (const entry of waitlistEntries) {
       if (entry && typeof entry === 'object') {
         const record = entry as Record<string, unknown>;
@@ -568,9 +603,7 @@ export const onArtistBooksOpened = onDocumentUpdated(
     const recipientIds = new Set<string>();
     const alreadyInvitedWaitlistIds = new Set<string>();
 
-    const waitlistEntries = Array.isArray(afterData.waitlistEntries)
-      ? afterData.waitlistEntries
-      : [];
+    const waitlistEntries = await loadArtistWaitlistEntries(artistId, afterData);
     for (const entry of waitlistEntries) {
       if (entry && typeof entry === 'object') {
         const record = entry as Record<string, unknown>;

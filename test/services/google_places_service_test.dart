@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -6,6 +7,10 @@ import 'package:flash_ink/services/google_places_service.dart';
 import 'package:flash_ink/models/google_place_models.dart';
 
 void main() {
+  tearDown(() {
+    GooglePlacesService.clearSharedCache();
+  });
+
   group('GooglePlacesService Tests', () {
     test('Throws GooglePlacesApiKeyMissingException if no API key is provided', () async {
       final service = GooglePlacesService(apiKey: '');
@@ -387,6 +392,221 @@ void main() {
 
       final predictions = await service.searchStudios('Sunset');
       expect(predictions.map((p) => p.primaryText).toList(), ['Sunset Strip Tattoo']);
+    });
+
+    test('buildPhotoUrl uses default width 800 and respects enablePhotos: false', () {
+      final enabledService = GooglePlacesService(apiKey: 'test_api_key');
+      final v1Url = enabledService.buildPhotoUrl('places/abc/photos/xyz');
+      expect(v1Url, contains('maxWidthPx=800'));
+
+      final legacyUrl = enabledService.buildPhotoUrl('legacy_ref_123');
+      expect(legacyUrl, contains('maxwidth=800'));
+
+      final disabledService = GooglePlacesService(
+        apiKey: 'test_api_key',
+        enablePhotos: false,
+      );
+      expect(disabledService.photosEnabled, isFalse);
+      expect(disabledService.buildPhotoUrl('places/abc/photos/xyz'), isNull);
+      expect(disabledService.buildPhotoUrl('legacy_ref_123'), isNull);
+      expect(
+        disabledService.buildPhotoUrl(
+          'https://places.googleapis.com/v1/places/ChIJ123/photos/abc/media?maxWidthPx=800&key=KEY',
+        ),
+        isNull,
+      );
+      expect(
+        disabledService.buildPhotoUrl(
+          'https://maps.googleapis.com/maps/api/place/photo?maxwidth=800&photo_reference=ref_1&key=KEY',
+        ),
+        isNull,
+      );
+      expect(
+        disabledService.buildPhotoUrl('https://firebasestorage.googleapis.com/v0/b/x/o/img.png'),
+        'https://firebasestorage.googleapis.com/v0/b/x/o/img.png',
+      );
+    });
+
+    test('useSharedCache caches searchNearbyTattooStudios and getRichPlaceDetails across calls', () async {
+      var nearbyCalls = 0;
+      var detailsCalls = 0;
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/maps/api/place/nearbysearch/json') {
+          nearbyCalls++;
+          return http.Response(
+            jsonEncode({
+              'status': 'OK',
+              'results': [
+                {
+                  'place_id': 'cached_shop_1',
+                  'name': 'Gold Leaf Tattoo',
+                  'vicinity': '100 Main St',
+                  'geometry': {
+                    'location': {'lat': 34.05, 'lng': -118.24},
+                  },
+                  'types': ['point_of_interest', 'establishment'],
+                },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/maps/api/place/details/json') {
+          detailsCalls++;
+          return http.Response(
+            jsonEncode({
+              'status': 'OK',
+              'result': {
+                'name': 'Gold Leaf Tattoo',
+                'formatted_address': '100 Main St, Los Angeles, CA',
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final serviceA = GooglePlacesService(
+        client: mockClient,
+        apiKey: 'test_api_key',
+        useSharedCache: true,
+      );
+      final serviceB = GooglePlacesService(
+        client: mockClient,
+        apiKey: 'test_api_key',
+        useSharedCache: true,
+      );
+
+      final firstNearby = await serviceA.searchNearbyTattooStudios(
+        latitude: 34.05,
+        longitude: -118.24,
+      );
+      final secondNearby = await serviceB.searchNearbyTattooStudios(
+        latitude: 34.051,
+        longitude: -118.242,
+      );
+      expect(nearbyCalls, 1);
+      expect(firstNearby.length, 1);
+      expect(secondNearby.first.placeId, 'cached_shop_1');
+
+      final refreshedNearby = await serviceB.searchNearbyTattooStudios(
+        latitude: 34.05,
+        longitude: -118.24,
+        forceRefresh: true,
+      );
+      expect(nearbyCalls, 2);
+      expect(refreshedNearby.first.placeId, 'cached_shop_1');
+
+      final firstDetails = await serviceA.getRichPlaceDetails('cached_shop_1');
+      final secondDetails = await serviceB.getRichPlaceDetails('cached_shop_1');
+      expect(detailsCalls, 1);
+      expect(firstDetails.name, 'Gold Leaf Tattoo');
+      expect(secondDetails.name, 'Gold Leaf Tattoo');
+
+      final refreshedDetails = await serviceB.getRichPlaceDetails(
+        'cached_shop_1',
+        forceRefresh: true,
+      );
+      expect(detailsCalls, 2);
+      expect(refreshedDetails.name, 'Gold Leaf Tattoo');
+    });
+
+    test('coalesces concurrent in-flight searchNearbyTattooStudios requests', () async {
+      var nearbyCalls = 0;
+      final gate = Completer<void>();
+
+      final mockClient = MockClient((request) async {
+        nearbyCalls++;
+        await gate.future;
+        return http.Response(
+          jsonEncode({
+            'status': 'OK',
+            'results': [
+              {
+                'place_id': 'concurrent_shop_1',
+                'name': 'Blackwork Guild Tattoo',
+                'vicinity': '500 Ink Way',
+                'geometry': {
+                  'location': {'lat': 45.52, 'lng': -122.68},
+                },
+                'types': ['point_of_interest', 'establishment'],
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final serviceA = GooglePlacesService(
+        client: mockClient,
+        apiKey: 'test_api_key',
+        useSharedCache: true,
+      );
+      final serviceB = GooglePlacesService(
+        client: mockClient,
+        apiKey: 'test_api_key',
+        useSharedCache: true,
+      );
+
+      final futureA = serviceA.searchNearbyTattooStudios(
+        latitude: 45.52,
+        longitude: -122.68,
+      );
+      final futureB = serviceB.searchNearbyTattooStudios(
+        latitude: 45.52,
+        longitude: -122.68,
+      );
+
+      gate.complete();
+      final results = await Future.wait([futureA, futureB]);
+
+      expect(nearbyCalls, 1);
+      expect(results[0].single.placeId, 'concurrent_shop_1');
+      expect(results[1].single.placeId, 'concurrent_shop_1');
+    });
+
+    test('bounds _detailsCache to 50 entries and evicts oldest entries', () async {
+      var detailsCalls = 0;
+
+      final mockClient = MockClient((request) async {
+        detailsCalls++;
+        final placeId = request.url.queryParameters['place_id'] ?? '';
+        return http.Response(
+          jsonEncode({
+            'status': 'OK',
+            'result': {
+              'name': 'Shop $placeId',
+              'formatted_address': '100 Main St',
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final service = GooglePlacesService(
+        client: mockClient,
+        apiKey: 'test_api_key',
+        useSharedCache: true,
+      );
+
+      for (var i = 0; i < 55; i++) {
+        await service.getRichPlaceDetails('place_$i');
+      }
+      expect(detailsCalls, 55);
+
+      // Most recent entry stays cached
+      await service.getRichPlaceDetails('place_54');
+      expect(detailsCalls, 55);
+
+      // Oldest entry was evicted once cache exceeded 50 entries
+      await service.getRichPlaceDetails('place_0');
+      expect(detailsCalls, 56);
     });
   });
 }

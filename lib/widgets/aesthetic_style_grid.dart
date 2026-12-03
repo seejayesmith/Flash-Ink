@@ -83,12 +83,16 @@ class AestheticStyleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AdaptiveGlassContainer(
-      useGradient: false,
-      borderRadius: AppRadius.radiusLg,
-      isSelected: isSelected,
-      onTap: onTap,
-      child: ClipRRect(
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: option.label,
+      child: AdaptiveGlassContainer(
+        useGradient: false,
+        borderRadius: AppRadius.radiusLg,
+        isSelected: isSelected,
+        onTap: onTap,
+        child: ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.radiusLg - 1.0),
         child: Stack(
           children: [
@@ -161,6 +165,7 @@ class AestheticStyleCard extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }

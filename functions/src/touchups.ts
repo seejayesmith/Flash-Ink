@@ -1,16 +1,19 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { admin, db } from './firebase';
 import {
+  appendBookedSlotIfAbsent,
+  assertNoDayLockOverlap,
   assertSlotIsAvailable,
-  buildSlotLockId,
+  buildDayLockId,
   CHECKOUT_LOCKS_COLLECTION,
   extractDateKey,
+  generateServerBookingId,
   normalizeSlotLabel,
+  pruneExpiredDayLocks,
 } from './schedule';
 import {
   assertIntervalIsAvailable,
   parseTimeLabelToMinutes,
-  throwTimeSlotConflict,
 } from './scheduling/intervalUtils';
 
 export const TOUCH_UP_MIN_HEALING_DAYS = 7;
@@ -368,11 +371,7 @@ export const bookFreeTouchUp = onCall(async (request) => {
     );
   }
 
-  const rawBookingId =
-    typeof data.bookingId === 'string' ? data.bookingId.trim() : '';
-  const bookingId = /^[A-Za-z0-9_-]{4,64}$/.test(rawBookingId)
-    ? rawBookingId
-    : `TU-${nowMs}`;
+  const bookingId = generateServerBookingId('TU');
 
   const durationMinutes = validated.durationMinutes;
   const bufferMinutes = validated.bufferMinutes;
@@ -430,9 +429,9 @@ export const bookFreeTouchUp = onCall(async (request) => {
     raw.trim().replace(/[/\s]+/g, '_');
   const cleanThreadId = `dm_${sanitizeSegment(clientUid)}_${sanitizeSegment(targetArtistId)}`;
 
-  const slotLockId = buildSlotLockId(targetArtistId, dateKey, normalizedSlot);
+  const dayLockId = buildDayLockId(targetArtistId, dateKey);
   const scheduleRef = db.collection('artist_schedules').doc(targetArtistId);
-  const slotLockRef = db.collection(CHECKOUT_LOCKS_COLLECTION).doc(slotLockId);
+  const dayLockRef = db.collection(CHECKOUT_LOCKS_COLLECTION).doc(dayLockId);
   const bookingRef = db.collection('bookings').doc(bookingId);
   const appointmentId = `cal_${bookingId}`;
   const appointmentRef = db.collection('appointments').doc(appointmentId);
@@ -441,22 +440,27 @@ export const bookFreeTouchUp = onCall(async (request) => {
   const nowTimestamp = admin.firestore.Timestamp.fromMillis(nowMs);
 
   await db.runTransaction(async (tx) => {
-    const [schedTxSnap, slotLockSnap, threadSnap, existingBookingSnap] =
+    const [schedTxSnap, dayLockSnap, threadSnap, existingBookingSnap] =
       await Promise.all([
         tx.get(scheduleRef),
-        tx.get(slotLockRef),
+        tx.get(dayLockRef),
         tx.get(threadRef),
         tx.get(bookingRef),
       ]);
 
-    const existingBookingData = (
-      existingBookingSnap.exists ? existingBookingSnap.data() : {}
-    ) as Record<string, unknown>;
-    const alreadyBooked = existingBookingData.status === 'confirmed';
+    if (existingBookingSnap.exists) {
+      throw new HttpsError(
+        'already-exists',
+        'A touch-up booking collision occurred. Please retry.'
+      );
+    }
 
+    const schedData = (
+      schedTxSnap.exists ? schedTxSnap.data() : {}
+    ) as Record<string, unknown>;
     if (schedTxSnap.exists) {
       assertIntervalIsAvailable({
-        scheduleData: (schedTxSnap.data() || {}) as Record<string, unknown>,
+        scheduleData: schedData,
         dateKey,
         candidateStartMinutes: parsedStartMinutes,
         durationMinutes,
@@ -466,16 +470,37 @@ export const bookFreeTouchUp = onCall(async (request) => {
       });
     }
 
-    if (slotLockSnap.exists) {
-      const lockData = (slotLockSnap.data() || {}) as Record<string, unknown>;
-      const lockExp = readTimestampMs(lockData.expiresAt) ?? 0;
-      const holder = String(lockData.holderClientId || '').trim();
-      if (lockExp > nowMs && holder && holder !== clientUid) {
-        throwTimeSlotConflict(
-          'TIME_SLOT_CONFLICT: Another collector is currently checking out this time slot. Please pick another time.'
-        );
-      }
-    }
+    const activeDayLocks = pruneExpiredDayLocks(
+      dayLockSnap.exists ? dayLockSnap.data()?.locks : undefined,
+      nowMs
+    );
+    assertNoDayLockOverlap({
+      activeLocks: activeDayLocks,
+      candidateStart: parsedStartMinutes,
+      candidateEnd: endMinutes,
+      clientUid,
+      currentBookingId: bookingId,
+    });
+
+    // Atomically record booked slot on artist_schedules inside the transaction
+    // so concurrent free touch-ups serialize on the same schedule document.
+    const updatedBookedSlots = appendBookedSlotIfAbsent(schedData.bookedSlots, {
+      date: dateKey,
+      time: normalizedSlot,
+      startMinutes: parsedStartMinutes,
+      durationMinutes,
+      bufferMinutes,
+      endMinutes,
+    });
+    tx.set(
+      scheduleRef,
+      {
+        artistId: targetArtistId,
+        bookedSlots: updatedBookedSlots,
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    );
 
     tx.set(
       bookingRef,
@@ -624,7 +649,7 @@ export const bookFreeTouchUp = onCall(async (request) => {
         },
         { merge: true }
       );
-    } else if (!alreadyBooked && !msgAlreadyInThread) {
+    } else if (!msgAlreadyInThread) {
       tx.set(
         threadRef,
         {
@@ -638,7 +663,7 @@ export const bookFreeTouchUp = onCall(async (request) => {
       tx.set(threadRef, baseTouchUpThread, { merge: true });
     }
 
-    if (!alreadyBooked && !msgAlreadyInThread) {
+    if (!msgAlreadyInThread) {
       tx.set(threadRef.collection('messages').doc(msgId), touchUpMessage);
     }
 

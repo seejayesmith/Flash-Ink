@@ -7,6 +7,7 @@ import '../../providers/app_providers.dart';
 import '../../services/username_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/adaptive_glass_container.dart';
+import '../../widgets/app_underlined_field.dart';
 import '../../widgets/flash_glass_app_bar.dart';
 import '../../widgets/pinned_bottom_action_scaffold.dart';
 import '../../widgets/username_input_formatter.dart';
@@ -199,15 +200,7 @@ class _ArtistEditProfileScreenState extends State<ArtistEditProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Username / Handle',
-              style: GoogleFonts.plusJakartaSans(
-                color: const Color(0xFF919696),
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
+            const AppFieldLabel('Username / Handle'),
             TextField(
               key: const Key('edit_profile_username_field'),
               controller: _usernameController,
@@ -218,92 +211,32 @@ class _ArtistEditProfileScreenState extends State<ArtistEditProfileScreen> {
                 }
               },
               style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 15),
-              decoration: InputDecoration(
+              decoration: AppInputDecoration.underlined(
                 prefixText: '@',
                 prefixStyle: GoogleFonts.plusJakartaSans(color: AppTheme.gold),
-                filled: true,
-                fillColor: const Color(0xFF141616),
                 hintText: 'yourhandle',
-                hintStyle: const TextStyle(color: Color(0xFF4D5252)),
                 errorText: _usernameError,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: AppTheme.darkBorder),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: AppTheme.darkBorder),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: AppTheme.gold),
-                ),
               ),
             ),
             const SizedBox(height: 18),
-            Text(
-              'Bio',
-              style: GoogleFonts.plusJakartaSans(
-                color: const Color(0xFF919696),
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
+            const AppFieldLabel('Bio'),
             TextField(
               key: const Key('edit_profile_bio_field'),
               controller: _bioController,
               maxLines: 4,
               style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 14),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: const Color(0xFF141616),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: AppTheme.darkBorder),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: AppTheme.darkBorder),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: AppTheme.gold),
-                ),
+              decoration: AppInputDecoration.underlined(
+                hintText: 'Tell clients about your style and experience...',
               ),
             ),
             const SizedBox(height: 18),
-            Text(
-              'Studio & Location',
-              style: GoogleFonts.plusJakartaSans(
-                color: const Color(0xFF919696),
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
+            const AppFieldLabel('Studio & Location'),
             TextField(
               key: const Key('edit_profile_location_field'),
               controller: _locationController,
               style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 15),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: const Color(0xFF141616),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: AppTheme.darkBorder),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: AppTheme.darkBorder),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: AppTheme.gold),
-                ),
+              decoration: AppInputDecoration.underlined(
+                hintText: 'Studio name • City, State',
               ),
             ),
           ],

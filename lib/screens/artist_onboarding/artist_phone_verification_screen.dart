@@ -180,12 +180,16 @@ class _ArtistPhoneVerificationScreenState extends State<ArtistPhoneVerificationS
               phoneNumber: widget.phoneNumber,
             );
 
-            // Update public artist document in Firestore (without PII)
+            // Update public artist document in Firestore (without PII or server-protected fields)
             final artistDoc =
                 FirebaseFirestore.instance.collection('artists').doc(uid);
+            final existingArtistSnap = await artistDoc.get();
             await artistDoc.set({
-              'phoneVerified': true,
+              'id': uid,
               'name': widget.artistName,
+              if (!existingArtistSnap.exists) 'isBooksOpen': false,
+              if (!existingArtistSnap.exists) 'profileCompleted': false,
+              'updatedAt': FieldValue.serverTimestamp(),
             }, SetOptions(merge: true));
 
             // Store private contact details in isolated subcollection
@@ -269,9 +273,11 @@ class _ArtistPhoneVerificationScreenState extends State<ArtistPhoneVerificationS
     final hasText = _controllers[index].text.isNotEmpty;
     final isFocused = _focusNodes[index].hasFocus;
 
-    return Container(
-      width: 46,
-      height: 58,
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Container(
+          height: 58,
       decoration: BoxDecoration(
         color: const Color(0xFF1E2020),
         borderRadius: BorderRadius.circular(12),
@@ -301,7 +307,10 @@ class _ArtistPhoneVerificationScreenState extends State<ArtistPhoneVerificationS
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         decoration: const InputDecoration(
           counterText: '',
+          filled: false,
           border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
           contentPadding: EdgeInsets.zero,
         ),
         onChanged: (value) {
@@ -317,6 +326,8 @@ class _ArtistPhoneVerificationScreenState extends State<ArtistPhoneVerificationS
           }
           setState(() {});
         },
+      ),
+        ),
       ),
     );
   }
@@ -369,13 +380,15 @@ class _ArtistPhoneVerificationScreenState extends State<ArtistPhoneVerificationS
                 const SizedBox(height: 28),
                 // 6-digit OTP Inputs Row
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: List.generate(6, (index) => _buildDigitBox(index)),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
                 // Didn't receive code? Resend / Troubleshoot
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
+                  runSpacing: 0,
                   children: [
                     Text(
                       "Didn't receive code? ",
@@ -384,44 +397,81 @@ class _ArtistPhoneVerificationScreenState extends State<ArtistPhoneVerificationS
                         color: const Color(0xFF919696),
                       ),
                     ),
-                    GestureDetector(
-                      onTap: (_resendCountdown == 0 && !_isLoading) ? _resendCode : null,
-                      child: Text(
-                        _resendCountdown > 0 ? 'Resend in ${_resendCountdown}s' : 'Resend',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: _resendCountdown > 0
-                              ? const Color(0xFF6C7272)
-                              : const Color(0xFFEEC200),
+                    Semantics(
+                      button: true,
+                      enabled: _resendCountdown == 0 && !_isLoading,
+                      label: _resendCountdown > 0
+                          ? 'Resend code in ${_resendCountdown}s'
+                          : 'Resend code',
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: (_resendCountdown == 0 && !_isLoading)
+                            ? _resendCode
+                            : null,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          child: Center(
+                            widthFactor: 1.0,
+                            heightFactor: 1.0,
+                            child: Text(
+                              _resendCountdown > 0
+                                  ? 'Resend in ${_resendCountdown}s'
+                                  : 'Resend',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: _resendCountdown > 0
+                                    ? const Color(0xFF6C7272)
+                                    : const Color(0xFFEEC200),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: () {
-                        DeliveryTroubleshootingSheet.show(
-                          context: context,
-                          destination: widget.phoneNumber,
-                          isPhone: true,
-                          onEditDestination: () => Navigator.pop(context),
-                          onResendSms: _resendCode,
-                          onSwitchToEmail: () {
-                            Navigator.push(
-                              context,
-                              FadePageRoute(
-                                builder: (_) => const AccountRecoveryHubScreen(),
+                    Semantics(
+                      button: true,
+                      label: 'Troubleshoot SMS code delivery',
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          DeliveryTroubleshootingSheet.show(
+                            context: context,
+                            destination: widget.phoneNumber,
+                            isPhone: true,
+                            onEditDestination: () => Navigator.pop(context),
+                            onResendSms: _resendCode,
+                            onSwitchToEmail: () {
+                              Navigator.push(
+                                context,
+                                FadePageRoute(
+                                  builder: (_) =>
+                                      const AccountRecoveryHubScreen(),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          child: Center(
+                            widthFactor: 1.0,
+                            heightFactor: 1.0,
+                            child: Text(
+                              'Troubleshoot',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFFEEC200),
                               ),
-                            );
-                          },
-                        );
-                      },
-                      child: Text(
-                        'Troubleshoot',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFFEEC200),
+                            ),
+                          ),
                         ),
                       ),
                     ),

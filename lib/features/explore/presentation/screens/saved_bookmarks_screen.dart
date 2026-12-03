@@ -188,33 +188,43 @@ class _SavedBookmarksScreenContentState
         Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.screenGutter,
-            vertical: AppSpacing.spaceSm,
+            vertical: AppSpacing.spaceXs,
           ),
-          child: Container(
-            height: 44,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: AppTheme.onyxContainer,
-              borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-              border: Border.all(color: AppTheme.darkBorder),
-            ),
-            child: Row(
+          child: SizedBox(
+            height: 48,
+            child: Stack(
+              alignment: Alignment.center,
               children: [
-                Expanded(
-                  child: _TabButton(
-                    label: 'Artists (${savedArtists.length})',
-                    isSelected: _selectedTabIndex == 0,
-                    key: const Key('bookmarks_tab_artists'),
-                    onTap: () => setState(() => _selectedTabIndex = 0),
+                Container(
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppTheme.onyxContainer,
+                    borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+                    border: Border.all(color: AppTheme.darkBorder),
                   ),
                 ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: _TabButton(
-                    label: 'Flash (${savedFlashItems.length})',
-                    isSelected: _selectedTabIndex == 1,
-                    key: const Key('bookmarks_tab_flash'),
-                    onTap: () => setState(() => _selectedTabIndex = 1),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _TabButton(
+                          label: 'Artists (${savedArtists.length})',
+                          isSelected: _selectedTabIndex == 0,
+                          key: const Key('bookmarks_tab_artists'),
+                          onTap: () => setState(() => _selectedTabIndex = 0),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _TabButton(
+                          label: 'Flash (${savedFlashItems.length})',
+                          isSelected: _selectedTabIndex == 1,
+                          key: const Key('bookmarks_tab_flash'),
+                          onTap: () => setState(() => _selectedTabIndex = 1),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -243,6 +253,8 @@ class _SavedBookmarksScreenContentState
               scrolledUnderElevation: 0,
               leading: IconButton(
                 key: const Key('saved_bookmarks_back_button'),
+                tooltip: 'Back',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: const Icon(
                   Icons.arrow_back_ios_new_rounded,
                   color: AppTheme.textPrimary,
@@ -383,23 +395,37 @@ class _TabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeInOut,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.gold : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            color: isSelected ? Colors.black : AppTheme.navInactive,
-            fontSize: 13,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          height: 48,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeInOut,
+              height: 36,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: isSelected ? AppTheme.gold : Colors.transparent,
+                borderRadius: BorderRadius.circular(AppRadius.radiusFull),
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.plusJakartaSans(
+                  color: isSelected ? Colors.black : AppTheme.navInactive,
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                ),
+              ),
+            ),
           ),
         ),
       ),
