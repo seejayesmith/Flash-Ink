@@ -147,10 +147,22 @@ void main() {
       expect(find.byKey(const Key('touch_up_settings_panel')), findsOneWidget);
 
       // Location
-      expect(find.text('STUDIO OR GUEST SPOT LOCATION'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Studio or Guest Spot Location'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Studio or Guest Spot Location'), findsOneWidget);
       expect(find.byKey(const Key('books_location_field')), findsOneWidget);
 
       // Save button
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('save_books_schedule_button')),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('save_books_schedule_button')), findsOneWidget);
       expect(find.text('Save Books Schedule'), findsOneWidget);
     });

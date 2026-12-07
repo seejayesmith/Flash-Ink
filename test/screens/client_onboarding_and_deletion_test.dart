@@ -100,8 +100,10 @@ void main() {
         expect(find.text('Add a username'), findsOneWidget);
         expect(find.byType(TextField), findsOneWidget);
 
-        // 2. Enter valid username and tap CONTINUE
+        // 2. Enter valid username, agree to terms, and tap CONTINUE
         await tester.enterText(find.byType(TextField), '@FlashClient');
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('client_terms_checkbox')));
         await tester.pump();
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();

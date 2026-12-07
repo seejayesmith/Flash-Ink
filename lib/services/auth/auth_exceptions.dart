@@ -114,9 +114,20 @@ Exception mapFirebaseAuthException(
       return Exception('This account has been disabled.');
     case 'user-not-found':
       return Exception('No account found with this email.');
-    case 'wrong-password':
+    case 'invalid-action-code':
+    case 'expired-action-code':
+      return Exception(
+        'This sign-in link has expired or has already been used. Please request a new link.',
+      );
+    case 'unauthorized-continue-uri':
+    case 'invalid-continue-uri':
+      return Exception(
+        'This sign-in link domain is not authorized in Firebase Console. Verify your Authorized Domains under Authentication > Settings.',
+      );
     case 'invalid-credential':
-      return Exception('Incorrect password or credentials.');
+      return Exception(
+        'Invalid or expired credentials. Please request a new link or code.',
+      );
     case 'email-already-in-use':
       return Exception('An account already exists for this email.');
     case 'operation-not-allowed':
@@ -127,14 +138,12 @@ Exception mapFirebaseAuthException(
         );
       } else if (provider == 'email') {
         return Exception(
-          'Email/Password sign-in is disabled in the Firebase Console. Enable "Email/Password" under Authentication > Sign-in method in Firebase Console.',
+          'Email link sign-in is disabled in the Firebase Console. Enable "Email/Password" and "Email link (passwordless sign-in)" under Authentication > Sign-in method in Firebase Console.',
         );
       }
       return Exception(
         'Anonymous authentication is disabled in the Firebase Console. Enable "Anonymous" under Authentication > Sign-in method in Firebase Console.',
       );
-    case 'weak-password':
-      return Exception('The password provided is too weak.');
     case 'credential-already-in-use':
       return Exception('This account is already linked to another user.');
     case 'network-request-failed':

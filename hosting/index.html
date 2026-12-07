@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flash.Ink — Open in App</title>
+    <style>
+      :root {
+        --bg: #121414;
+        --surface: #1e2020;
+        --border: #4d4530;
+        --gold: #eec200;
+        --text: #f9fafa;
+        --muted: #919696;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: radial-gradient(circle at top, #1f1c12 0%, var(--bg) 55%);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 440px;
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: 20px;
+        padding: 32px 24px;
+        text-align: center;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      }
+      .brand {
+        font-size: 32px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: var(--gold);
+        margin: 0 0 16px;
+      }
+      h1 {
+        font-size: 20px;
+        font-weight: 700;
+        margin: 0 0 12px;
+        line-height: 1.3;
+      }
+      p {
+        margin: 0 0 12px;
+        font-size: 14px;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+      .cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 48px;
+        margin-top: 16px;
+        padding: 12px 20px;
+        border-radius: 999px;
+        background: var(--gold);
+        color: #121414;
+        font-size: 15px;
+        font-weight: 700;
+        text-decoration: none;
+        letter-spacing: 0.2px;
+      }
+      .cta[hidden] {
+        display: none;
+      }
+      .hint {
+        margin-top: 20px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: rgba(238, 194, 0, 0.08);
+        border: 1px solid rgba(238, 194, 0, 0.28);
+        color: #d8dddd;
+        font-size: 13px;
+        line-height: 1.45;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="brand">Flash.Ink</div>
+      <h1>Complete sign-in in the Flash.Ink app</h1>
+      <p id="status-copy">
+        This sign-in link is designed to open directly inside the Flash.Ink
+        mobile app on iOS or Android.
+      </p>
+      <a id="open-app-btn" class="cta" href="#" hidden>
+        Open Flash.Ink to Sign In
+      </a>
+      <div class="hint" id="hint-copy">
+        Open this email link directly on the phone where Flash.Ink is
+        installed. If it opened in a browser, tap the link from your Mail app or
+        long-press the link and choose <strong>Open in &ldquo;Flash Ink&rdquo;</strong>.
+      </div>
+    </main>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var hasAuthLink =
+          params.has('oobCode') ||
+          params.get('mode') === 'signIn' ||
+          params.has('link');
+
+        if (!hasAuthLink) {
+          return;
+        }
+
+        var appDeepLink =
+          'flashapp://auth-link?link=' + encodeURIComponent(window.location.href);
+
+        var openBtn = document.getElementById('open-app-btn');
+        var statusCopy = document.getElementById('status-copy');
+        var hintCopy = document.getElementById('hint-copy');
+
+        if (openBtn) {
+          openBtn.href = appDeepLink;
+          openBtn.hidden = false;
+        }
+        if (statusCopy) {
+          statusCopy.textContent =
+            'Opening Flash.Ink to complete your sign-in. If the app does not open automatically, tap the button below.';
+        }
+        if (hintCopy) {
+          hintCopy.textContent =
+            'Your one-time sign-in token is ready. Tap "Open Flash.Ink to Sign In" to finish inside the app.';
+        }
+
+        if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '')) {
+          window.setTimeout(function () {
+            window.location.href = appDeepLink;
+          }, 150);
+        }
+      })();
+    </script>
+  </body>
+</html>

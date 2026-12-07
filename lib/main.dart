@@ -10,6 +10,7 @@ import 'theme/app_theme.dart';
 
 import 'firebase_options.dart';
 import 'screens/splash_screen.dart';
+import 'services/auth/email_link_coordinator.dart';
 import 'services/notification_service.dart';
 
 void main() async {
@@ -61,7 +62,7 @@ void main() async {
   runApp(const ProviderScope(child: MyApp()));
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   final Duration splashDelay;
 
   const MyApp({
@@ -70,12 +71,88 @@ class MyApp extends StatelessWidget {
   });
 
   @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    final isWidgetTest =
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    if (!isWidgetTest) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          EmailLinkCoordinator.instance.start(navigatorKey: _navigatorKey);
+        }
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final app = MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'Flash Ink',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme(),
-      home: SplashScreen(delay: splashDelay),
+      builder: (context, child) {
+        return Stack(
+          children: [
+            child ?? const SizedBox.shrink(),
+            ValueListenableBuilder<bool>(
+              valueListenable: EmailLinkCoordinator.instance.isHandlingLink,
+              builder: (context, isHandling, _) {
+                if (!isHandling) return const SizedBox.shrink();
+                return ColoredBox(
+                  color: Colors.black.withAlpha(185),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 20,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1E2020),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: const Color(0xFF4D4530),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: const Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircularProgressIndicator(
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Color(0xFFEEC200),
+                              ),
+                            ),
+                            SizedBox(height: 14),
+                            Text(
+                              'Signing you in...',
+                              style: TextStyle(
+                                color: Color(0xFFF9FAFA),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        );
+      },
+      home: SplashScreen(delay: widget.splashDelay),
     );
     final hasScope = context.findAncestorWidgetOfExactType<ProviderScope>() !=
             null ||

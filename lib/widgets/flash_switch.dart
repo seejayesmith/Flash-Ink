@@ -1,10 +1,14 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-/// Standardized toggle switch for Flash.Ink reflecting the iOS Cupertino design
-/// with a vibrant green active track ([AppTheme.switchActive], #34C759), dark charcoal
-/// inactive track ([AppTheme.switchInactive], #39393D), and a smooth white thumb.
+/// Platform-adaptive toggle switch for Flash.Ink.
+///
+/// Renders a native iOS [CupertinoSwitch] on Apple platforms (using iOS system
+/// green [AppTheme.switchActive] and charcoal [AppTheme.switchInactive]) and a
+/// standard Material 3 [Switch] styled by the active [ColorScheme] on Android
+/// and other platforms.
 class FlashSwitch extends StatelessWidget {
   /// Whether this switch is turned on or off.
   final bool value;
@@ -12,10 +16,14 @@ class FlashSwitch extends StatelessWidget {
   /// Called when the user toggles the switch.
   final ValueChanged<bool>? onChanged;
 
-  /// Optional active track color override; defaults to [AppTheme.switchActive].
+  /// Optional active track color override.
+  /// Defaults to [AppTheme.switchActive] on Apple platforms and the Material 3
+  /// theme's active track color on Android/other platforms.
   final Color? activeColor;
 
-  /// Optional inactive track color override; defaults to [AppTheme.switchInactive].
+  /// Optional inactive track color override.
+  /// Defaults to [AppTheme.switchInactive] on Apple platforms and the Material 3
+  /// theme's inactive track color on Android/other platforms.
   final Color? trackColor;
 
   /// Optional drag start behavior.
@@ -36,6 +44,27 @@ class FlashSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final platform = Theme.of(context).platform;
+    final isApple =
+        platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
+
+    final Widget nativeSwitch = isApple
+        ? CupertinoSwitch(
+            value: value,
+            onChanged: onChanged,
+            activeTrackColor: activeColor ?? AppTheme.switchActive,
+            inactiveTrackColor: trackColor ?? AppTheme.switchInactive,
+            dragStartBehavior: dragStartBehavior,
+          )
+        : Switch(
+            value: value,
+            onChanged: onChanged,
+            activeTrackColor: activeColor,
+            inactiveTrackColor: trackColor,
+            dragStartBehavior: dragStartBehavior,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          );
+
     return MergeSemantics(
       child: Semantics(
         label: semanticLabel,
@@ -52,13 +81,7 @@ class FlashSwitch extends StatelessWidget {
             child: Center(
               widthFactor: 1.0,
               heightFactor: 1.0,
-              child: CupertinoSwitch(
-                value: value,
-                onChanged: onChanged,
-                activeTrackColor: activeColor ?? AppTheme.switchActive,
-                inactiveTrackColor: trackColor ?? AppTheme.switchInactive,
-                dragStartBehavior: dragStartBehavior,
-              ),
+              child: nativeSwitch,
             ),
           ),
         ),

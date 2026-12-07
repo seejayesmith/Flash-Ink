@@ -10,9 +10,11 @@ import '../widgets/adaptive_glass_container.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/pinned_bottom_action_scaffold.dart';
+import '../widgets/reverse_slide_route.dart';
 import 'artist_onboarding/artist_info_screen.dart';
 import 'auth_routing.dart';
 import 'profile_setup_screen.dart';
+import 'role_selection_screen.dart';
 
 class EmailVerificationScreen extends StatefulWidget {
   final AuthService? authService;
@@ -155,10 +157,20 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
           // Sign out the unverified user and go back
           await _authService.signOut();
           if (context.mounted) {
-            Navigator.pop(context);
+            if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            } else {
+              Navigator.pushAndRemoveUntil(
+                context,
+                ReverseSlidePageRoute(
+                  builder: (_) => RoleSelectionScreen(authService: _authService),
+                ),
+                (route) => false,
+              );
+            }
           }
         },
-        onSkipPressed: _skipEmailVerification,
+        onSkipPressed: kEnableDevBypass ? _skipEmailVerification : null,
       ),
       background: Stack(
         children: [

@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:flash_ink/core/mock/mock_data_config.dart';
 import 'package:flash_ink/screens/role_selection_screen.dart';
 import 'package:flash_ink/screens/account_creation_screen.dart';
 import 'package:flash_ink/screens/profile_setup_screen.dart';
@@ -283,6 +284,9 @@ void main() {
     test(
       'StripeService: presentDepositPaymentSheet simulates gracefully in tests and handles non-acct destination IDs',
       () async {
+        MockDataConfig.debugOverride = true;
+        addTearDown(MockDataConfig.resetDebugOverride);
+
         final stripe = StripeService();
         final response = await stripe.presentDepositPaymentSheet(
           amountInDollars: 60,

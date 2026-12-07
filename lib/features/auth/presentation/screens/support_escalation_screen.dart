@@ -358,7 +358,7 @@ class _SupportEscalationScreenState
                     return null;
                   },
                   decoration: AppInputDecoration.underlined(
-                    hintText: 'Where can our concierge team reach you?',
+                    hintText: 'you@example.com',
                     prefixIcon: const Padding(
                       padding: EdgeInsets.only(right: 12),
                       child: Icon(

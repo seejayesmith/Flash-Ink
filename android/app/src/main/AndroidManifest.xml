@@ -12,7 +12,7 @@
             android:value="flash_ink_high_importance_channel" />
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyAMPnEDNfBY3i5RfEjcsMeJ6M6ScWt3OJ8" />
+            android:value="AIzaSyBV13mpZa7GEkqTEjG9o-erRZIuNhrWoKc" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -41,6 +41,21 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="flashapp" android:host="stripe-connect" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="flashapp" android:host="auth-link" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="flash-ink-app.firebaseapp.com" />
+            </intent-filter>
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

@@ -534,7 +534,7 @@ class _InlinePhoneVerificationTileState
               ),
               decoration: buildInlineVerificationInputDecoration(
                 counterText: '',
-                hintText: '••••••',
+                hintText: '123456',
               ),
               onSubmitted: (_) => _verifyOtp(),
             ),

@@ -100,8 +100,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Fill username to reach photo step
+        // Fill username and accept terms to reach photo step
         await tester.enterText(find.byType(TextField), '@rapid_skipper');
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('client_terms_checkbox')));
         await tester.pump();
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
@@ -185,8 +187,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Fill username
+        // Fill username and accept terms
         await tester.enterText(find.byType(TextField), '@onboarding_skipper');
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('client_terms_checkbox')));
         await tester.pump();
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();

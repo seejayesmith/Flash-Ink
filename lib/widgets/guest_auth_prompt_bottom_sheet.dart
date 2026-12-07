@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../features/auth/presentation/screens/account_recovery_hub_screen.dart';
+import '../services/auth/auth_formatters.dart';
+import '../services/auth/email_link_coordinator.dart';
 import '../services/auth_service.dart';
 import '../theme/app_buttons.dart';
 import '../theme/app_radius.dart';
@@ -110,30 +113,61 @@ class GuestAuthPromptBottomSheet extends StatefulWidget {
 }
 
 class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet> {
+  static const int _defaultResendCooldownSeconds = 60;
+
   late final AuthService _authService;
 
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
 
-  bool _isSignUp = true;
   bool _showEmailFields = false;
+  bool _linkSent = false;
+  String _sentEmail = '';
+  int _resendCooldown = 0;
+  Timer? _resendTimer;
   bool _isLoading = false;
   bool _isGoogleLoading = false;
   bool _isAppleLoading = false;
   String? _errorMessage;
+  StreamSubscription<bool>? _guestLinkSub;
 
   @override
   void initState() {
     super.initState();
     _authService = widget.authService ?? AuthService();
+    EmailLinkCoordinator.instance.registerGuestListener();
+    _guestLinkSub = EmailLinkCoordinator.instance.onGuestLinkCompleted.listen((completed) {
+      if (completed && mounted) {
+        Navigator.of(context).pop(true);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
+    EmailLinkCoordinator.instance.unregisterGuestListener();
+    _guestLinkSub?.cancel();
     _emailController.dispose();
-    _passwordController.dispose();
     super.dispose();
+  }
+
+  void _startResendCooldown() {
+    _resendTimer?.cancel();
+    setState(() => _resendCooldown = _defaultResendCooldownSeconds);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendCooldown <= 1) {
+        timer.cancel();
+        _resendTimer = null;
+        setState(() => _resendCooldown = 0);
+      } else {
+        setState(() => _resendCooldown -= 1);
+      }
+    });
   }
 
   Future<void> _handleOAuth(Future<dynamic> Function() oAuthCall, {bool isGoogle = false, bool isApple = false}) async {
@@ -167,6 +201,37 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
   }
 
   Future<void> _handleEmailAuth() async {
+    if (_linkSent) {
+      if (_resendCooldown > 0) return;
+      final targetEmail =
+          _sentEmail.isNotEmpty ? _sentEmail : _emailController.text.trim();
+      if (targetEmail.isEmpty) return;
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+      try {
+        await _authService.sendSignInLinkToEmail(
+          targetEmail,
+          intent: 'linkGuest',
+        );
+        if (mounted) {
+          _startResendCooldown();
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _errorMessage = e.toString().replaceAll('Exception: ', '');
+          });
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isLoading = false);
+        }
+      }
+      return;
+    }
+
     if (!_formKey.currentState!.validate()) return;
 
     setState(() {
@@ -176,16 +241,16 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
 
     try {
       final email = _emailController.text.trim();
-      final password = _passwordController.text;
-
-      if (_isSignUp) {
-        await _authService.linkWithEmailAndPassword(email, password);
-      } else {
-        await _authService.signInWithEmailAndPassword(email, password);
-      }
-
+      await _authService.sendSignInLinkToEmail(
+        email,
+        intent: 'linkGuest',
+      );
       if (mounted) {
-        Navigator.of(context).pop(true);
+        setState(() {
+          _linkSent = true;
+          _sentEmail = email;
+        });
+        _startResendCooldown();
       }
     } catch (e) {
       if (mounted) {
@@ -345,42 +410,100 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
                       });
                     },
                   )
-                else ...[
+                else if (!_linkSent) ...[
                   Form(
                     key: _formKey,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         AppUnderlinedTextField(
+                          key: const Key('guest_email_link_field'),
                           label: 'Email Address',
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
-                          hintText: 'Email address',
+                          hintText: 'you@example.com',
                           prefixIcon: Icons.email_outlined,
-                          validator: (v) =>
-                              (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
-                        ),
-                        AppGaps.gapMd,
-                        AppUnderlinedTextField(
-                          label: 'Password',
-                          controller: _passwordController,
-                          hintText: 'Password',
-                          prefixIcon: Icons.lock_outline_rounded,
-                          isPassword: true,
-                          validator: (v) =>
-                              (v == null || v.length < 6) ? 'Password must be at least 6 characters' : null,
+                          validator: (v) {
+                            final trimmed = v?.trim() ?? '';
+                            if (trimmed.isEmpty ||
+                                !AuthFormatters.recoveryEmailPattern
+                                    .hasMatch(trimmed)) {
+                              return 'Enter a valid email address';
+                            }
+                            return null;
+                          },
                         ),
                         AppGaps.gapMd,
                         AppButtons.primaryCTA(
-                          text: _isSignUp ? 'Create Account' : 'Sign In',
+                          key: const Key('guest_send_email_link_cta'),
+                          text: 'Send Sign-In Link',
                           isLoading: _isLoading && !_isGoogleLoading && !_isAppleLoading,
                           backgroundColor: const Color(0xFFEEC200),
                           foregroundColor: const Color(0xFF121414),
                           onPressed: _isLoading ? null : _handleEmailAuth,
                         ),
-                        AppGaps.gapSm,
+                      ],
+                    ),
+                  ),
+                ] else ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1E2020),
+                      borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+                      border: Border.all(
+                        color: const Color(0xFFEEC200).withAlpha(110),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.mark_email_read_outlined,
+                              color: Color(0xFFEEC200),
+                              size: 22,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Check your inbox',
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: const Color(0xFFF9FAFA),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        AppGaps.gapXs,
+                        Text(
+                          'We sent a sign-in link to $_sentEmail. Tap the link in your email to finish signing in.',
+                          style: GoogleFonts.plusJakartaSans(
+                            color: const Color(0xFF919696),
+                            fontSize: 13,
+                            height: 1.4,
+                          ),
+                        ),
+                        AppGaps.gapMd,
+                        AppButtons.primaryCTA(
+                          key: const Key('guest_resend_email_link_button'),
+                          text: _resendCooldown > 0
+                              ? 'Resend Link (${_resendCooldown}s)'
+                              : 'Resend Link',
+                          isLoading: _isLoading && !_isGoogleLoading && !_isAppleLoading,
+                          backgroundColor: const Color(0xFFEEC200),
+                          foregroundColor: const Color(0xFF121414),
+                          onPressed: (_isLoading || _resendCooldown > 0)
+                              ? null
+                              : _handleEmailAuth,
+                        ),
+                        AppGaps.gapXs,
                         Center(
                           child: TextButton(
+                            key: const Key('guest_change_email_button'),
                             style: TextButton.styleFrom(
                               minimumSize: const Size(48, 48),
                               tapTargetSize: MaterialTapTargetSize.padded,
@@ -388,15 +511,16 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
                             onPressed: _isLoading
                                 ? null
                                 : () {
+                                    _resendTimer?.cancel();
+                                    _resendTimer = null;
                                     setState(() {
-                                      _isSignUp = !_isSignUp;
+                                      _linkSent = false;
+                                      _resendCooldown = 0;
                                       _errorMessage = null;
                                     });
                                   },
                             child: Text(
-                              _isSignUp
-                                  ? 'Already have an account? Sign In'
-                                  : "Don't have an account? Create one",
+                              'Change Email',
                               style: GoogleFonts.plusJakartaSans(
                                 color: const Color(0xFFD8DDDD),
                                 fontSize: 12,

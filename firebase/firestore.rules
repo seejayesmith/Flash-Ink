@@ -30,13 +30,15 @@ service cloud.firestore {
     //     bootstrapping/updating their own guest profile with `isAnonymous == true`.
     //   - Privileged / server-authoritative fields forbidden on create and immutable on update:
     //     ['isArtist', 'claimsUpdatedAt', 'roles', 'free_bookings_remaining',
-    //      'freeBookingsRemaining', 'phoneVerified'] (plus 'uid' and 'createdAt' immutable on update).
+    //      'freeBookingsRemaining', 'phoneVerified', 'dateOfBirth', 'ageVerified',
+    //      'ageVerifiedAt', 'ageBlocked', 'ageBlockedAt'] (plus 'uid' and 'createdAt'
+    //     immutable on update).
     //   - Role self-escalation blocked: `role` may only be `'client'` if written by client.
     //   - Client delete denied (`allow delete: if false;`) — routed through `deleteUserAccount` CF.
     //
     // Collection: artists/{artistId}
     //   - Public read for marketplace discovery & guest browsing.
-    //   - PII keys forbidden on all writes: ['waitlistEntries', 'email', 'phoneNumber', 'studioAddress', 'entryCode'].
+    //   - PII keys forbidden on all writes: ['waitlistEntries', 'email', 'phoneNumber', 'studioAddress', 'entryCode', 'dateOfBirth'].
     //   - Create restricted to authenticated owner (`request.auth.uid == artistId`),
     //     explicitly requiring `isBooksOpen == false`, `profileCompleted == false`,
     //     `booksSchedule.isBooksOpen` absent/false, and forbidding server-authoritative fields:
@@ -57,7 +59,7 @@ service cloud.firestore {
     //   - Public read for slot discovery.
     //   - Create/Update restricted to authenticated owner (`request.auth.uid == artistId`,
     //     `artistId == artistId`), forbidding PII keys ['waitlistEntries', 'email', 'phoneNumber',
-    //     'studioAddress', 'entryCode'] and gating `isBooksOpen == true` on
+    //     'studioAddress', 'entryCode', 'dateOfBirth'] and gating `isBooksOpen == true` on
     //     `/artists/{artistId}.stripePayoutsReady == true`.
     //   - Delete restricted to authenticated owner.
     //
@@ -180,7 +182,8 @@ service cloud.firestore {
         'email',
         'phoneNumber',
         'studioAddress',
-        'entryCode'
+        'entryCode',
+        'dateOfBirth'
       ]);
     }
 
@@ -503,7 +506,12 @@ service cloud.firestore {
           'roles',
           'free_bookings_remaining',
           'freeBookingsRemaining',
-          'phoneVerified'
+          'phoneVerified',
+          'dateOfBirth',
+          'ageVerified',
+          'ageVerifiedAt',
+          'ageBlocked',
+          'ageBlockedAt'
         ]);
       allow update: if isUserWriteOwner(userId)
         && isValidUserDoc(userId, request.resource.data)
@@ -515,7 +523,12 @@ service cloud.firestore {
           'roles',
           'free_bookings_remaining',
           'freeBookingsRemaining',
-          'phoneVerified'
+          'phoneVerified',
+          'dateOfBirth',
+          'ageVerified',
+          'ageVerifiedAt',
+          'ageBlocked',
+          'ageBlockedAt'
         ])
         && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])

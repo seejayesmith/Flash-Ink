@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../services/google_places_service.dart';
+
 /// Renders either a bundled asset image or a remote network image
 /// with uniform disk caching, loading, and error fallback behaviors.
 class FlashImage extends StatelessWidget {
@@ -41,10 +43,11 @@ class FlashImage extends StatelessWidget {
 
     if (uri.host == 'maps.googleapis.com' &&
         uri.path == '/maps/api/place/photo') {
-      final ref = (uri.queryParameters['photo_reference'] ??
-              uri.queryParameters['photoreference'] ??
-              '')
-          .trim();
+      final ref =
+          (uri.queryParameters['photo_reference'] ??
+                  uri.queryParameters['photoreference'] ??
+                  '')
+              .trim();
       if (ref.isNotEmpty) {
         return 'places_photo_legacy:$ref';
       }
@@ -59,15 +62,22 @@ class FlashImage extends StatelessWidget {
       return _buildErrorPlaceholder();
     }
 
-    final targetCacheWidth =
-        (width != null && width!.isFinite) ? (width! * 2.5).round().clamp(200, 1200) : 800;
+    final targetCacheWidth = (width != null && width!.isFinite)
+        ? (width! * 2.5).round().clamp(200, 1200)
+        : 800;
 
     if (_isNetwork) {
-      final isWidgetTest =
-          WidgetsBinding.instance.runtimeType.toString().contains('Test');
+      final placesHeaders =
+          GooglePlacesService.isGooglePlacesPhotoUrl(urlOrPath)
+          ? GooglePlacesService.platformRestrictionHeaders()
+          : null;
+      final isWidgetTest = WidgetsBinding.instance.runtimeType
+          .toString()
+          .contains('Test');
       if (isWidgetTest) {
         return Image.network(
           urlOrPath,
+          headers: placesHeaders,
           fit: fit,
           width: width,
           height: height,
@@ -86,6 +96,7 @@ class FlashImage extends StatelessWidget {
 
       return CachedNetworkImage(
         imageUrl: urlOrPath,
+        httpHeaders: placesHeaders,
         cacheKey: computeCacheKey(urlOrPath),
         fit: fit,
         width: width,
@@ -134,18 +145,11 @@ class FlashImage extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF2A2D2D),
-            Color(0xFF1E2020),
-          ],
+          colors: [Color(0xFF2A2D2D), Color(0xFF1E2020)],
         ),
       ),
       child: const Center(
-        child: Icon(
-          Icons.draw_outlined,
-          color: Color(0xFF4D5252),
-          size: 26,
-        ),
+        child: Icon(Icons.draw_outlined, color: Color(0xFF4D5252), size: 26),
       ),
     );
   }

@@ -8,5 +8,9 @@
 	<array>
 		<string>Default</string>
 	</array>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:flash-ink-app.firebaseapp.com</string>
+	</array>
 </dict>
 </plist>

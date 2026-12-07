@@ -399,6 +399,10 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
+      // Clear seeded mock appointments/holds so slot generation is deterministic on any date
+      ArtistDashboardRepository.calendarAppointments.clear();
+      ArtistDashboardRepository.customHolds = [];
+
       // Customize artist working hours: 10:00 AM to 5:00 PM, hourly grid
       ArtistDashboardRepository.updateBooksSchedule(
         ArtistDashboardRepository.booksSchedule.copyWith(
@@ -406,6 +410,7 @@ void main() {
           endTime: const TimeOfDay(hour: 17, minute: 0),
           slotDurationMinutes: 120,
           bufferDurationMinutes: 60,
+          minLeadTimeHours: 0,
         ),
         artistId: testArtist.id,
       );

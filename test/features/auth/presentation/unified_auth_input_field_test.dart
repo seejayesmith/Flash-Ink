@@ -11,6 +11,21 @@ import 'package:firebase_auth/firebase_auth.dart';
 class _FakeUnifiedAuthService extends AuthService {
   int verifyPhoneCalls = 0;
   String? lastPhoneNumber;
+  int sendEmailLinkCalls = 0;
+  String? lastEmail;
+  String? lastRole;
+
+  @override
+  Future<void> sendSignInLinkToEmail(
+    String email, {
+    String? role,
+    String intent = 'signIn',
+    ActionCodeSettings? actionCodeSettings,
+  }) async {
+    sendEmailLinkCalls++;
+    lastEmail = email;
+    lastRole = role;
+  }
 
   @override
   Future<void> verifyPhoneNumber({
@@ -62,7 +77,7 @@ void main() {
 
   group('AccountCreationScreen Unified Input Widget Tests (Artist & Client)', () {
     testWidgets(
-      'Email starting with a phone number (5551234567@gmail.com) routes to EmailAuthScreen with email pre-filled and has no leading @ icon',
+      'Email starting with a phone number (5551234567@gmail.com) dispatches email sign-in link and routes to EmailAuthScreen in Check Your Inbox state',
       (WidgetTester tester) async {
         final fakeAuth = _FakeUnifiedAuthService();
 
@@ -92,13 +107,17 @@ void main() {
         final fieldWidget = tester.widget<TextFormField>(inputFinder);
         expect(fieldWidget.controller?.text, '5551234567@gmail.com');
 
-        // 3. Tap CONTINUE -> routes to EmailAuthScreen with email prefilled, does NOT call verifyPhoneNumber
+        // 3. Tap CONTINUE -> sends passwordless email link and routes to EmailAuthScreen
         await tester.tap(find.byKey(const Key('unified_auth_continue_button')));
         await tester.pumpAndSettle();
 
         expect(fakeAuth.verifyPhoneCalls, 0);
+        expect(fakeAuth.sendEmailLinkCalls, 1);
+        expect(fakeAuth.lastEmail, '5551234567@gmail.com');
+        expect(fakeAuth.lastRole, 'artist');
         expect(find.byType(EmailAuthScreen), findsOneWidget);
-        expect(find.text('5551234567@gmail.com'), findsOneWidget);
+        expect(find.text('Check Your Inbox'), findsOneWidget);
+        expect(find.textContaining('5551234567@gmail.com'), findsOneWidget);
       },
     );
 

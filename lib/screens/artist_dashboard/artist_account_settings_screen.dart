@@ -84,7 +84,7 @@ class _ArtistAccountSettingsScreenState extends State<ArtistAccountSettingsScree
             ),
           ),
           content: Text(
-            'Are you sure you want to delete your account? This action cannot be undone.',
+            'Are you sure you want to delete your account? This will permanently delete both your Artist and Client profiles and cannot be undone.',
             key: const Key('delete_account_modal_message'),
             textAlign: TextAlign.center,
             style: GoogleFonts.plusJakartaSans(
@@ -227,7 +227,7 @@ class _ArtistAccountSettingsScreenState extends State<ArtistAccountSettingsScree
     invalidateUserSessionFromContext(context);
     FlashSnackBar.showSuccess(
       context,
-      'Account deleted. A confirmation email has been sent.',
+      'Your account has been permanently deleted.',
       duration: const Duration(seconds: 4),
     );
 

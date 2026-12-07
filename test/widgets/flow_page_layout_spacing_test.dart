@@ -70,7 +70,7 @@ void main() {
 
       expect(find.byType(FlowPageLayout), findsOneWidget);
       expect(find.text('Artist Profile'), findsOneWidget);
-      expect(find.text('Enter your artist name and contact number to get set up.'), findsOneWidget);
+      expect(find.text('Enter your artist name and an optional phone number to get set up'), findsOneWidget);
 
       final flowLayout = tester.widget<FlowPageLayout>(find.byType(FlowPageLayout));
       expect(flowLayout.title, equals('Artist Profile'));

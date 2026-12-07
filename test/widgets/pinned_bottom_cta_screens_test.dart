@@ -84,7 +84,7 @@ void main() {
       final scrollFinder = find.byType(SingleChildScrollView);
       expect(scrollFinder, findsOneWidget);
 
-      final ctaFinder = find.widgetWithText(ElevatedButton, 'Create Account');
+      final ctaFinder = find.widgetWithText(ElevatedButton, 'Send Sign-In Link');
       expect(ctaFinder, findsOneWidget);
       expect(find.descendant(of: scrollFinder, matching: ctaFinder), findsNothing);
     });

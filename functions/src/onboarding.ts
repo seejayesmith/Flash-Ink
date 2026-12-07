@@ -187,3 +187,139 @@ export const completeArtistOnboarding = onCall(async (request) => {
     role: 'artist',
   };
 });
+
+/**
+ * Callable Cloud Function: Server-Authoritative 18+ Date of Birth Verification
+ *
+ * Validates an ISO `YYYY-MM-DD` date of birth against server UTC time, persists
+ * immutable age verification status (`ageVerified` / `ageBlocked`) onto
+ * `users/{uid}`, and prevents already-blocked accounts from bypassing the gate.
+ */
+export const verifyDateOfBirth = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError(
+      'unauthenticated',
+      'You must be signed in to verify your date of birth.'
+    );
+  }
+
+  const provider = request.auth.token?.firebase?.sign_in_provider;
+  if (provider === 'anonymous') {
+    throw new HttpsError(
+      'permission-denied',
+      'Guest sessions do not require account age verification.'
+    );
+  }
+
+  const uid = request.auth.uid;
+  const userRef = db.collection('users').doc(uid);
+  const existingSnap = await userRef.get();
+  const existingData = existingSnap.data();
+
+  // 1. Already flagged as underage: permanently deny without overwriting.
+  if (existingData?.ageBlocked === true) {
+    return {
+      ageVerified: false,
+      ageBlocked: true,
+      message:
+        'This account is restricted because it does not meet the 18+ age requirement.',
+    };
+  }
+
+  // 2. Already verified as 18+: date of birth is immutable once verified.
+  if (
+    existingData?.ageVerified === true &&
+    typeof existingData?.dateOfBirth === 'string' &&
+    existingData.dateOfBirth.length > 0
+  ) {
+    return {
+      ageVerified: true,
+      ageBlocked: false,
+      dateOfBirth: existingData.dateOfBirth,
+    };
+  }
+
+  const rawDob = String(request.data?.dateOfBirth || '').trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDob);
+  if (!match) {
+    throw new HttpsError(
+      'invalid-argument',
+      'Date of birth must be formatted as YYYY-MM-DD.'
+    );
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  // Verify real calendar date without JS Date rollover (e.g. Feb 30 -> Mar 2).
+  const candidateUtc = new Date(Date.UTC(year, month - 1, day));
+  if (
+    candidateUtc.getUTCFullYear() !== year ||
+    candidateUtc.getUTCMonth() !== month - 1 ||
+    candidateUtc.getUTCDate() !== day
+  ) {
+    throw new HttpsError(
+      'invalid-argument',
+      'That calendar date does not exist.'
+    );
+  }
+
+  const now = new Date();
+  const nowYear = now.getUTCFullYear();
+  const nowMonth = now.getUTCMonth() + 1;
+  const nowDay = now.getUTCDate();
+
+  if (
+    year > nowYear ||
+    (year === nowYear && month > nowMonth) ||
+    (year === nowYear && month === nowMonth && day > nowDay)
+  ) {
+    throw new HttpsError(
+      'invalid-argument',
+      'Date of birth cannot be in the future.'
+    );
+  }
+
+  let age = nowYear - year;
+  const hasHadBirthdayThisYear =
+    nowMonth > month || (nowMonth === month && nowDay >= day);
+  if (!hasHadBirthdayThisYear) {
+    age -= 1;
+  }
+
+  if (age > 120) {
+    throw new HttpsError('invalid-argument', 'Enter a valid birth year.');
+  }
+
+  const isAdult = age >= 18;
+
+  await userRef.set(
+    {
+      uid,
+      dateOfBirth: rawDob,
+      ageVerified: isAdult,
+      ageBlocked: !isAdult,
+      ...(isAdult
+        ? { ageVerifiedAt: admin.firestore.FieldValue.serverTimestamp() }
+        : { ageBlockedAt: admin.firestore.FieldValue.serverTimestamp() }),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    },
+    { merge: true }
+  );
+
+  if (!isAdult) {
+    return {
+      ageVerified: false,
+      ageBlocked: true,
+      dateOfBirth: rawDob,
+      message: 'You must be 18 or older to use Flash.Ink.',
+    };
+  }
+
+  return {
+    ageVerified: true,
+    ageBlocked: false,
+    dateOfBirth: rawDob,
+  };
+});

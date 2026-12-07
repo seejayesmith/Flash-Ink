@@ -235,6 +235,9 @@ void main() {
       );
       await tester.pump();
 
+      await tester.tap(find.byKey(const Key('client_terms_checkbox')));
+      await tester.pump();
+
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 

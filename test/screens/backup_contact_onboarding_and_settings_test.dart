@@ -18,6 +18,7 @@ import 'package:flash_ink/screens/client_backup_contact_screen.dart';
 import 'package:flash_ink/screens/profile_setup_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/services/auth/auth_exceptions.dart';
+import 'package:flash_ink/services/auth/email_link_coordinator.dart';
 import 'package:flash_ink/widgets/inline_email_verification_tile.dart';
 import 'package:flash_ink/widgets/reauthentication_bottom_sheet.dart';
 import 'package:flutter/material.dart';
@@ -92,7 +93,8 @@ class _FakeBackupAuthService extends AuthService {
       linkWithPhoneCalls = [];
   int signInWithPhoneCallCount = 0;
   int updatePhoneStatusCallCount = 0;
-  int reauthPasswordCallCount = 0;
+  int sendReauthEmailLinkCount = 0;
+  int reauthEmailLinkCallCount = 0;
 
   _FakeBackupAuthService({required this.testUser});
 
@@ -189,8 +191,18 @@ class _FakeBackupAuthService extends AuthService {
   }
 
   @override
-  Future<UserCredential?> reauthenticateWithPassword(String password) async {
-    reauthPasswordCallCount++;
+  Future<void> sendReauthEmailLink({
+    ActionCodeSettings? actionCodeSettings,
+  }) async {
+    sendReauthEmailLinkCount++;
+  }
+
+  @override
+  Future<UserCredential?> reauthenticateWithEmailLink({
+    required String email,
+    required String emailLink,
+  }) async {
+    reauthEmailLinkCallCount++;
     return null;
   }
 }
@@ -246,6 +258,8 @@ void main() {
 
         await tester.enterText(find.byType(TextField).first, '@collector');
         await tester.pump();
+        await tester.tap(find.byKey(const Key('client_terms_checkbox')));
+        await tester.pump();
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
 
@@ -280,6 +294,8 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.enterText(find.byType(TextField).first, '@collector');
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('client_terms_checkbox')));
         await tester.pump();
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
@@ -797,15 +813,23 @@ void main() {
           findsNothing,
         );
 
-        await tester.enterText(
-          find.byKey(const Key('reauth_password_field')),
-          'secret123',
+        addTearDown(() async {
+          await EmailLinkCoordinator.instance.resetForTest();
+        });
+
+        await tester.tap(
+          find.byKey(const Key('reauth_send_email_link_button')),
         );
-        await tester.tap(find.byKey(const Key('reauth_confirm_button')));
+        await tester.pumpAndSettle();
+
+        EmailLinkCoordinator.instance.emitTestReauthLink(
+          'https://flash-ink-app.firebaseapp.com/__/auth/links?oobCode=email_update',
+        );
         await tester.pumpAndSettle();
 
         // Reauthentication succeeds and retries sendBackupEmailVerification
-        expect(fakeAuth.reauthPasswordCallCount, 1);
+        expect(fakeAuth.sendReauthEmailLinkCount, 1);
+        expect(fakeAuth.reauthEmailLinkCallCount, 1);
         expect(
           fakeAuth.sendBackupEmailCalls,
           ['new.verified@flash.ink', 'new.verified@flash.ink'],

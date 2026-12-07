@@ -526,7 +526,16 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
     }
   }
 
+  bool get _isGuestSession {
+    try {
+      return _authService.currentUser?.isAnonymous == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _handleDeleteAccount() async {
+    if (_isDeleting) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -549,7 +558,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
           ),
           content: Text(
             _hasArtistProfile
-                ? 'Are you sure you want to delete your account? This will permanently delete both your Client and Artist profiles tied to this phone number. This action cannot be undone.'
+                ? 'Are you sure you want to delete your account? This will permanently delete both your Client and Artist profiles associated with this account. This action cannot be undone.'
                 : 'Are you sure you want to delete your account? This action cannot be undone.',
             key: const Key('delete_account_modal_message'),
             textAlign: TextAlign.center,
@@ -637,7 +646,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
     invalidateUserSessionFromContext(context);
     FlashSnackBar.showSuccess(
       context,
-      'Account deleted. A confirmation email has been sent.',
+      'Your account has been permanently deleted.',
       duration: const Duration(seconds: 4),
     );
 
@@ -1015,9 +1024,10 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
             // Account Actions: Sign Out & Delete Account
             _buildSignOutButton(),
 
-            const SizedBox(height: 12),
-
-            _buildDeleteAccountButton(),
+            if (!_isGuestSession) ...[
+              const SizedBox(height: 12),
+              _buildDeleteAccountButton(),
+            ],
 
             const SizedBox(height: 24),
 
@@ -1040,22 +1050,10 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
     );
   }
 
-  /// Profile Hero Card with avatar, gold accent border, user stats, and identity badge
+  /// Open Profile Header with avatar, user identity, inline verified label, and hairline-framed stats
   Widget _buildProfileHeroCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppTheme.cardBackground,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.goldBorder, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(60),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
       child: Column(
         children: [
           Row(
@@ -1183,9 +1181,9 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 8),
 
-              // Username, Email, and Badges
+              // Username, Email, and Inline Verified Status
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1195,52 +1193,45 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                       key: const Key('account_username'),
                       style: GoogleFonts.plusJakartaSans(
                         color: AppTheme.textPrimary,
-                        fontSize: 20,
+                        fontSize: 22,
                         fontWeight: FontWeight.bold,
+                        letterSpacing: -0.3,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
                       _email,
                       key: const Key('account_email'),
                       style: GoogleFonts.plusJakartaSans(
-                        color: const Color(0xFF919696),
-                        fontSize: 12,
+                        color: AppTheme.navInactive,
+                        fontSize: 13,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppTheme.goldBadgeBackground,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppTheme.goldBadgeBorder, width: 0.8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const TattooMachineIcon(
-                            size: 13,
-                            color: AppTheme.gold,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                'COLLECTOR • VERIFIED',
-                                maxLines: 1,
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: AppTheme.gold,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.6,
-                                ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const TattooMachineIcon(
+                          size: 13,
+                          color: AppTheme.gold,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'COLLECTOR • VERIFIED',
+                              maxLines: 1,
+                              style: GoogleFonts.plusJakartaSans(
+                                color: AppTheme.gold,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.7,
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -1248,29 +1239,33 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
             ],
           ),
 
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
           const Divider(color: AppTheme.darkBorder, height: 1),
-          const SizedBox(height: 14),
 
-          // Stat counters
-          Row(
-            children: [
-              Expanded(
-                child: _buildStatPillar(
-                  '${ClientAppointment.activeUpcoming.length}',
-                  'Upcoming Bookings',
+          // Stat counters framed by top and bottom hairline dividers
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildStatPillar(
+                    '${ClientAppointment.activeUpcoming.length}',
+                    'Upcoming Bookings',
+                  ),
                 ),
-              ),
-              Container(width: 1, height: 26, color: AppTheme.statDivider),
-              Expanded(
-                child: _buildStatPillar('${_readSavedFlashCount()}', 'Saved Pieces'),
-              ),
-              Container(width: 1, height: 26, color: AppTheme.statDivider),
-              Expanded(
-                child: _buildStatPillar('${_aesthetics.length}', 'Aesthetics'),
-              ),
-            ],
+                Container(width: 1, height: 26, color: AppTheme.statDivider),
+                Expanded(
+                  child: _buildStatPillar('${_readSavedFlashCount()}', 'Saved Pieces'),
+                ),
+                Container(width: 1, height: 26, color: AppTheme.statDivider),
+                Expanded(
+                  child: _buildStatPillar('${_aesthetics.length}', 'Aesthetics'),
+                ),
+              ],
+            ),
           ),
+
+          const Divider(color: AppTheme.darkBorder, height: 1),
         ],
       ),
     );
@@ -1297,6 +1292,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
               color: AppTheme.textPrimary,
               fontSize: 17,
               fontWeight: FontWeight.bold,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(height: 2),

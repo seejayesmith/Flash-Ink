@@ -200,12 +200,11 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(dialogContext);
-                Navigator.pushAndRemoveUntil(
+                Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (_) => const AestheticsSelectionScreen(isGuest: true),
                   ),
-                  (route) => false,
                 );
               },
               style: ElevatedButton.styleFrom(
@@ -240,13 +239,13 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
       }
 
       if (mounted) {
-        // Path B: Destructive routing directly to Style Preferences (Aesthetics)
-        Navigator.pushAndRemoveUntil(
+        // Keep AccountCreationScreen on the stack so tapping Back returns with a reverse pop animation;
+        // completing or skipping AestheticsSelectionScreen still clears the auth stack to MainFeedScreen.
+        Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => const AestheticsSelectionScreen(isGuest: true),
           ),
-          (route) => false,
         );
       }
     } catch (e) {
@@ -265,15 +264,18 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
     }
   }
 
-  void _navigateToEmailAuth({bool isSignUp = true, String? initialEmail}) {
+  void _navigateToEmailAuth({
+    String? initialEmail,
+    bool linkAlreadySent = false,
+  }) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => EmailAuthScreen(
           role: widget.role,
           authService: _authService,
-          initialIsSignUp: isSignUp,
           initialEmail: initialEmail,
+          linkAlreadySent: linkAlreadySent,
         ),
       ),
     );
@@ -287,8 +289,40 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
     final inputType = detectAuthInputType(rawInput);
 
     if (inputType == AuthInputType.email) {
-      setState(() => _errorMessage = null);
-      _navigateToEmailAuth(initialEmail: rawInput);
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+      try {
+        await _authService.sendSignInLinkToEmail(
+          rawInput,
+          role: widget.role,
+        );
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        _navigateToEmailAuth(
+          initialEmail: rawInput,
+          linkAlreadySent: true,
+        );
+      } catch (e) {
+        final errorMsg = e.toString().replaceAll('Exception: ', '');
+        if (mounted) {
+          if (errorMsg.contains('too-many-requests') ||
+              errorMsg.contains('Too many attempts')) {
+            setState(() => _isLoading = false);
+            Navigator.push(
+              context,
+              FadePageRoute(builder: (_) => const AuthLockoutScreen()),
+            );
+            return;
+          }
+          setState(() {
+            _isLoading = false;
+            _errorMessage = errorMsg;
+          });
+          _showErrorSnackBar(errorMsg);
+        }
+      }
       return;
     }
 
@@ -423,7 +457,7 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
       resizeToAvoidBottomInset: false,
       backgroundColor: const Color(0xFF121414),
       appBar: FlashGlassAppBar(
-        onSkipPressed: _isLoading ? null : _handleSkip,
+        onSkipPressed: (!kEnableDevBypass || _isLoading) ? null : _handleSkip,
         skipButtonKey: const Key('skip_account_creation_button'),
       ),
       body: Stack(

@@ -112,6 +112,8 @@ void main() {
           'role': 'client',
           'profileCompleted': true,
           'aesthetics': ['traditional', 'blackwork'],
+          'dateOfBirth': '1995-06-15',
+          'ageVerified': true,
         });
 
         final fakeAuth = _DualRoleFakeAuthService(user: mockUser);
@@ -163,6 +165,8 @@ void main() {
           'isArtist': true,
           'profileCompleted': true,
           'aesthetics': ['fineline'],
+          'dateOfBirth': '1993-04-20',
+          'ageVerified': true,
         });
         await fakeDb.collection('artists').doc(mockUser.uid).set({
           'id': mockUser.uid,
@@ -219,6 +223,8 @@ void main() {
           'role': 'client',
           'isArtist': true,
           'profileCompleted': true,
+          'dateOfBirth': '1993-04-20',
+          'ageVerified': true,
         });
         await fakeDb.collection('artists').doc(mockUser.uid).set({
           'id': mockUser.uid,
@@ -269,6 +275,8 @@ void main() {
           'username': 'dualcollector',
           'isArtist': true,
           'profileCompleted': true,
+          'dateOfBirth': '1993-04-20',
+          'ageVerified': true,
         });
         await fakeDb.collection('artists').doc(mockUser.uid).set({
           'id': mockUser.uid,
@@ -314,6 +322,8 @@ void main() {
           'username': 'dualartist',
           'isArtist': true,
           'profileCompleted': true,
+          'dateOfBirth': '1993-04-20',
+          'ageVerified': true,
         });
 
         final fakeAuth = _DualRoleFakeAuthService(

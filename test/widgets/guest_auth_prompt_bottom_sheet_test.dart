@@ -1,8 +1,27 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/services/auth/dev_mock_user.dart';
 import 'package:flash_ink/widgets/guest_auth_prompt_bottom_sheet.dart';
+
+class _FakeGuestAuthService extends AuthService {
+  int sendEmailLinkCalls = 0;
+  String? lastEmail;
+  String? lastIntent;
+
+  @override
+  Future<void> sendSignInLinkToEmail(
+    String email, {
+    String? role,
+    String intent = 'signIn',
+    ActionCodeSettings? actionCodeSettings,
+  }) async {
+    sendEmailLinkCalls++;
+    lastEmail = email;
+    lastIntent = intent;
+  }
+}
 
 void main() {
   group('GuestAuthPromptBottomSheet Tests', () {
@@ -80,12 +99,15 @@ void main() {
       );
     });
 
-    testWidgets('Tapping Continue with Email reveals email & password input form', (tester) async {
+    testWidgets('Tapping Continue with Email reveals email-only link form and sends sign-in link', (tester) async {
+      final fakeAuth = _FakeGuestAuthService();
+
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
           home: Scaffold(
             body: GuestAuthPromptBottomSheet(
               actionType: AuthActionPromptType.favoriteArtist,
+              authService: fakeAuth,
             ),
           ),
         ),
@@ -96,16 +118,22 @@ void main() {
       await tester.tap(find.text('Continue with Email'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(TextFormField), findsNWidgets(2));
-      expect(find.text('Create Account'), findsOneWidget);
-      expect(find.text('Already have an account? Sign In'), findsOneWidget);
+      expect(find.byType(TextFormField), findsOneWidget);
+      expect(find.text('Send Sign-In Link'), findsOneWidget);
 
-      // Toggle to Sign In
-      await tester.tap(find.text('Already have an account? Sign In'));
+      await tester.enterText(
+        find.byKey(const Key('guest_email_link_field')),
+        'guest@example.com',
+      );
+      await tester.tap(find.byKey(const Key('guest_send_email_link_cta')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Sign In'), findsOneWidget);
-      expect(find.text("Don't have an account? Create one"), findsOneWidget);
+      expect(fakeAuth.sendEmailLinkCalls, 1);
+      expect(fakeAuth.lastEmail, 'guest@example.com');
+      expect(fakeAuth.lastIntent, 'linkGuest');
+      expect(find.text('Check your inbox'), findsOneWidget);
+      expect(find.byKey(const Key('guest_resend_email_link_button')), findsOneWidget);
+      expect(find.textContaining('Resend Link'), findsOneWidget);
     });
 
     testWidgets('Tapping Maybe Later pops bottom sheet with false', (tester) async {

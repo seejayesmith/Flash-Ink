@@ -1,14 +1,37 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/widgets/reauthentication_bottom_sheet.dart';
 
-class _FakeAuthService extends AuthService {
+class _PhoneTestUser extends Fake implements User {
   @override
-  List<String> get currentUserProviders => ['password'];
+  String get uid => 'phone_kbd_user';
+
+  @override
+  String? get phoneNumber => '+15550192834';
+}
+
+class _FakeAuthService extends AuthService {
+  final _PhoneTestUser _user = _PhoneTestUser();
+
+  @override
+  User? get currentUser => _user;
+
+  @override
+  List<String> get currentUserProviders => ['phone'];
 
   @override
   bool get isGuest => false;
+
+  @override
+  Future<void> sendPhoneReauthCode({
+    required void Function(String verificationId, int? resendToken) onCodeSent,
+    required void Function(Exception error) onVerificationFailed,
+    void Function(PhoneAuthCredential credential)? onVerificationCompleted,
+  }) async {
+    onCodeSent('vid_kbd_test', null);
+  }
 }
 
 void main() {
@@ -59,9 +82,13 @@ void main() {
       await tester.tap(find.text('Open Sheet'));
       await tester.pumpAndSettle();
 
+      // Send verification code so the SMS code text field is displayed
+      await tester.tap(find.byKey(const Key('reauth_send_code_button')));
+      await tester.pumpAndSettle();
+
       // Verify the sheet content is present
       expect(find.text('Security Verification'), findsOneWidget);
-      expect(find.byKey(const Key('reauth_password_field')), findsOneWidget);
+      expect(find.byKey(const Key('reauth_sms_code_field')), findsOneWidget);
 
       // Verify hairline divider and keyboard spacer are rendered
       expect(find.byKey(const Key('sheet_keyboard_hairline_divider')), findsOneWidget);

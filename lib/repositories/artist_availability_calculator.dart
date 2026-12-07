@@ -613,8 +613,10 @@ class ArtistAvailabilityCalculator {
     required BookingMode bookingMode,
     required BookDrop? currentBookDrop,
     required bool isPaused,
+    DateTime? now,
   }) {
     if (isPaused) return 0;
+    final effectiveNow = now ?? DateTime.now();
 
     if (bookingMode == BookingMode.drops) {
       if (!_isDateInActiveDrop(date, currentBookDrop)) return 0;
@@ -628,13 +630,14 @@ class ArtistAvailabilityCalculator {
             customHolds: customHolds,
             mode: bookingMode,
             isPaused: isPaused,
+            now: effectiveNow,
           )) {
         return 0;
       }
     }
 
     final holds = customHolds.where((h) =>
-        !h.isExpired &&
+        effectiveNow.isBefore(h.expiresAt) &&
         h.date.year == date.year &&
         h.date.month == date.month &&
         h.date.day == date.day);
@@ -667,7 +670,9 @@ class ArtistAvailabilityCalculator {
     required BookingMode bookingMode,
     required BookDrop? currentBookDrop,
     required bool isPaused,
+    DateTime? now,
   }) {
+    final effectiveNow = now ?? DateTime.now();
     if (bookingMode == BookingMode.drops) {
       if (isPaused || !_isDateInActiveDrop(date, currentBookDrop)) {
         return DayCapacityStatus.closed;
@@ -686,6 +691,7 @@ class ArtistAvailabilityCalculator {
             customHolds: customHolds,
             mode: bookingMode,
             isPaused: isPaused,
+            now: effectiveNow,
           )) {
         return DayCapacityStatus.closed;
       }
@@ -700,6 +706,7 @@ class ArtistAvailabilityCalculator {
       bookingMode: bookingMode,
       currentBookDrop: currentBookDrop,
       isPaused: isPaused,
+      now: effectiveNow,
     );
     final totalDayMinutes =
         (schedule.endTime.hour * 60 + schedule.endTime.minute) -

@@ -151,7 +151,7 @@ class _UnifiedAuthInputFieldState extends State<UnifiedAuthInputField> {
           onFieldSubmitted: widget.onFieldSubmitted,
           onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
           decoration: AppInputDecoration.underlined(
-            hintText: 'Email or mobile number',
+            hintText: 'you@example.com or (555) 000-0000',
             suffixIcon: widget.controller.text.isNotEmpty && widget.enabled
                 ? IconButton(
                     key: const Key('unified_auth_clear_button'),

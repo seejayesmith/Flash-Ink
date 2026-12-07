@@ -8,6 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:flash_ink/screens/client_account_screen.dart';
 import 'package:flash_ink/screens/splash_screen.dart';
+import 'package:flash_ink/services/auth/email_link_coordinator.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/services/auth/auth_exceptions.dart';
 import 'package:flash_ink/widgets/reauthentication_bottom_sheet.dart';
@@ -53,9 +54,12 @@ class FakeUserInfo extends Fake implements UserInfo {
 class FakeReauthAuthService extends AuthService {
   final ReauthTestUser testUser;
   bool throwRequiresRecentLoginOnDelete = false;
-  bool throwPasswordError = false;
+  bool throwEmailLinkError = false;
   int deleteCallCount = 0;
-  int reauthPasswordCallCount = 0;
+  int sendEmailReauthLinkCallCount = 0;
+  int reauthEmailLinkCallCount = 0;
+  String? lastReauthEmail;
+  String? lastReauthLink;
   int reauthPhoneCallCount = 0;
   int reauthGoogleCallCount = 0;
   int sendPhoneCodeCallCount = 0;
@@ -79,10 +83,24 @@ class FakeReauthAuthService extends AuthService {
   }
 
   @override
-  Future<UserCredential?> reauthenticateWithPassword(String password) async {
-    reauthPasswordCallCount++;
-    if (throwPasswordError) {
-      throw Exception('Incorrect password. Please try again.');
+  Future<void> sendReauthEmailLink({
+    ActionCodeSettings? actionCodeSettings,
+  }) async {
+    sendEmailReauthLinkCallCount++;
+  }
+
+  @override
+  Future<UserCredential?> reauthenticateWithEmailLink({
+    required String email,
+    required String emailLink,
+  }) async {
+    reauthEmailLinkCallCount++;
+    lastReauthEmail = email;
+    lastReauthLink = emailLink;
+    if (throwEmailLinkError) {
+      throw Exception(
+        'This sign-in link has expired or has already been used. Please request a new link.',
+      );
     }
     // After reauthentication, subsequent deletion should succeed
     throwRequiresRecentLoginOnDelete = false;
@@ -126,7 +144,8 @@ void main() {
     await Firebase.initializeApp();
   });
 
-  setUp(() {
+  setUp(() async {
+    await EmailLinkCoordinator.instance.resetForTest();
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
     binding.platformDispatcher.views.first.physicalSize = const Size(1080, 2400);
     binding.platformDispatcher.views.first.devicePixelRatio = 1.0;
@@ -149,7 +168,7 @@ void main() {
     });
 
     testWidgets(
-      'ReauthenticationBottomSheet: Password flow reauthenticates and executes deletion',
+      'ReauthenticationBottomSheet: Email link flow reauthenticates and executes deletion',
       (WidgetTester tester) async {
         final fakeAuth = FakeReauthAuthService();
         bool successCalled = false;
@@ -178,17 +197,26 @@ void main() {
         await tester.tap(find.text('Open Sheet'));
         await tester.pumpAndSettle();
 
-        // Verify sheet UI
+        // Verify passwordless email-link UI (no password field)
         expect(find.byKey(const Key('reauth_modal_title')), findsOneWidget);
-        expect(find.byKey(const Key('reauth_password_field')), findsOneWidget);
-        expect(find.byKey(const Key('reauth_confirm_button')), findsOneWidget);
+        expect(find.byKey(const Key('reauth_password_field')), findsNothing);
+        expect(find.byKey(const Key('reauth_send_email_link_button')), findsOneWidget);
 
-        // Enter password and submit
-        await tester.enterText(find.byKey(const Key('reauth_password_field')), 'secret123');
-        await tester.tap(find.byKey(const Key('reauth_confirm_button')));
+        // Request verification link
+        await tester.tap(find.byKey(const Key('reauth_send_email_link_button')));
         await tester.pumpAndSettle();
 
-        expect(fakeAuth.reauthPasswordCallCount, 1);
+        expect(fakeAuth.sendEmailReauthLinkCallCount, 1);
+        expect(find.byKey(const Key('reauth_resend_email_link_button')), findsOneWidget);
+
+        // Simulate user tapping the email link
+        EmailLinkCoordinator.instance.emitTestReauthLink(
+          'https://flash-ink-app.firebaseapp.com/__/auth/links?oobCode=test',
+        );
+        await tester.pumpAndSettle();
+
+        expect(fakeAuth.reauthEmailLinkCallCount, 1);
+        expect(fakeAuth.lastReauthEmail, 'tester@flash.ink');
         expect(fakeAuth.deleteCallCount, 1);
         expect(fakeAuth.testUser.wasDeleted, isTrue);
         expect(successCalled, isTrue);
@@ -196,9 +224,9 @@ void main() {
     );
 
     testWidgets(
-      'ReauthenticationBottomSheet: Shows inline error on invalid credentials without closing',
+      'ReauthenticationBottomSheet: Shows inline error on expired/invalid email link without closing',
       (WidgetTester tester) async {
-        final fakeAuth = FakeReauthAuthService()..throwPasswordError = true;
+        final fakeAuth = FakeReauthAuthService()..throwEmailLinkError = true;
 
         await tester.pumpWidget(
           MaterialApp(
@@ -223,14 +251,21 @@ void main() {
         await tester.tap(find.text('Open Sheet'));
         await tester.pumpAndSettle();
 
-        await tester.enterText(find.byKey(const Key('reauth_password_field')), 'wrong_pass');
-        await tester.tap(find.byKey(const Key('reauth_confirm_button')));
+        await tester.tap(find.byKey(const Key('reauth_send_email_link_button')));
         await tester.pumpAndSettle();
 
-        expect(fakeAuth.reauthPasswordCallCount, 1);
+        EmailLinkCoordinator.instance.emitTestReauthLink(
+          'https://flash-ink-app.firebaseapp.com/__/auth/links?oobCode=expired',
+        );
+        await tester.pumpAndSettle();
+
+        expect(fakeAuth.reauthEmailLinkCallCount, 1);
         expect(fakeAuth.testUser.wasDeleted, isFalse);
         expect(find.byKey(const Key('reauth_error_banner')), findsOneWidget);
-        expect(find.text('Incorrect password. Please try again.'), findsOneWidget);
+        expect(
+          find.text('This sign-in link has expired or has already been used. Please request a new link.'),
+          findsOneWidget,
+        );
       },
     );
 
@@ -363,22 +398,26 @@ void main() {
         // First attempt failed with requires-recent-login, bottom sheet should open!
         expect(fakeAuth.deleteCallCount, 1);
         expect(find.byKey(const Key('reauth_modal_title')), findsOneWidget);
-        expect(find.byKey(const Key('reauth_password_field')), findsOneWidget);
+        expect(find.byKey(const Key('reauth_password_field')), findsNothing);
+        expect(find.byKey(const Key('reauth_send_email_link_button')), findsOneWidget);
 
-        // 3. User enters credentials in the reauth sheet
-        await tester.enterText(find.byKey(const Key('reauth_password_field')), 'mypassword');
-        await tester.tap(find.byKey(const Key('reauth_confirm_button')));
+        // 3. User requests and taps verification email link
+        await tester.tap(find.byKey(const Key('reauth_send_email_link_button')));
+        await tester.pumpAndSettle();
+        EmailLinkCoordinator.instance.emitTestReauthLink(
+          'https://flash-ink-app.firebaseapp.com/__/auth/links?oobCode=delete_test',
+        );
         await tester.pump();
         await tester.pump();
         await tester.pump();
 
         // 4. Verification and second deletion attempt succeeded
-        expect(fakeAuth.reauthPasswordCallCount, 1);
+        expect(fakeAuth.reauthEmailLinkCallCount, 1);
         expect(fakeAuth.deleteCallCount, 2);
         expect(fakeAuth.testUser.wasDeleted, isTrue);
 
         // 5. Success SnackBar and navigation to SplashScreen
-        expect(find.text('Account deleted. A confirmation email has been sent.'), findsOneWidget);
+        expect(find.text('Your account has been permanently deleted.'), findsOneWidget);
         expect(find.byType(SplashScreen), findsOneWidget);
       },
     );

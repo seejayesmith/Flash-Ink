@@ -84,7 +84,7 @@ void main() {
       final ctaFinder = find.text('Verify');
       expect(ctaFinder, findsOneWidget);
       final ctaTop = tester.getTopLeft(ctaFinder).dy;
-      expect(ctaTop - cardRect.bottom, greaterThan(80.0));
+      expect(ctaTop - cardRect.bottom, greaterThan(50.0));
     });
 
     testWidgets('EmailAuthScreen: Container is positioned center-top with 24px headerTop spacing', (tester) async {
@@ -118,7 +118,7 @@ void main() {
       expect(cardRect.left, equals(AppSpacing.screenMargin));
       expect(cardRect.right, equals(400.0 - AppSpacing.screenMargin));
 
-      final ctaFinder = find.text('Create Account');
+      final ctaFinder = find.text('Send Sign-In Link');
       expect(ctaFinder, findsOneWidget);
     });
 

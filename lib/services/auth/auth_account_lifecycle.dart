@@ -1,13 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/widgets.dart';
 import '../../models/user.dart';
 import '../notification_service.dart';
 import 'auth_exceptions.dart';
 import 'auth_formatters.dart';
 import 'dev_mock_user.dart';
+import 'email_link_storage.dart';
 
 /// Encapsulates backup email verification, Firestore profile syncing, and full account deletion.
 class AuthAccountLifecycle {
@@ -169,29 +169,13 @@ class AuthAccountLifecycle {
 
       final uid = user.uid;
 
-      // 1. Delete user Storage files first (best-effort, ignoring missing files)
-      // while the user's Auth session is still active for owner-scoped Storage rules.
-      for (final path in [
-        'user_profiles/$uid.jpg',
-        'user_profiles/$uid.png',
-        'artist_profiles/$uid.jpg',
-        'artist_profiles/$uid.png',
-      ]) {
-        try {
-          await FirebaseStorage.instance.ref().child(path).delete();
-        } catch (_) {}
-      }
-      try {
-        await _deleteStorageFolderRecursively(
-          FirebaseStorage.instance.ref().child('artists/$uid/flash'),
-        );
-      } catch (_) {}
-
-      // 2. Route live account & Firestore deletion through the `deleteUserAccount`
-      // Cloud Function (Firestore rules block direct client deletes on `/users/{uid}`
-      // to prevent resetting `free_bookings_remaining`). Fall back to direct deletes
-      // only when running in unit/widget tests with an injected FakeFirebaseFirestore
-      // and no Functions double.
+      // 1. Route live account, Firestore, and Storage deletion through the
+      // `deleteUserAccount` Cloud Function (Firestore rules block direct client
+      // deletes on `/users/{uid}` to prevent resetting `free_bookings_remaining`,
+      // and running Storage cleanup server-side avoids wiping photos/flash art if
+      // the deletion call fails). Fall back to direct deletes only when running in
+      // unit/widget tests with an injected FakeFirebaseFirestore and no Functions
+      // double.
       final isFakeFirestore =
           firestore.runtimeType.toString().contains('Fake');
       final useServerDeletion = functions != null || !isFakeFirestore;
@@ -202,6 +186,9 @@ class AuthAccountLifecycle {
           'deleteUserAccount',
         );
         await callable.call();
+        try {
+          await EmailLinkStorage.clearPendingEmailLink();
+        } catch (_) {}
         invalidateSessionState();
         try {
           await signOut();
@@ -209,7 +196,7 @@ class AuthAccountLifecycle {
         return;
       }
 
-      // 3. Unit/widget test fallback using FakeFirebaseFirestore
+      // 2. Unit/widget test fallback using FakeFirebaseFirestore
       try {
         await firestore.collection('users').doc(uid).delete();
         await firestore
@@ -230,6 +217,9 @@ class AuthAccountLifecycle {
 
       try {
         await user.delete();
+        try {
+          await EmailLinkStorage.clearPendingEmailLink();
+        } catch (_) {}
         invalidateSessionState();
       } on FirebaseAuthException catch (e) {
         if (e.code == 'user-not-found') {
@@ -240,6 +230,16 @@ class AuthAccountLifecycle {
       }
     } on FirebaseFunctionsException catch (e) {
       if (e.code == 'unauthenticated') {
+        bool isAnonymous = false;
+        try {
+          isAnonymous = auth.currentUser?.isAnonymous == true;
+        } catch (_) {}
+        if (isAnonymous) {
+          throw Exception(
+            e.message ??
+                'Guest sessions do not have a permanent account to delete. Please sign out instead.',
+          );
+        }
         throw const RequiresRecentLoginException();
       }
       throw Exception(
@@ -249,20 +249,6 @@ class AuthAccountLifecycle {
       throw mapFirebaseAuthException(e);
     } catch (e) {
       throw Exception('Failed to delete account: ${e.toString()}');
-    }
-  }
-
-  static Future<void> _deleteStorageFolderRecursively(Reference folderRef) async {
-    final listResult = await folderRef.listAll();
-    for (final item in listResult.items) {
-      try {
-        await item.delete();
-      } catch (_) {}
-    }
-    for (final prefix in listResult.prefixes) {
-      try {
-        await _deleteStorageFolderRecursively(prefix);
-      } catch (_) {}
     }
   }
 

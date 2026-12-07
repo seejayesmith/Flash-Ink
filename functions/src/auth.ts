@@ -311,14 +311,64 @@ export const verifyRecoveryOtp = onCall(async (request) => {
   }
 });
 
+export const buildUserStorageCleanupTargets = (uid: string) => ({
+  filePaths: [
+    `user_profiles/${uid}.jpg`,
+    `user_profiles/${uid}.png`,
+    `user_profiles/${uid}.jpeg`,
+    `user_profiles/${uid}.webp`,
+    `artist_profiles/${uid}.jpg`,
+    `artist_profiles/${uid}.png`,
+    `artist_profiles/${uid}.jpeg`,
+    `artist_profiles/${uid}.webp`,
+  ],
+  prefixes: [
+    `user_profiles/${uid}/`,
+    `artist_profiles/${uid}/`,
+    `artists/${uid}/flash/`,
+    `artist_portfolios/${uid}/`,
+  ],
+});
+
+const cleanupUserStorageFiles = async (uid: string): Promise<void> => {
+  try {
+    let bucket: ReturnType<admin.storage.Storage['bucket']>;
+    try {
+      bucket = admin.storage().bucket();
+    } catch {
+      const projectId =
+        process.env.GCLOUD_PROJECT ||
+        process.env.GCP_PROJECT ||
+        'flash-ink-app';
+      bucket = admin.storage().bucket(`${projectId}.firebasestorage.app`);
+    }
+
+    const { filePaths, prefixes } = buildUserStorageCleanupTargets(uid);
+    await Promise.allSettled([
+      ...filePaths.map((filePath) =>
+        bucket.file(filePath).delete({ ignoreNotFound: true })
+      ),
+      ...prefixes.map((prefix) =>
+        bucket.deleteFiles({ prefix, force: true })
+      ),
+    ]);
+  } catch (err) {
+    console.warn(
+      `[deleteUserAccount] Best-effort storage cleanup failed for ${uid}:`,
+      err
+    );
+  }
+};
+
 /**
  * Callable Cloud Function: Delete User Account
  *
  * Server-authoritative account deletion that cleans up user, artist, private
- * artist subcollection, schedule, and reserved username documents via Admin SDK
- * before deleting the Firebase Auth user record. Prevents clients from
- * self-deleting `/users/{uid}` to reset server-managed quotas like
- * `free_bookings_remaining` without terminating their Auth account.
+ * artist subcollection, schedule, reserved username, and notification documents
+ * via Admin SDK, deletes the Firebase Auth user record, and then removes the
+ * user's Storage files (profile photos & artist flash artwork). Running Storage
+ * cleanup server-side after authorization/Auth deletion prevents partial data
+ * loss if the deletion request fails.
  */
 export const deleteUserAccount = onCall(async (request) => {
   if (!request.auth) {
@@ -339,10 +389,12 @@ export const deleteUserAccount = onCall(async (request) => {
   const uid = request.auth.uid;
   const artistRef = db.collection('artists').doc(uid);
 
-  const [artistPrivateSnap, usernamesSnap] = await Promise.all([
-    artistRef.collection('private').get(),
-    db.collection('usernames').where('uid', '==', uid).get(),
-  ]);
+  const [artistPrivateSnap, usernamesSnap, notificationsSnap] =
+    await Promise.all([
+      artistRef.collection('private').get(),
+      db.collection('usernames').where('uid', '==', uid).get(),
+      db.collection('notifications').where('recipientId', '==', uid).get(),
+    ]);
 
   const refsToDelete = new Map<string, admin.firestore.DocumentReference>();
   const addRef = (ref: admin.firestore.DocumentReference) => {
@@ -360,6 +412,9 @@ export const deleteUserAccount = onCall(async (request) => {
   addRef(db.collection('artist_schedules').doc(uid));
   for (const usernameDoc of usernamesSnap.docs) {
     addRef(usernameDoc.ref);
+  }
+  for (const notificationDoc of notificationsSnap.docs) {
+    addRef(notificationDoc.ref);
   }
 
   const allRefs = Array.from(refsToDelete.values());
@@ -383,6 +438,8 @@ export const deleteUserAccount = onCall(async (request) => {
       throw err;
     }
   }
+
+  await cleanupUserStorageFiles(uid);
 
   return { deleted: true, uid };
 });

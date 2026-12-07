@@ -7,6 +7,7 @@ const {
 } = require('../lib/payments');
 const { resolveWaitlistEntries } = require('../lib/notifications');
 const { deleteUserAccount } = require('../lib/index');
+const { buildUserStorageCleanupTargets } = require('../lib/auth');
 
 const UNPAYABLE_MESSAGE =
   'This custom request has not been quoted by the artist yet or is no longer payable.';
@@ -276,4 +277,16 @@ test('resolveWaitlistEntries: falls back to legacy artistData.waitlistEntries on
 
 test('deleteUserAccount: exported from functions entrypoint', () => {
   assert.equal(typeof deleteUserAccount, 'function');
+});
+
+test('buildUserStorageCleanupTargets: covers flat profile files and user/artist storage folders', () => {
+  const targets = buildUserStorageCleanupTargets('uid_123');
+  assert.ok(targets.filePaths.includes('user_profiles/uid_123.jpg'));
+  assert.ok(targets.filePaths.includes('user_profiles/uid_123.png'));
+  assert.ok(targets.filePaths.includes('artist_profiles/uid_123.jpg'));
+  assert.ok(targets.filePaths.includes('artist_profiles/uid_123.png'));
+  assert.ok(targets.prefixes.includes('artists/uid_123/flash/'));
+  assert.ok(targets.prefixes.includes('artist_portfolios/uid_123/'));
+  assert.ok(targets.prefixes.includes('user_profiles/uid_123/'));
+  assert.ok(targets.prefixes.includes('artist_profiles/uid_123/'));
 });

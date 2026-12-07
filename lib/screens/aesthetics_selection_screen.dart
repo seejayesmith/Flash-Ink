@@ -11,6 +11,7 @@ import '../widgets/aesthetic_style_grid.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/fade_page_route.dart';
+import '../widgets/reverse_slide_route.dart';
 import '../services/auth_service.dart';
 import '../features/onboarding/client/client_notifications_screen.dart';
 import '../features/onboarding/shared/onboarding_step_scaffold.dart';
@@ -55,12 +56,19 @@ class _AestheticsSelectionScreenState extends State<AestheticsSelectionScreen> {
       if (widget.isGuest) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const AccountCreationScreen(role: 'client')),
+          ReverseSlidePageRoute(
+            builder: (_) => AccountCreationScreen(
+              role: 'client',
+              authService: _authService,
+            ),
+          ),
         );
       } else {
         Navigator.pushReplacement(
           context,
-          FadePageRoute(builder: (_) => const ProfileSetupScreen()),
+          FadePageRoute(
+            builder: (_) => ProfileSetupScreen(authService: _authService),
+          ),
         );
       }
     }
@@ -182,7 +190,7 @@ class _AestheticsSelectionScreenState extends State<AestheticsSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: true,
+      canPop: Navigator.canPop(context),
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) {
           _handleBack();

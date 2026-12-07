@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/auth/email_link_coordinator.dart';
+import '../services/auth/email_link_storage.dart';
 import '../services/auth_service.dart';
 import '../theme/app_buttons.dart';
 import '../theme/app_radius.dart';
@@ -45,12 +48,19 @@ class ReauthenticationBottomSheet extends StatefulWidget {
 }
 
 class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomSheet> {
-  final TextEditingController _passwordController = TextEditingController();
+  static const int _defaultEmailResendCooldownSeconds = 60;
+
   final TextEditingController _smsCodeController = TextEditingController();
 
-  bool _obscurePassword = true;
   bool _isSubmitting = false;
   String? _errorMessage;
+
+  // Email link auth state
+  bool _isEmailLinkSent = false;
+  bool _isSendingEmailLink = false;
+  int _emailResendCooldown = 0;
+  Timer? _emailResendTimer;
+  StreamSubscription<String>? _reauthLinkSub;
 
   // Phone auth state
   String? _verificationId;
@@ -58,10 +68,38 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
   bool _isSendingCode = false;
 
   @override
+  void initState() {
+    super.initState();
+    EmailLinkCoordinator.instance.registerReauthListener();
+    _reauthLinkSub =
+        EmailLinkCoordinator.instance.onReauthLinkReceived.listen(_handleIncomingEmailLink);
+  }
+
+  @override
   void dispose() {
-    _passwordController.dispose();
+    _emailResendTimer?.cancel();
+    EmailLinkCoordinator.instance.unregisterReauthListener();
+    _reauthLinkSub?.cancel();
     _smsCodeController.dispose();
     super.dispose();
+  }
+
+  void _startEmailResendCooldown() {
+    _emailResendTimer?.cancel();
+    setState(() => _emailResendCooldown = _defaultEmailResendCooldownSeconds);
+    _emailResendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_emailResendCooldown <= 1) {
+        timer.cancel();
+        _emailResendTimer = null;
+        setState(() => _emailResendCooldown = 0);
+      } else {
+        setState(() => _emailResendCooldown -= 1);
+      }
+    });
   }
 
   bool get _isCustomAction => widget.onReauthenticated != null;
@@ -70,8 +108,9 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
   bool get _isGoogle => _providers.contains('google.com');
   bool get _isApple => _providers.contains('apple.com');
   bool get _isPhone => _providers.contains('phone');
-  bool get _isPassword =>
+  bool get _isEmailLink =>
       _providers.contains('password') ||
+      _providers.contains('emailLink') ||
       (!_isGoogle && !_isApple && !_isPhone && (widget.authService.currentUser?.email != null));
 
   Future<void> _handleReauthSuccess() async {
@@ -95,10 +134,44 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
     }
   }
 
-  Future<void> _submitPassword() async {
-    final password = _passwordController.text.trim();
-    if (password.isEmpty) {
-      setState(() => _errorMessage = 'Please enter your password.');
+  Future<void> _sendEmailReauthLink() async {
+    if (_isSendingEmailLink ||
+        _isSubmitting ||
+        (_isEmailLinkSent && _emailResendCooldown > 0)) {
+      return;
+    }
+
+    setState(() {
+      _isSendingEmailLink = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await widget.authService.sendReauthEmailLink();
+      if (mounted) {
+        setState(() {
+          _isEmailLinkSent = true;
+          _isSendingEmailLink = false;
+        });
+        _startEmailResendCooldown();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSendingEmailLink = false;
+          _errorMessage = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  Future<void> _handleIncomingEmailLink(String emailLink) async {
+    if (!mounted || _isSubmitting) return;
+    final email = widget.authService.currentUser?.email?.trim() ?? '';
+    if (email.isEmpty) {
+      setState(() {
+        _errorMessage = 'No email address associated with this account.';
+      });
       return;
     }
 
@@ -108,7 +181,10 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
     });
 
     try {
-      await widget.authService.reauthenticateWithPassword(password);
+      await widget.authService.reauthenticateWithEmailLink(
+        email: email,
+        emailLink: emailLink,
+      );
       await _handleReauthSuccess();
     } catch (e) {
       if (mounted) {
@@ -376,7 +452,7 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
               ],
 
               // Provider-specific input forms
-              if (_isPassword) _buildPasswordForm(user?.email),
+              if (_isEmailLink) _buildEmailLinkForm(user?.email),
               if (_isPhone) _buildPhoneForm(user?.phoneNumber),
               if (_isGoogle) _buildGoogleButton(user?.email),
               if (_isApple) _buildAppleButton(),
@@ -393,7 +469,12 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
                   ),
                   onPressed: _isSubmitting
                       ? null
-                      : () => Navigator.of(context).pop(false),
+                      : () {
+                          if (_isEmailLinkSent) {
+                            unawaited(EmailLinkStorage.clearPendingEmailLink());
+                          }
+                          Navigator.of(context).pop(false);
+                        },
                   child: Text(
                     _isCustomAction ? 'Cancel' : 'Cancel Deletion',
                     style: GoogleFonts.plusJakartaSans(
@@ -411,7 +492,7 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
     );
   }
 
-  Widget _buildPasswordForm(String? email) {
+  Widget _buildEmailLinkForm(String? email) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -426,51 +507,84 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
           ),
           const SizedBox(height: 12),
         ],
-        const AppFieldLabel('Enter Password'),
-        TextField(
-          key: const Key('reauth_password_field'),
-          controller: _passwordController,
-          obscureText: _obscurePassword,
-          enabled: !_isSubmitting,
-          cursorColor: AppTheme.textPrimary,
-          style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 14),
-          decoration: AppInputDecoration.underlined(
-            hintText: 'Enter your account password',
-            prefixIcon: const Padding(
-              padding: EdgeInsets.only(right: 12.0),
-              child: Icon(Icons.lock_outline, size: 20),
-            ),
-            prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 24),
-            suffixIcon: IconButton(
-              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              icon: Icon(
-                _obscurePassword
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
-                size: 20,
-              ),
-              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-            ),
-            suffixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          ),
-          onSubmitted: (_) => _submitPassword(),
-        ),
-        const SizedBox(height: 16),
-        if (_isCustomAction)
+        if (!_isEmailLinkSent) ...[
           AppButtons.primaryCTA(
-            key: const Key('reauth_confirm_button'),
-            onPressed: _isSubmitting ? null : _submitPassword,
-            text: 'Verify & Continue',
-            isLoading: _isSubmitting,
-          )
-        else
-          AppButtons.destructiveCTA(
-            key: const Key('reauth_confirm_button'),
-            onPressed: _isSubmitting ? null : _submitPassword,
-            text: 'Verify & Delete Account',
-            isLoading: _isSubmitting,
+            key: const Key('reauth_send_email_link_button'),
+            onPressed: _isSendingEmailLink ? null : _sendEmailReauthLink,
+            icon: Icons.mark_email_read_outlined,
+            text: 'Send Verification Link',
+            isLoading: _isSendingEmailLink,
+            backgroundColor: AppTheme.gold,
+            foregroundColor: Colors.black,
           ),
+        ] else ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppTheme.onyxContainer,
+              borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+              border: Border.all(color: AppTheme.goldBorder),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_isSubmitting)
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(AppTheme.gold),
+                    ),
+                  )
+                else
+                  const Icon(
+                    Icons.mark_email_read_outlined,
+                    color: AppTheme.gold,
+                    size: 20,
+                  ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _isSubmitting
+                        ? 'Verifying your sign-in link...'
+                        : 'Verification link sent! Open the link in your email to verify your identity and continue.',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: const Color(0xFFD8DDDD),
+                      fontSize: 13,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: TextButton(
+              key: const Key('reauth_resend_email_link_button'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              onPressed: (_isSendingEmailLink ||
+                      _isSubmitting ||
+                      _emailResendCooldown > 0)
+                  ? null
+                  : _sendEmailReauthLink,
+              child: Text(
+                _emailResendCooldown > 0
+                    ? 'Resend Verification Link (${_emailResendCooldown}s)'
+                    : 'Resend Verification Link',
+                style: GoogleFonts.plusJakartaSans(
+                  color: AppTheme.gold,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -516,7 +630,7 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
             ),
             decoration: AppInputDecoration.underlined(
               counterText: '',
-              hintText: '••••••',
+              hintText: '123456',
               prefixIcon: const Padding(
                 padding: EdgeInsets.only(right: 12.0),
                 child: Icon(Icons.lock_clock_outlined, size: 20),

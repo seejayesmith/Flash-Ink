@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 // ignore: depend_on_referenced_packages
 import 'package:firebase_core_platform_interface/test.dart';
+import 'package:flash_ink/features/onboarding/shared/onboarding_step_scaffold.dart';
 import 'package:flash_ink/widgets/fade_page_route.dart';
 import 'package:flash_ink/screens/profile_setup_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
@@ -103,8 +104,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Confirm Step 1 of 4 is shown
-      expect(find.text('Step 1 of 4'), findsOneWidget);
+      // Confirm Step 1 of 4 progress pill is shown
+      final step1Pills = tester.widget<SegmentedProgressPills>(
+        find.byType(SegmentedProgressPills),
+      );
+      expect(step1Pills.currentStep, 1);
+      expect(step1Pills.totalSteps, 4);
       // Confirm AnimatedSwitcher is used rather than PageView
       expect(find.byType(PageView), findsNothing);
       expect(find.byType(AnimatedSwitcher), findsOneWidget);
@@ -115,7 +120,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Now at Step 2 of 4 (Photo step)
-      expect(find.text('Step 2 of 4'), findsOneWidget);
+      final step2Pills = tester.widget<SegmentedProgressPills>(
+        find.byType(SegmentedProgressPills),
+      );
+      expect(step2Pills.currentStep, 2);
+      expect(step2Pills.totalSteps, 4);
       expect(find.text('Add a profile photo'), findsOneWidget);
 
       // Tap back button in app bar
@@ -123,7 +132,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Returned smoothly to Step 1 of 4
-      expect(find.text('Step 1 of 4'), findsOneWidget);
+      final returnedPills = tester.widget<SegmentedProgressPills>(
+        find.byType(SegmentedProgressPills),
+      );
+      expect(returnedPills.currentStep, 1);
+      expect(returnedPills.totalSteps, 4);
     });
   });
 }

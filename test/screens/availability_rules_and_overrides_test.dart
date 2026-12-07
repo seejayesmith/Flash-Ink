@@ -318,7 +318,7 @@ void main() {
         isFalse,
       );
       expect(
-        ArtistDashboardRepository.getDayCapacityStatus(friDec11),
+        ArtistDashboardRepository.getDayCapacityStatus(friDec11, now: fixedNow),
         DayCapacityStatus.closed,
       );
 

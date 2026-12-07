@@ -12,6 +12,8 @@ import 'auth/auth_exceptions.dart' as auth_exceptions;
 import 'auth/auth_formatters.dart';
 import 'auth/auth_reauthentication_helper.dart';
 import 'auth/dev_mock_user.dart';
+import 'auth/email_link_auth_config.dart';
+import 'auth/email_link_storage.dart';
 import 'booking_sync_service.dart';
 import 'notification_service.dart';
 
@@ -286,47 +288,104 @@ class AuthService {
     notifyAuthSessionChanged(null);
   }
 
-  Future<UserCredential> signUpWithEmailAndPassword(
-    String email,
-    String password, {
+  /// Sends a passwordless Firebase Email Link to [email] and stores pending
+  /// verification context locally so deep-link completion works seamlessly.
+  Future<void> sendSignInLinkToEmail(
+    String email, {
     String? role,
+    String intent = 'signIn',
+    ActionCodeSettings? actionCodeSettings,
   }) async {
+    final cleanEmail = email.trim();
+    if (cleanEmail.isEmpty ||
+        !AuthFormatters.recoveryEmailPattern.hasMatch(cleanEmail)) {
+      throw Exception('Please enter a valid email address.');
+    }
     try {
-      final userCredential = await _auth.createUserWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
+      final settings = actionCodeSettings ??
+          EmailLinkAuthConfig.buildActionCodeSettings(role: role);
+      await _auth.sendSignInLinkToEmail(
+        email: cleanEmail,
+        actionCodeSettings: settings,
       );
-      if (userCredential.user != null) {
-        await syncUserToFirestore(userCredential.user!, role: role);
-        if (!userCredential.user!.emailVerified) {
-          await userCredential.user!.sendEmailVerification();
-        }
-      }
-      return userCredential;
+      await EmailLinkStorage.savePendingEmailLink(
+        email: cleanEmail,
+        role: role,
+        intent: intent,
+      );
     } on FirebaseAuthException catch (e) {
       throw auth_exceptions.mapFirebaseAuthException(e, 'email');
     } catch (e) {
-      throw Exception('Failed to create account: ${e.toString()}');
+      throw Exception('Failed to send sign-in link: ${e.toString()}');
     }
   }
 
-  Future<UserCredential> signInWithEmailAndPassword(
-    String email,
-    String password,
-  ) async {
+  /// Returns whether [emailLink] is a valid Firebase Email Link sign-in URL.
+  bool isSignInWithEmailLink(String emailLink) {
     try {
-      final userCredential = await _auth.signInWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-      if (userCredential.user != null) {
-        await syncUserToFirestore(userCredential.user!);
+      return _auth.isSignInWithEmailLink(emailLink);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Completes passwordless email-link sign-in (or links an anonymous guest
+  /// session) using [email] and [emailLink].
+  Future<UserCredential> completeSignInWithEmailLink({
+    required String email,
+    required String emailLink,
+    String? role,
+  }) async {
+    final cleanEmail = email.trim();
+    if (cleanEmail.isEmpty ||
+        !AuthFormatters.recoveryEmailPattern.hasMatch(cleanEmail)) {
+      throw Exception('Please enter a valid email address.');
+    }
+    if (!isSignInWithEmailLink(emailLink)) {
+      throw Exception('The link provided is not a valid sign-in link.');
+    }
+    try {
+      UserCredential userCredential;
+      final existingUser = _auth.currentUser;
+      if (existingUser != null && existingUser.isAnonymous) {
+        try {
+          final credential = EmailAuthProvider.credentialWithLink(
+            email: cleanEmail,
+            emailLink: emailLink,
+          );
+          userCredential = await existingUser.linkWithCredential(credential);
+          try {
+            await _firestore.collection('users').doc(existingUser.uid).set({
+              'isAnonymous': false,
+              'email': cleanEmail,
+            }, SetOptions(merge: true));
+          } catch (_) {}
+        } on FirebaseAuthException catch (e) {
+          if (e.code == 'credential-already-in-use' ||
+              e.code == 'email-already-in-use') {
+            userCredential = await _auth.signInWithEmailLink(
+              email: cleanEmail,
+              emailLink: emailLink,
+            );
+          } else {
+            rethrow;
+          }
+        }
+      } else {
+        userCredential = await _auth.signInWithEmailLink(
+          email: cleanEmail,
+          emailLink: emailLink,
+        );
       }
+      if (userCredential.user != null) {
+        await syncUserToFirestore(userCredential.user!, role: role);
+      }
+      await EmailLinkStorage.clearPendingEmailLink();
       return userCredential;
     } on FirebaseAuthException catch (e) {
       throw auth_exceptions.mapFirebaseAuthException(e, 'email');
     } catch (e) {
-      throw Exception('Failed to sign in: ${e.toString()}');
+      throw Exception('Failed to sign in with email link: ${e.toString()}');
     }
   }
 
@@ -490,41 +549,6 @@ class AuthService {
       throw auth_exceptions.mapFirebaseAuthException(e);
     } catch (e) {
       throw Exception('Failed to link Apple account: ${e.toString()}');
-    }
-  }
-
-  Future<UserCredential> linkWithEmailAndPassword(
-    String email,
-    String password,
-  ) async {
-    try {
-      final user = currentUser;
-      if (user == null) {
-        return await signUpWithEmailAndPassword(email, password);
-      }
-      if (!user.isAnonymous) {
-        return await signInWithEmailAndPassword(email, password);
-      }
-
-      final credential = EmailAuthProvider.credential(
-        email: email.trim(),
-        password: password,
-      );
-
-      final userCredential = await user.linkWithCredential(credential);
-      await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .set({'isAnonymous': false, 'email': email.trim()}, SetOptions(merge: true));
-      return userCredential;
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'credential-already-in-use' ||
-          e.code == 'email-already-in-use') {
-        return await signInWithEmailAndPassword(email, password);
-      }
-      throw auth_exceptions.mapFirebaseAuthException(e);
-    } catch (e) {
-      throw Exception('Failed to link email account: ${e.toString()}');
     }
   }
 
@@ -798,7 +822,7 @@ class AuthService {
       } catch (_) {}
       try {
         if (user.email != null && user.email!.isNotEmpty) {
-          return ['password'];
+          return ['emailLink'];
         }
       } catch (_) {}
     }
@@ -815,12 +839,32 @@ class AuthService {
     );
   }
 
-  Future<UserCredential?> reauthenticateWithPassword(String password) async {
-    if (devMockUser != null || _mockUser != null) return null;
-    return AuthReauthenticationHelper.reauthenticateWithPassword(
-      auth: _auth,
-      password: password,
+  Future<void> sendReauthEmailLink({
+    ActionCodeSettings? actionCodeSettings,
+  }) async {
+    final email = currentUser?.email?.trim();
+    if (email == null || email.isEmpty) {
+      throw Exception('No authenticated user with an email address found.');
+    }
+    await sendSignInLinkToEmail(
+      email,
+      intent: 'reauth',
+      actionCodeSettings: actionCodeSettings,
     );
+  }
+
+  Future<UserCredential?> reauthenticateWithEmailLink({
+    required String email,
+    required String emailLink,
+  }) async {
+    if (devMockUser != null || _mockUser != null) return null;
+    final result = await AuthReauthenticationHelper.reauthenticateWithEmailLink(
+      auth: _auth,
+      email: email,
+      emailLink: emailLink,
+    );
+    await EmailLinkStorage.clearPendingEmailLink();
+    return result;
   }
 
   Future<UserCredential?> reauthenticateWithGoogle() async {
@@ -872,9 +916,12 @@ class AuthService {
     );
   }
 
-  Future<void> signOut() async {
+  Future<void> signOut() => _signOutInternal(removeFcmToken: true);
+
+  Future<void> _signOutInternal({required bool removeFcmToken}) async {
     final uid = currentUser?.uid;
-    if (uid != null &&
+    if (removeFcmToken &&
+        uid != null &&
         uid.isNotEmpty &&
         devMockUser == null &&
         _mockUser == null) {
@@ -902,8 +949,9 @@ class AuthService {
     await AuthAccountLifecycle.deleteAccount(
       auth: _auth,
       firestore: _firestore,
+      functions: _functionsInstance,
       invalidateSessionState: invalidateSessionState,
-      signOut: signOut,
+      signOut: () => _signOutInternal(removeFcmToken: false),
     );
   }
 

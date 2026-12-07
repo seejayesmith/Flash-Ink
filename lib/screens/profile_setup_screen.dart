@@ -67,7 +67,8 @@ ClientBackupContactMode? _resolveBackupContactMode(AuthService authService) {
   if (providerIds.contains('phone') && email.isEmpty) {
     return ClientBackupContactMode.email;
   }
-  if (providerIds.contains('password') && phone.isEmpty) {
+  if ((providerIds.contains('password') || providerIds.contains('emailLink')) &&
+      phone.isEmpty) {
     return ClientBackupContactMode.phone;
   }
   return null;
@@ -453,7 +454,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 }
               },
               decoration: AppInputDecoration.underlined(
-                hintText: '@username',
+                hintText: '@yourhandle',
                 errorText: _usernameError,
               ),
               onSubmitted: (_) {

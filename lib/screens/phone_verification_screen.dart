@@ -16,6 +16,7 @@ import '../widgets/app_underlined_field.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/fade_page_route.dart';
+import '../widgets/reverse_slide_route.dart';
 import '../widgets/pinned_bottom_action_scaffold.dart';
 import 'artist_onboarding/artist_info_screen.dart';
 import 'auth_routing.dart';
@@ -250,7 +251,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     if (mounted) {
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
+        ReverseSlidePageRoute(builder: (_) => const RoleSelectionScreen()),
         (route) => false,
       );
     }
@@ -322,7 +323,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
               fontSize: 16,
             ),
           ),
-          onSkipPressed: _handleSkip,
+          onSkipPressed: kEnableDevBypass ? _handleSkip : null,
         ),
         background: Stack(
           children: [

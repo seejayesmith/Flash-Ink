@@ -31,7 +31,7 @@ void main() {
   });
 
   group('ProfileSetupScreen Username Field Auto-@ Tests', () {
-    testWidgets('shows placeholder @username when empty', (WidgetTester tester) async {
+    testWidgets('shows placeholder @yourhandle when empty', (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: ProfileSetupScreen(),
@@ -39,7 +39,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('@username'), findsOneWidget);
+      expect(find.text('@yourhandle'), findsOneWidget);
       final textField = tester.widget<TextField>(find.byType(TextField));
       expect(textField.controller?.text, isEmpty);
     });
@@ -118,7 +118,7 @@ void main() {
       await tester.pump();
 
       expect(textField.controller?.text, isEmpty);
-      expect(find.text('@username'), findsOneWidget);
+      expect(find.text('@yourhandle'), findsOneWidget);
     });
 
     testWidgets('shows validation error if CONTINUE is tapped with only @', (WidgetTester tester) async {

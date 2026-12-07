@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/auth/email_link_coordinator.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_spacing.dart';
@@ -68,6 +69,13 @@ class _SplashScreenState extends State<SplashScreen> {
     Widget nextScreen = RoleSelectionScreen(authService: widget.authService);
 
     try {
+      await EmailLinkCoordinator.instance
+          .waitForInitialLinkIfPending()
+          .timeout(const Duration(seconds: 4), onTimeout: () {});
+      if (!mounted || EmailLinkCoordinator.instance.isHandlingLink.value) {
+        return;
+      }
+
       // 1. Wait for auth state to be restored rather than reading synchronously
       User? user;
       try {
@@ -232,7 +240,7 @@ class _SplashScreenState extends State<SplashScreen> {
       await completer.future;
     }
 
-    if (mounted) {
+    if (mounted && !EmailLinkCoordinator.instance.isHandlingLink.value) {
       Navigator.pushReplacement(
         context,
         PageRouteBuilder(

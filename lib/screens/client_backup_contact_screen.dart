@@ -25,7 +25,7 @@ enum ClientBackupContactMode { email, phone }
 ///
 /// - Phone-OTP users are invited to add a backup email (verified passwordlessly
 ///   via `verifyBeforeUpdateEmail`).
-/// - Email/password users are invited to add and link a backup phone number
+/// - Email-link users are invited to add and link a backup phone number
 ///   via SMS OTP (`linkWithPhoneCredential`).
 class ClientBackupContactScreen extends StatefulWidget {
   final ClientBackupContactMode mode;

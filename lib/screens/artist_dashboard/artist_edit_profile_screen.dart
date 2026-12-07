@@ -236,7 +236,7 @@ class _ArtistEditProfileScreenState extends State<ArtistEditProfileScreen> {
               controller: _locationController,
               style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 15),
               decoration: AppInputDecoration.underlined(
-                hintText: 'Studio name • City, State',
+                hintText: 'OddMaree Studio • Portland, OR',
               ),
             ),
           ],

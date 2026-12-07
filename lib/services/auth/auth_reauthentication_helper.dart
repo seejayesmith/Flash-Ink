@@ -3,7 +3,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'auth_exceptions.dart';
 
-/// Handles credential re-authentication flows (Password, Google, Apple, Phone).
+/// Handles credential re-authentication flows (Email Link, Google, Apple, Phone).
 class AuthReauthenticationHelper {
   const AuthReauthenticationHelper._();
 
@@ -24,19 +24,20 @@ class AuthReauthenticationHelper {
     }
   }
 
-  static Future<UserCredential?> reauthenticateWithPassword({
+  static Future<UserCredential?> reauthenticateWithEmailLink({
     required FirebaseAuth auth,
-    required String password,
+    required String email,
+    required String emailLink,
   }) async {
     final user = auth.currentUser;
-    final email = user?.email;
-    if (user == null || email == null || email.isEmpty) {
+    final cleanEmail = email.trim().isNotEmpty ? email.trim() : (user?.email?.trim() ?? '');
+    if (user == null || cleanEmail.isEmpty) {
       throw Exception('No authenticated user with an email address found.');
     }
     try {
-      final credential = EmailAuthProvider.credential(
-        email: email.trim(),
-        password: password,
+      final credential = EmailAuthProvider.credentialWithLink(
+        email: cleanEmail,
+        emailLink: emailLink,
       );
       return await user.reauthenticateWithCredential(credential);
     } on FirebaseAuthException catch (e) {

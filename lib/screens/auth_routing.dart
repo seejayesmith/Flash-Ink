@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/onboarding/shared/age_denied_screen.dart';
+import '../features/onboarding/shared/age_verification_screen.dart';
 import '../providers/app_providers.dart';
 import '../services/auth_service.dart';
 import 'email_verification_screen.dart';
@@ -22,6 +24,7 @@ class AuthRouting {
       AuthService? authService,
       FirebaseFirestore? firestore,
       bool bypassEmailVerification = false,
+      bool skipAgeGate = false,
     }
   ) async {
     AuthService.notifyAuthSessionChanged(user);
@@ -129,6 +132,49 @@ class AuthRouting {
               ? {...data, ...initialUpdates}
               : initialUpdates;
         } catch (_) {}
+      }
+    }
+
+    // 18+ Age Gate Enforcement (applies to all non-anonymous users: new Clients,
+    // new Artists, and existing accounts that do not yet have a verified DOB).
+    if (data != null && data['ageBlocked'] == true) {
+      try {
+        await effectiveAuth.signOut();
+      } catch (_) {}
+      if (!context.mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AgeDeniedScreen(
+            authService: authService,
+            initialEmail: email,
+          ),
+        ),
+        (route) => false,
+      );
+      return;
+    }
+
+    if (!skipAgeGate) {
+      final bool isAgeVerified = data != null &&
+          data['ageVerified'] == true &&
+          data['dateOfBirth'] is String &&
+          (data['dateOfBirth'] as String).trim().isNotEmpty;
+      if (!isAgeVerified) {
+        if (!context.mounted) return;
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AgeVerificationScreen(
+              user: user,
+              defaultRole: defaultRole,
+              authService: authService,
+              firestore: resolvedFirestore,
+            ),
+          ),
+          (route) => false,
+        );
+        return;
       }
     }
 

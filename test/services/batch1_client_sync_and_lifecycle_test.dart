@@ -8,6 +8,7 @@ import 'package:flash_ink/repositories/artist_dashboard_repository.dart';
 import 'package:flash_ink/repositories/user_repository.dart';
 import 'package:flash_ink/services/auth/auth_account_lifecycle.dart';
 import 'package:flash_ink/services/auth/auth_exceptions.dart';
+import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/services/booking_sync_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -407,6 +408,28 @@ void main() {
     );
 
     test(
+      'AuthService.deleteAccount forwards injected FirebaseFunctions to deleteUserAccount',
+      () async {
+        final fakeDb = FakeFirebaseFirestore();
+        const uid = 'uid_service_injected_fn';
+        final fakeUser = _FakeDeleteAuthUser(uid: uid);
+        final fakeAuth = _FakeDeleteFirebaseAuth(fakeUser);
+        final fakeFunctions = _FakeDeleteAccountFunctions();
+
+        final authService = AuthService(
+          auth: fakeAuth,
+          firestore: fakeDb,
+          functions: fakeFunctions,
+        );
+
+        await authService.deleteAccount();
+
+        expect(fakeFunctions.calledNames, ['deleteUserAccount']);
+        expect(fakeUser.deleteCalled, isFalse);
+      },
+    );
+
+    test(
       'unauthenticated error from deleteUserAccount maps to RequiresRecentLoginException',
       () async {
         final fakeDb = FakeFirebaseFirestore();
@@ -427,6 +450,43 @@ void main() {
             signOut: () async {},
           ),
           throwsA(isA<RequiresRecentLoginException>()),
+        );
+      },
+    );
+
+    test(
+      'unauthenticated error for anonymous guest does not map to RequiresRecentLoginException',
+      () async {
+        final fakeDb = FakeFirebaseFirestore();
+        final fakeUser = _FakeDeleteAuthUser(
+          uid: 'uid_guest',
+          isAnonymous: true,
+        );
+        final fakeAuth = _FakeDeleteFirebaseAuth(fakeUser);
+        final fakeFunctions = _FakeDeleteAccountFunctions()
+          ..exceptionToThrow = TestFunctionsException(
+            code: 'unauthenticated',
+            message: 'Guest sessions do not have a permanent account to delete.',
+          );
+
+        await expectLater(
+          AuthAccountLifecycle.deleteAccount(
+            auth: fakeAuth,
+            firestore: fakeDb,
+            functions: fakeFunctions,
+            invalidateSessionState: () {},
+            signOut: () async {},
+          ),
+          throwsA(
+            isA<Exception>().having(
+              (e) => e.toString(),
+              'message',
+              allOf(
+                contains('Guest sessions'),
+                isNot(contains('RequiresRecentLoginException')),
+              ),
+            ),
+          ),
         );
       },
     );

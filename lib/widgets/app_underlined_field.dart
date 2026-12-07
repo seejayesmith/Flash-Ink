@@ -3,6 +3,80 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 
+const Set<String> _hintStopWords = {
+  'a',
+  'account',
+  'an',
+  'and',
+  'eg',
+  'enter',
+  'for',
+  'input',
+  'my',
+  'of',
+  'optional',
+  'or',
+  'please',
+  'required',
+  'the',
+  'to',
+  'type',
+  'your',
+};
+
+const Map<String, String> _hintSynonyms = {
+  'cell': 'phone',
+  'mail': 'email',
+  'mobile': 'phone',
+  'otp': 'code',
+  'passcode': 'password',
+  'pwd': 'password',
+};
+
+Set<String> _normalizeFieldTokens(String value) {
+  final cleaned = value
+      .toLowerCase()
+      .replaceAll(RegExp(r'\be\.g\.?\b'), ' ')
+      .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ');
+  final tokens = <String>{};
+  for (final raw in cleaned.split(RegExp(r'\s+'))) {
+    if (raw.isEmpty) continue;
+    final canonical = _hintSynonyms[raw] ?? raw;
+    if (_hintStopWords.contains(canonical)) continue;
+    tokens.add(canonical);
+  }
+  return tokens;
+}
+
+/// Returns `true` when [hintText] merely repeats or closely mirrors [label]
+/// instead of showing a concrete format example or helpful prompt.
+bool isRedundantInputHint({
+  required String? label,
+  required String? hintText,
+}) {
+  if (label == null || hintText == null) return false;
+  if (label.trim().isEmpty || hintText.trim().isEmpty) return false;
+
+  final labelTokens = _normalizeFieldTokens(label);
+  final hintTokens = _normalizeFieldTokens(hintText);
+  if (labelTokens.isEmpty || hintTokens.isEmpty) return false;
+
+  if (labelTokens.length == hintTokens.length &&
+      labelTokens.containsAll(hintTokens)) {
+    return true;
+  }
+
+  if (labelTokens.length >= 2 && hintTokens.containsAll(labelTokens)) {
+    return true;
+  }
+
+  if (hintTokens.length >= 2 && labelTokens.containsAll(hintTokens)) {
+    return true;
+  }
+
+  return false;
+}
+
 /// External field label positioned above an underlined input.
 class AppFieldLabel extends StatelessWidget {
   const AppFieldLabel(
@@ -243,6 +317,13 @@ class _AppUnderlinedTextFieldState extends State<AppUnderlinedTextField> {
 
   @override
   Widget build(BuildContext context) {
+    assert(
+      !isRedundantInputHint(label: widget.label, hintText: widget.hintText),
+      'AppUnderlinedTextField hintText ("${widget.hintText}") duplicates its '
+      'label ("${widget.label}"). Use a concrete format example (e.g. '
+      '"you@example.com") or omit hintText.',
+    );
+
     final effectivePrefix = _buildPrefixIcon();
     final effectiveSuffix = _buildSuffixIcon();
 

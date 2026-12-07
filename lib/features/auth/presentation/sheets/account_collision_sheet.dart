@@ -63,7 +63,7 @@ class AccountCollisionSheet extends ConsumerWidget {
     if (lower.contains('apple')) return 'Apple';
     if (lower.contains('phone')) return 'Phone Number';
     if (lower.contains('password') || lower.contains('email')) {
-      return 'Email & Password';
+      return 'Email Link';
     }
     return provider;
   }
@@ -73,7 +73,7 @@ class AccountCollisionSheet extends ConsumerWidget {
     if (lower.contains('google')) return Icons.g_mobiledata_rounded;
     if (lower.contains('apple')) return Icons.apple;
     if (lower.contains('phone')) return Icons.phone_iphone_rounded;
-    return Icons.lock_outline_rounded;
+    return Icons.mail_outline_rounded;
   }
 
   @override

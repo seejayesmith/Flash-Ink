@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, visibleForTesting;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import '../models/google_place_models.dart';
@@ -11,7 +12,7 @@ class _CachedPlacesEntry<T> {
   final DateTime expiresAt;
 
   _CachedPlacesEntry(this.value, Duration ttl)
-      : expiresAt = DateTime.now().add(ttl);
+    : expiresAt = DateTime.now().add(ttl);
 
   bool get isExpired => DateTime.now().isAfter(expiresAt);
 }
@@ -29,13 +30,13 @@ class GooglePlacesService {
   static const Duration _cacheTtl = Duration(minutes: 10);
 
   static final Map<String, _CachedPlacesEntry<List<GooglePlaceStudioSummary>>>
-      _nearbyCache = {};
+  _nearbyCache = {};
   static final Map<String, _CachedPlacesEntry<GooglePlaceStudioDetails>>
-      _detailsCache = {};
+  _detailsCache = {};
   static final Map<String, Future<List<GooglePlaceStudioSummary>>>
-      _nearbyInFlight = {};
-  static final Map<String, Future<GooglePlaceStudioDetails>>
-      _detailsInFlight = {};
+  _nearbyInFlight = {};
+  static final Map<String, Future<GooglePlaceStudioDetails>> _detailsInFlight =
+      {};
 
   @visibleForTesting
   static void clearSharedCache() {
@@ -61,10 +62,10 @@ class GooglePlacesService {
     String? apiKey,
     bool? enablePhotos,
     bool? useSharedCache,
-  })  : _client = client ?? http.Client(),
-        _explicitApiKey = apiKey,
-        _explicitEnablePhotos = enablePhotos,
-        _useSharedCache = useSharedCache ?? (client == null);
+  }) : _client = client ?? http.Client(),
+       _explicitApiKey = apiKey,
+       _explicitEnablePhotos = enablePhotos,
+       _useSharedCache = useSharedCache ?? (client == null);
 
   bool get photosEnabled {
     final explicit = _explicitEnablePhotos;
@@ -84,13 +85,44 @@ class GooglePlacesService {
       return trimmed.isEmpty ? null : trimmed;
     }
     try {
-      final key = dotenv.env['GOOGLE_PLACES_API_KEY'] ??
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        final androidKey = dotenv.env['GOOGLE_PLACES_ANDROID_API_KEY'];
+        if (androidKey != null && androidKey.trim().isNotEmpty) {
+          return androidKey.trim();
+        }
+      }
+      final key =
+          dotenv.env['GOOGLE_PLACES_API_KEY'] ??
           dotenv.env['GOOGLE_MAPS_API_KEY'];
       if (key != null && key.trim().isNotEmpty) {
         return key.trim();
       }
     } catch (_) {}
     return null;
+  }
+
+  /// Headers identifying the calling mobile app so application-restricted API
+  /// keys (iOS bundle ID / Android package + signing SHA-1) are accepted.
+  static Map<String, String> platformRestrictionHeaders() {
+    if (kIsWeb) return const {};
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.iOS:
+      case TargetPlatform.macOS:
+        return const {'X-Ios-Bundle-Identifier': 'com.seejaye.flashInk'};
+      case TargetPlatform.android:
+        var certHex = '';
+        try {
+          certHex = (dotenv.env['GOOGLE_PLACES_ANDROID_CERT_SHA1'] ?? '')
+              .replaceAll(RegExp(r'[:\s]'), '')
+              .toLowerCase();
+        } catch (_) {}
+        return {
+          'X-Android-Package': 'com.seejaye.flash_ink',
+          if (certHex.isNotEmpty) 'X-Android-Cert': certHex,
+        };
+      default:
+        return const {};
+    }
   }
 
   bool get hasApiKey => apiKey != null && apiKey!.trim().isNotEmpty;
@@ -100,13 +132,12 @@ class GooglePlacesService {
     String? primaryType,
     Iterable<String> types = const [],
     String? businessStatus,
-  }) =>
-      TattooPlaceClassifier.isTattooPlace(
-        name: name,
-        primaryType: primaryType,
-        types: types,
-        businessStatus: businessStatus,
-      );
+  }) => TattooPlaceClassifier.isTattooPlace(
+    name: name,
+    primaryType: primaryType,
+    types: types,
+    businessStatus: businessStatus,
+  );
 
   static bool isTattooStudioSummary(GooglePlaceStudioSummary summary) =>
       TattooPlaceClassifier.isTattooStudioSummary(summary);
@@ -150,25 +181,17 @@ class GooglePlacesService {
     if (key == null || key.isEmpty) return null;
 
     if (ref.startsWith('places/')) {
-      return Uri.https(
-        'places.googleapis.com',
-        '/v1/$ref/media',
-        {
-          'maxWidthPx': '$maxWidth',
-          'key': key,
-        },
-      ).toString();
+      return Uri.https('places.googleapis.com', '/v1/$ref/media', {
+        'maxWidthPx': '$maxWidth',
+        'key': key,
+      }).toString();
     }
 
-    return Uri.https(
-      'maps.googleapis.com',
-      '/maps/api/place/photo',
-      {
-        'maxwidth': '$maxWidth',
-        'photo_reference': ref,
-        'key': key,
-      },
-    ).toString();
+    return Uri.https('maps.googleapis.com', '/maps/api/place/photo', {
+      'maxwidth': '$maxWidth',
+      'photo_reference': ref,
+      'key': key,
+    }).toString();
   }
 
   static ({String city, String state, String postalCode}) _parseAddressParts(
@@ -181,7 +204,8 @@ class GooglePlacesService {
     String postalCode = '';
 
     for (final comp in components.whereType<Map>()) {
-      final types = (comp['types'] as List<dynamic>?)
+      final types =
+          (comp['types'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           const [];
@@ -212,7 +236,8 @@ class GooglePlacesService {
     if (queryText.isEmpty) return const [];
 
     final key = _requireApiKey();
-    final effectiveLegacyInput = (!tattooOnly ||
+    final effectiveLegacyInput =
+        (!tattooOnly ||
             TattooPlaceClassifier.broadTattooStudioRegex.hasMatch(queryText))
         ? queryText
         : '$queryText tattoo';
@@ -220,14 +245,13 @@ class GooglePlacesService {
     final uri = Uri.https(
       'maps.googleapis.com',
       '/maps/api/place/autocomplete/json',
-      {
-        'input': effectiveLegacyInput,
-        'types': 'establishment',
-        'key': key,
-      },
+      {'input': effectiveLegacyInput, 'types': 'establishment', 'key': key},
     );
 
-    final response = await _client.get(uri);
+    final response = await _client.get(
+      uri,
+      headers: platformRestrictionHeaders(),
+    );
     if (response.statusCode == 403) {
       return _searchStudiosV1(queryText, key, tattooOnly: tattooOnly);
     }
@@ -247,9 +271,9 @@ class GooglePlacesService {
     }
 
     final predictions = data['predictions'] as List<dynamic>? ?? [];
-    final parsed = predictions
-        .whereType<Map<String, dynamic>>()
-        .map((p) => GooglePlacePrediction.fromJson(p));
+    final parsed = predictions.whereType<Map<String, dynamic>>().map(
+      (p) => GooglePlacePrediction.fromJson(p),
+    );
     return (tattooOnly ? parsed.where(isTattooPrediction) : parsed).toList();
   }
 
@@ -268,6 +292,7 @@ class GooglePlacesService {
       uri,
       headers: {
         'Content-Type': 'application/json',
+        ...platformRestrictionHeaders(),
         'X-Goog-Api-Key': key,
       },
       body: jsonEncode(body),
@@ -284,23 +309,18 @@ class GooglePlacesService {
     final parsed = suggestions
         .whereType<Map>()
         .map(
-          (s) => GooglePlacePrediction.fromV1Json(
-            Map<String, dynamic>.from(s),
-          ),
+          (s) => GooglePlacePrediction.fromV1Json(Map<String, dynamic>.from(s)),
         )
         .where((p) => p.placeId.isNotEmpty);
 
-    return parsed
-        .where((p) {
-          if (!tattooOnly) return true;
-          if (TattooPlaceClassifier.nonTattooNoiseRegex
-              .hasMatch(p.primaryText)) {
-            return false;
-          }
-          if (p.types.isEmpty) return true;
-          return isTattooPrediction(p);
-        })
-        .toList();
+    return parsed.where((p) {
+      if (!tattooOnly) return true;
+      if (TattooPlaceClassifier.nonTattooNoiseRegex.hasMatch(p.primaryText)) {
+        return false;
+      }
+      if (p.types.isEmpty) return true;
+      return isTattooPrediction(p);
+    }).toList();
   }
 
   /// Fetches detailed business info for a selected [placeId] and converts to [StudioInformation].
@@ -310,17 +330,17 @@ class GooglePlacesService {
   }) async {
     final key = _requireApiKey();
 
-    final uri = Uri.https(
-      'maps.googleapis.com',
-      '/maps/api/place/details/json',
-      {
-        'place_id': placeId,
-        'fields': 'name,formatted_address,address_components,geometry',
-        'key': key,
-      },
-    );
+    final uri =
+        Uri.https('maps.googleapis.com', '/maps/api/place/details/json', {
+          'place_id': placeId,
+          'fields': 'name,formatted_address,address_components,geometry',
+          'key': key,
+        });
 
-    final response = await _client.get(uri);
+    final response = await _client.get(
+      uri,
+      headers: platformRestrictionHeaders(),
+    );
     if (response.statusCode == 403) {
       return _getStudioDetailsV1(placeId, key, fallbackName: fallbackName);
     }
@@ -383,6 +403,7 @@ class GooglePlacesService {
     final response = await _client.get(
       uri,
       headers: {
+        ...platformRestrictionHeaders(),
         'X-Goog-Api-Key': key,
         'X-Goog-FieldMask':
             'id,displayName,formattedAddress,addressComponents,location',
@@ -456,8 +477,8 @@ class GooglePlacesService {
       final result = await future;
       if (_useSharedCache) {
         cache.removeWhere((_, entry) => entry.isExpired);
-        while (
-            cache.length >= _maxCacheEntries && !cache.containsKey(cacheKey)) {
+        while (cache.length >= _maxCacheEntries &&
+            !cache.containsKey(cacheKey)) {
           cache.remove(cache.keys.first);
         }
         cache[cacheKey] = _CachedPlacesEntry<T>(result, _cacheTtl);
@@ -479,8 +500,9 @@ class GooglePlacesService {
     bool forceRefresh = false,
   }) async {
     final key = _requireApiKey();
-    final effectiveKeyword =
-        TattooPlaceClassifier.ensureTattooSearchQuery(keyword);
+    final effectiveKeyword = TattooPlaceClassifier.ensureTattooSearchQuery(
+      keyword,
+    );
     final cacheKey =
         '${latitude.toStringAsFixed(2)},${longitude.toStringAsFixed(2)}:${radiusMeters.round()}:${effectiveKeyword.toLowerCase()}';
 
@@ -501,7 +523,10 @@ class GooglePlacesService {
           },
         );
 
-        final response = await _client.get(uri);
+        final response = await _client.get(
+          uri,
+          headers: platformRestrictionHeaders(),
+        );
         if (response.statusCode == 403) {
           return _searchTattooStudiosTextV1(
             textQuery: effectiveKeyword,
@@ -560,8 +585,9 @@ class GooglePlacesService {
     if (trimmed.isEmpty) return const [];
 
     final key = _requireApiKey();
-    final effectiveQuery =
-        TattooPlaceClassifier.ensureTattooSearchQuery(trimmed);
+    final effectiveQuery = TattooPlaceClassifier.ensureTattooSearchQuery(
+      trimmed,
+    );
 
     final params = <String, String>{
       'query': effectiveQuery,
@@ -578,7 +604,10 @@ class GooglePlacesService {
       params,
     );
 
-    final response = await _client.get(uri);
+    final response = await _client.get(
+      uri,
+      headers: platformRestrictionHeaders(),
+    );
     if (response.statusCode == 403) {
       return _searchTattooStudiosTextV1(
         textQuery: effectiveQuery,
@@ -640,10 +669,7 @@ class GooglePlacesService {
       if (latitude != null && longitude != null)
         'locationBias': {
           'circle': {
-            'center': {
-              'latitude': latitude,
-              'longitude': longitude,
-            },
+            'center': {'latitude': latitude, 'longitude': longitude},
             'radius': radiusMeters.clamp(500.0, 50000.0),
           },
         },
@@ -653,6 +679,7 @@ class GooglePlacesService {
       uri,
       headers: {
         'Content-Type': 'application/json',
+        ...platformRestrictionHeaders(),
         'X-Goog-Api-Key': key,
         'X-Goog-FieldMask':
             'places.id,places.displayName,places.formattedAddress,places.shortFormattedAddress,places.location,places.rating,places.userRatingCount,places.currentOpeningHours,places.photos,places.businessStatus,places.primaryType,places.types',
@@ -709,7 +736,10 @@ class GooglePlacesService {
           },
         );
 
-        final response = await _client.get(uri);
+        final response = await _client.get(
+          uri,
+          headers: platformRestrictionHeaders(),
+        );
         if (response.statusCode == 403) {
           return _getRichPlaceDetailsV1(trimmedId, key);
         }
@@ -744,6 +774,7 @@ class GooglePlacesService {
     final response = await _client.get(
       uri,
       headers: {
+        ...platformRestrictionHeaders(),
         'X-Goog-Api-Key': key,
         'X-Goog-FieldMask':
             'id,displayName,formattedAddress,nationalPhoneNumber,internationalPhoneNumber,websiteUri,googleMapsUri,location,rating,userRatingCount,currentOpeningHours,regularOpeningHours,photos,reviews,editorialSummary,primaryType,types',
@@ -757,10 +788,7 @@ class GooglePlacesService {
     }
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
-    return GooglePlaceStudioDetails.fromV1Json(
-      data,
-      fallbackPlaceId: placeId,
-    );
+    return GooglePlaceStudioDetails.fromV1Json(data, fallbackPlaceId: placeId);
   }
 
   void dispose() {

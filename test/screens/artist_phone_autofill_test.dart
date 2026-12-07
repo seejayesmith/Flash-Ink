@@ -187,7 +187,9 @@ void main() {
         findsOneWidget,
       );
 
-      // Agree to terms and continue with optional phone left blank
+      // Enter artist handle, agree to terms, and continue with optional phone left blank
+      await tester.enterText(find.byKey(const Key('artist_name_handle_field')), '@OddMaree');
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
 
@@ -216,6 +218,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.enterText(find.byKey(const Key('artist_name_handle_field')), '@OddMaree');
       await tester.enterText(find.byKey(const Key('artist_phone_field')), '5559876543');
       await tester.pumpAndSettle();
 
@@ -257,6 +260,8 @@ void main() {
       expect(find.byKey(const Key('artist_backup_email_field')), findsNothing);
       expect(find.text('Enter your artist name to get set up'), findsOneWidget);
 
+      await tester.enterText(find.byKey(const Key('artist_name_handle_field')), '@AppleInk');
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
 
@@ -284,6 +289,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.enterText(find.byKey(const Key('artist_name_handle_field')), '@OddMaree');
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
 
@@ -316,6 +323,7 @@ void main() {
                     mockUser,
                     defaultRole: 'artist',
                     authService: fakeAuth,
+                    skipAgeGate: true,
                   );
                 },
                 child: const Text('Route'),

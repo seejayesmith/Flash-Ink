@@ -287,18 +287,6 @@ class AppTheme {
       chipTheme: const ChipThemeData(
         showCheckmark: false,
       ),
-      switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((states) {
-          return Colors.white;
-        }),
-        trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return switchActive;
-          }
-          return switchInactive;
-        }),
-        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-      ),
     );
   }
 }

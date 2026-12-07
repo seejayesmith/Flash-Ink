@@ -453,7 +453,10 @@ class ArtistDashboardRepository {
         isPaused: isPaused,
       );
 
-  static DayCapacityStatus getDayCapacityStatus(DateTime date) =>
+  static DayCapacityStatus getDayCapacityStatus(
+    DateTime date, {
+    DateTime? now,
+  }) =>
       ArtistAvailabilityCalculator.getDayCapacityStatus(
         date: date,
         schedule: booksSchedule,
@@ -463,6 +466,7 @@ class ArtistDashboardRepository {
         bookingMode: bookingMode,
         currentBookDrop: currentBookDrop,
         isPaused: isPaused,
+        now: now,
       );
 
   static List<WaitlistEntry> get waitlistEntries =>

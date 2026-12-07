@@ -24,7 +24,9 @@ class _ReauthTestUser extends Fake implements User {
   final String uid;
   @override
   final String? email;
-  final List<String> providers = const ['password'];
+  @override
+  final String? phoneNumber = '+15550192834';
+  final List<String> providers = const ['phone'];
 
   _ReauthTestUser({
     this.uid = 'user_reauth_test',
@@ -169,10 +171,14 @@ void main() {
 
       expect(find.byKey(const Key('collapse_keyboard_button')), findsNothing);
 
-      // Focus password field
-      final passwordField = find.byKey(const Key('reauth_password_field'));
-      expect(passwordField, findsOneWidget);
-      await tester.tap(passwordField);
+      // Send verification SMS so the OTP input field renders
+      await tester.tap(find.byKey(const Key('reauth_send_code_button')));
+      await tester.pumpAndSettle();
+
+      // Focus SMS OTP field
+      final smsField = find.byKey(const Key('reauth_sms_code_field'));
+      expect(smsField, findsOneWidget);
+      await tester.tap(smsField);
       await tester.pumpAndSettle();
       expect(hasEditableFocus(), isTrue);
 

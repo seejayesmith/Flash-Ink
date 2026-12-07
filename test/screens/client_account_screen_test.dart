@@ -24,6 +24,8 @@ class MockTestUser extends Fake implements User {
   final String? displayName;
   @override
   final String? photoURL;
+  @override
+  final bool isAnonymous;
   bool wasDeleted = false;
 
   MockTestUser({
@@ -31,6 +33,7 @@ class MockTestUser extends Fake implements User {
     this.email = 'collector@flash.ink',
     this.displayName = 'Alice Walker',
     this.photoURL = 'https://example.com/avatar.jpg',
+    this.isAnonymous = false,
   });
 
   @override
@@ -169,7 +172,10 @@ void main() {
         );
         expect(imageFinder, findsOneWidget);
         final imageWidget = tester.widget<Image>(imageFinder);
-        expect((imageWidget.image as NetworkImage).url, 'https://example.com/user_photo.jpg');
+        final provider = imageWidget.image is ResizeImage
+            ? (imageWidget.image as ResizeImage).imageProvider
+            : imageWidget.image;
+        expect((provider as NetworkImage).url, 'https://example.com/user_photo.jpg');
 
         // Test fallback to generic person icon when photoURL is null
         final userWithoutPhoto = MockTestUser(photoURL: null);
@@ -381,8 +387,34 @@ void main() {
         // Verify delete was called and routed to SplashScreen
         expect(fakeAuth.deleteCallCount, 1);
         expect(fakeAuth.user.wasDeleted, isTrue);
-        expect(find.text('Account deleted. A confirmation email has been sent.'), findsOneWidget);
+        expect(find.text('Your account has been permanently deleted.'), findsOneWidget);
         expect(find.byType(SplashScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Hides Delete Account button for anonymous guest sessions',
+      (WidgetTester tester) async {
+        final guestAuth = FakeAccountAuthService(
+          testUser: MockTestUser(
+            uid: 'guest_123',
+            email: null,
+            displayName: null,
+            photoURL: null,
+            isAnonymous: true,
+          ),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ClientAccountScreen(
+              authService: guestAuth,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('account_sign_out_button')), findsOneWidget);
+        expect(find.byKey(const Key('account_delete_account_button')), findsNothing);
       },
     );
 

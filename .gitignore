@@ -55,3 +55,6 @@ app.*.map.json
 node_modules/
 
 functions/lib/
+
+# Firebase CLI local cache
+.firebase/

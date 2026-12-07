@@ -1,7 +1,7 @@
 // Ensure Firebase Admin SDK is initialized once at entrypoint load.
 import './firebase';
 
-export { completeArtistOnboarding } from './onboarding';
+export { completeArtistOnboarding, verifyDateOfBirth } from './onboarding';
 export {
   createPaymentIntent,
   releaseCheckoutLock,

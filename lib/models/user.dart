@@ -28,6 +28,9 @@ class UserProfile {
   final bool isArtist;
   final String? activeMode;
   final int freeBookingsRemaining;
+  final String? dateOfBirth;
+  final bool ageVerified;
+  final bool ageBlocked;
 
   const UserProfile({
     required this.uid,
@@ -56,6 +59,9 @@ class UserProfile {
     this.isArtist = false,
     this.activeMode,
     this.freeBookingsRemaining = 2,
+    this.dateOfBirth,
+    this.ageVerified = false,
+    this.ageBlocked = false,
   });
 
   /// Saved geographic coordinates for this user, if valid.
@@ -127,6 +133,9 @@ class UserProfile {
               : (json['freeBookingsRemaining'] is num)
                   ? (json['freeBookingsRemaining'] as num).toInt()
                   : 2,
+      dateOfBirth: json['dateOfBirth']?.toString(),
+      ageVerified: json['ageVerified'] == true,
+      ageBlocked: json['ageBlocked'] == true,
     );
   }
 
@@ -187,6 +196,9 @@ class UserProfile {
     bool? isArtist,
     String? activeMode,
     int? freeBookingsRemaining,
+    String? dateOfBirth,
+    bool? ageVerified,
+    bool? ageBlocked,
   }) {
     return UserProfile(
       uid: uid ?? this.uid,
@@ -216,6 +228,9 @@ class UserProfile {
       activeMode: activeMode ?? this.activeMode,
       freeBookingsRemaining:
           freeBookingsRemaining ?? this.freeBookingsRemaining,
+      dateOfBirth: dateOfBirth ?? this.dateOfBirth,
+      ageVerified: ageVerified ?? this.ageVerified,
+      ageBlocked: ageBlocked ?? this.ageBlocked,
     );
   }
 }

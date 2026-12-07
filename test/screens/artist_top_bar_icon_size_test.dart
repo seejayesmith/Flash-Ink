@@ -139,7 +139,7 @@ void main() {
         findsNothing,
       );
       expect(
-        tester.widget<IndexedStack>(find.byType(IndexedStack)).index,
+        tester.widget<IndexedStack>(find.byType(IndexedStack).first).index,
         equals(0),
       );
     });
@@ -226,7 +226,7 @@ void main() {
         await tester.tap(find.byKey(Key('nav_item_$tabIndex')));
         await tester.pumpAndSettle();
 
-        final stack = tester.widget<IndexedStack>(find.byType(IndexedStack));
+        final stack = tester.widget<IndexedStack>(find.byType(IndexedStack).first);
         expect(stack.index, equals(tabIndex));
 
         final screenFinder = find.byType(screenType);
@@ -245,7 +245,7 @@ void main() {
         await tester.pumpAndSettle();
 
         final updatedStack =
-            tester.widget<IndexedStack>(find.byType(IndexedStack));
+            tester.widget<IndexedStack>(find.byType(IndexedStack).first);
         expect(updatedStack.index, equals(0));
       }
     });

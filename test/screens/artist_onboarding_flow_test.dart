@@ -68,11 +68,6 @@ class FakeArtistAuthService extends AuthService {
   User? get currentUser => mockUser;
 
   @override
-  Future<UserCredential> signUpWithEmailAndPassword(String email, String password, {String? role}) async {
-    return MockUserCredential(user: mockUser);
-  }
-
-  @override
   Future<void> verifyPhoneNumber({
     required String phoneNumber,
     required void Function(String verificationId, int? resendToken) onCodeSent,

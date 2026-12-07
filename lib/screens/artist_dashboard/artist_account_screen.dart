@@ -1109,192 +1109,186 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
   }
 
   Widget _buildProfileHeroCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppTheme.cardBackground,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.goldBorder, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(60),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Column(
         children: [
-          // Avatar with Gold Border, Silhouette fallback, and Edit Badge
-          SizedBox(
-            width: 86,
-            height: 86,
-            child: Stack(
-              children: [
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  child: Semantics(
-                    button: true,
-                    label: 'Change profile photo',
-                    child: GestureDetector(
-                      key: const Key('artist_avatar_image_button'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _handleEditPhoto,
-                      child: Container(
-                        width: 76,
-                        height: 76,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppTheme.gold,
-                            width: 2.0,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppTheme.gold.withAlpha(50),
-                              blurRadius: 8,
-                              spreadRadius: 1,
+          Row(
+            children: [
+              // Avatar with Gold Border, Silhouette fallback, and Edit Badge
+              SizedBox(
+                width: 86,
+                height: 86,
+                child: Stack(
+                  children: [
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      child: Semantics(
+                        button: true,
+                        label: 'Change profile photo',
+                        child: GestureDetector(
+                          key: const Key('artist_avatar_image_button'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _handleEditPhoto,
+                          child: Container(
+                            width: 76,
+                            height: 76,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppTheme.gold,
+                                width: 2.0,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppTheme.gold.withAlpha(50),
+                                  blurRadius: 8,
+                                  spreadRadius: 1,
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        child: ClipOval(
-                          child: _isUploadingPhoto
-                              ? Container(
-                                  color: const Color(0xFF262929),
-                                  child: const Center(
-                                    child: SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.5,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                                AppTheme.gold),
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              : (_photoUrl != null && _photoUrl!.isNotEmpty)
-                                  ? FlashImage(
-                                      urlOrPath: _photoUrl!,
-                                      width: 76,
-                                      height: 76,
-                                      fit: BoxFit.cover,
-                                      errorWidget: Container(
-                                        color: const Color(0xFF262929),
-                                        alignment: Alignment.center,
-                                        child: const Icon(
-                                          Icons.person_outline,
-                                          color: AppTheme.gold,
-                                          size: 40,
+                            child: ClipOval(
+                              child: _isUploadingPhoto
+                                  ? Container(
+                                      color: const Color(0xFF262929),
+                                      child: const Center(
+                                        child: SizedBox(
+                                          width: 24,
+                                          height: 24,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.5,
+                                            valueColor:
+                                                AlwaysStoppedAnimation<Color>(
+                                                    AppTheme.gold),
+                                          ),
                                         ),
                                       ),
                                     )
-                                  : Container(
-                                      color: const Color(0xFF262929),
-                                      alignment: Alignment.center,
-                                      child: const Icon(
-                                        Icons.person_outline,
-                                        color: AppTheme.gold,
-                                        size: 40,
-                                      ),
-                                    ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  bottom: 0,
-                  right: 0,
-                  width: 48,
-                  height: 48,
-                  child: Semantics(
-                    button: true,
-                    label: 'Edit profile photo',
-                    child: GestureDetector(
-                      key: const Key('artist_account_avatar_edit'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _handleEditPhoto,
-                      child: Center(
-                        child: Container(
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: AppTheme.gold,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                                color: AppTheme.onyxBackground, width: 2),
-                          ),
-                          child: const Icon(
-                            Icons.camera_alt_outlined,
-                            size: 13,
-                            color: AppTheme.onyxBackground,
+                                  : (_photoUrl != null && _photoUrl!.isNotEmpty)
+                                      ? FlashImage(
+                                          urlOrPath: _photoUrl!,
+                                          width: 76,
+                                          height: 76,
+                                          fit: BoxFit.cover,
+                                          errorWidget: Container(
+                                            color: const Color(0xFF262929),
+                                            alignment: Alignment.center,
+                                            child: const Icon(
+                                              Icons.person_outline,
+                                              color: AppTheme.gold,
+                                              size: 40,
+                                            ),
+                                          ),
+                                        )
+                                      : Container(
+                                          color: const Color(0xFF262929),
+                                          alignment: Alignment.center,
+                                          child: const Icon(
+                                            Icons.person_outline,
+                                            color: AppTheme.gold,
+                                            size: 40,
+                                          ),
+                                        ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-
-          // Name, Username, Email, and Location
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _displayName,
-                  key: const Key('account_display_name'),
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.textPrimary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '@$_username',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.gold,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _email,
-                  key: const Key('account_email'),
-                  style: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFF919696),
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.location_on_outlined, color: Color(0xFF919696), size: 13),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        _location,
-                        style: GoogleFonts.plusJakartaSans(
-                          color: const Color(0xFF919696),
-                          fontSize: 12,
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      width: 48,
+                      height: 48,
+                      child: Semantics(
+                        button: true,
+                        label: 'Edit profile photo',
+                        child: GestureDetector(
+                          key: const Key('artist_account_avatar_edit'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _handleEditPhoto,
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.all(5),
+                              decoration: BoxDecoration(
+                                color: AppTheme.gold,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                    color: AppTheme.onyxBackground, width: 2),
+                              ),
+                              child: const Icon(
+                                Icons.camera_alt_outlined,
+                                size: 13,
+                                color: AppTheme.onyxBackground,
+                              ),
+                            ),
+                          ),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+
+              // Name, Username, Email, and Location
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _displayName,
+                      key: const Key('account_display_name'),
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppTheme.textPrimary,
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '@$_username',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppTheme.gold,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _email,
+                      key: const Key('account_email'),
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppTheme.navInactive,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on_outlined, color: AppTheme.navInactive, size: 13),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            _location,
+                            style: GoogleFonts.plusJakartaSans(
+                              color: AppTheme.navInactive,
+                              fontSize: 12,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 20),
+          const Divider(color: AppTheme.darkBorder, height: 1),
         ],
       ),
     );

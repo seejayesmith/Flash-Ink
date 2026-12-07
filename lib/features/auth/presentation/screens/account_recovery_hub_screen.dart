@@ -141,7 +141,7 @@ class _AccountRecoveryHubScreenState
                               fontSize: 14,
                             ),
                             decoration: AppInputDecoration.underlined(
-                              hintText: 'New phone number (e.g. +1 555 019 2834)',
+                              hintText: '+1 (555) 019-2834',
                               prefixIcon: const Padding(
                                 padding: EdgeInsets.only(right: 12),
                                 child: Icon(
@@ -197,7 +197,7 @@ class _AccountRecoveryHubScreenState
                             ),
                             decoration: AppInputDecoration.underlined(
                               counterText: '',
-                              hintText: 'Enter 6-digit OTP',
+                              hintText: '123456',
                               prefixIcon: const Padding(
                                 padding: EdgeInsets.only(right: 12),
                                 child: Icon(
@@ -242,7 +242,7 @@ class _AccountRecoveryHubScreenState
                               fontSize: 14,
                             ),
                             decoration: AppInputDecoration.underlined(
-                              hintText: 'Secondary or recovery email',
+                              hintText: 'you@example.com',
                               prefixIcon: const Padding(
                                 padding: EdgeInsets.only(right: 12),
                                 child: Icon(
@@ -349,7 +349,7 @@ class _AccountRecoveryHubScreenState
                         fontSize: 14,
                       ),
                       decoration: AppInputDecoration.underlined(
-                        hintText: 'Email or phone number',
+                        hintText: 'you@example.com or (555) 000-0000',
                         prefixIcon: const Padding(
                           padding: EdgeInsets.only(right: 12),
                           child: Icon(
