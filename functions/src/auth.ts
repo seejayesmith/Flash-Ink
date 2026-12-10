@@ -1,6 +1,8 @@
 import * as crypto from 'crypto';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { admin, db } from './firebase';
+import { assertAgeVerifiedUser } from './onboarding';
 
 const RECOVERY_OTP_COLLECTION = 'auth_recovery_otps';
 const RECOVERY_OTP_TTL_MS = 10 * 60 * 1000; // 10-minute TTL
@@ -103,7 +105,19 @@ export const setArtistRoleClaim = onCall(async (request) => {
     );
   }
 
-  await admin.auth().setCustomUserClaims(targetUid, { role });
+  if (role === 'artist') {
+    await assertAgeVerifiedUser(targetUid, 'granting the artist role');
+  }
+
+  const targetRecord = await admin.auth().getUser(targetUid);
+  const existingClaims = (targetRecord.customClaims || {}) as Record<
+    string,
+    unknown
+  >;
+  await admin.auth().setCustomUserClaims(targetUid, {
+    ...existingClaims,
+    role,
+  });
   await db.collection('users').doc(targetUid).set(
     {
       role,
@@ -311,6 +325,8 @@ export const verifyRecoveryOtp = onCall(async (request) => {
   }
 });
 
+export const DELETE_ACCOUNT_MAX_AUTH_AGE_SECONDS = 5 * 60; // 5 minutes
+
 export const buildUserStorageCleanupTargets = (uid: string) => ({
   filePaths: [
     `user_profiles/${uid}.jpg`,
@@ -330,28 +346,65 @@ export const buildUserStorageCleanupTargets = (uid: string) => ({
   ],
 });
 
+interface StorageBucketLike {
+  name?: string;
+  file(path: string): {
+    delete(options?: { ignoreNotFound?: boolean }): Promise<unknown>;
+  };
+  deleteFiles(options: { prefix: string; force?: boolean }): Promise<unknown>;
+}
+
+export const runStorageCleanupForBucket = async (
+  uid: string,
+  bucket: StorageBucketLike,
+  logger: Pick<Console, 'warn'> = console
+): Promise<{ failedTargets: string[] }> => {
+  const { filePaths, prefixes } = buildUserStorageCleanupTargets(uid);
+  const operations: Array<{ label: string; promise: Promise<unknown> }> = [
+    ...filePaths.map((filePath) => ({
+      label: `file:${filePath}`,
+      promise: bucket.file(filePath).delete({ ignoreNotFound: true }),
+    })),
+    ...prefixes.map((prefix) => ({
+      label: `prefix:${prefix}`,
+      promise: bucket.deleteFiles({ prefix, force: true }),
+    })),
+  ];
+
+  const results = await Promise.allSettled(
+    operations.map((op) => op.promise)
+  );
+  const failedTargets: string[] = [];
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') {
+      const label = operations[index].label;
+      failedTargets.push(label);
+      logger.warn(
+        `[deleteUserAccount] Storage cleanup failed for ${uid} (${label}):`,
+        result.reason
+      );
+    }
+  });
+  return { failedTargets };
+};
+
 const cleanupUserStorageFiles = async (uid: string): Promise<void> => {
   try {
-    let bucket: ReturnType<admin.storage.Storage['bucket']>;
+    const projectId =
+      process.env.GCLOUD_PROJECT ||
+      process.env.GCP_PROJECT ||
+      'flash-ink-app';
+    let bucket: StorageBucketLike;
     try {
-      bucket = admin.storage().bucket();
+      const defaultBucket = admin.storage().bucket();
+      bucket = defaultBucket?.name
+        ? defaultBucket
+        : admin.storage().bucket(`${projectId}.firebasestorage.app`);
     } catch {
-      const projectId =
-        process.env.GCLOUD_PROJECT ||
-        process.env.GCP_PROJECT ||
-        'flash-ink-app';
       bucket = admin.storage().bucket(`${projectId}.firebasestorage.app`);
     }
 
-    const { filePaths, prefixes } = buildUserStorageCleanupTargets(uid);
-    await Promise.allSettled([
-      ...filePaths.map((filePath) =>
-        bucket.file(filePath).delete({ ignoreNotFound: true })
-      ),
-      ...prefixes.map((prefix) =>
-        bucket.deleteFiles({ prefix, force: true })
-      ),
-    ]);
+    await runStorageCleanupForBucket(uid, bucket);
   } catch (err) {
     console.warn(
       `[deleteUserAccount] Best-effort storage cleanup failed for ${uid}:`,
@@ -360,25 +413,36 @@ const cleanupUserStorageFiles = async (uid: string): Promise<void> => {
   }
 };
 
-/**
- * Callable Cloud Function: Delete User Account
- *
- * Server-authoritative account deletion that cleans up user, artist, private
- * artist subcollection, schedule, reserved username, and notification documents
- * via Admin SDK, deletes the Firebase Auth user record, and then removes the
- * user's Storage files (profile photos & artist flash artwork). Running Storage
- * cleanup server-side after authorization/Auth deletion prevents partial data
- * loss if the deletion request fails.
- */
-export const deleteUserAccount = onCall(async (request) => {
-  if (!request.auth) {
+export interface DeleteUserAccountAuthContext {
+  uid: string;
+  token?: {
+    auth_time?: unknown;
+    firebase?: {
+      sign_in_provider?: unknown;
+    };
+  };
+}
+
+export interface DeleteUserAccountDeps {
+  firestore: admin.firestore.Firestore;
+  deleteAuthUser: (uid: string) => Promise<void>;
+  cleanupStorage: (uid: string) => Promise<void>;
+  nowSeconds?: () => number;
+  maxAuthAgeSeconds?: number;
+}
+
+export const executeDeleteUserAccount = async (
+  authContext: DeleteUserAccountAuthContext | undefined,
+  deps: DeleteUserAccountDeps
+): Promise<{ deleted: true; uid: string }> => {
+  if (!authContext) {
     throw new HttpsError(
       'unauthenticated',
       'You must be signed in to delete your account.'
     );
   }
 
-  const signInProvider = request.auth.token?.firebase?.sign_in_provider;
+  const signInProvider = authContext.token?.firebase?.sign_in_provider;
   if (signInProvider === 'anonymous') {
     throw new HttpsError(
       'unauthenticated',
@@ -386,49 +450,29 @@ export const deleteUserAccount = onCall(async (request) => {
     );
   }
 
-  const uid = request.auth.uid;
-  const artistRef = db.collection('artists').doc(uid);
-
-  const [artistPrivateSnap, usernamesSnap, notificationsSnap] =
-    await Promise.all([
-      artistRef.collection('private').get(),
-      db.collection('usernames').where('uid', '==', uid).get(),
-      db.collection('notifications').where('recipientId', '==', uid).get(),
-    ]);
-
-  const refsToDelete = new Map<string, admin.firestore.DocumentReference>();
-  const addRef = (ref: admin.firestore.DocumentReference) => {
-    refsToDelete.set(ref.path, ref);
-  };
-
-  addRef(db.collection('users').doc(uid));
-  addRef(artistRef.collection('private').doc('settings'));
-  addRef(artistRef.collection('private').doc('waitlist'));
-  addRef(artistRef.collection('private').doc('financials'));
-  for (const privateDoc of artistPrivateSnap.docs) {
-    addRef(privateDoc.ref);
-  }
-  addRef(artistRef);
-  addRef(db.collection('artist_schedules').doc(uid));
-  for (const usernameDoc of usernamesSnap.docs) {
-    addRef(usernameDoc.ref);
-  }
-  for (const notificationDoc of notificationsSnap.docs) {
-    addRef(notificationDoc.ref);
+  const authTime = authContext.token?.auth_time;
+  const maxAuthAgeSeconds =
+    deps.maxAuthAgeSeconds ?? DELETE_ACCOUNT_MAX_AUTH_AGE_SECONDS;
+  const nowSeconds = (deps.nowSeconds ?? (() => Math.floor(Date.now() / 1000)))();
+  if (
+    typeof authTime !== 'number' ||
+    !Number.isFinite(authTime) ||
+    nowSeconds - authTime > maxAuthAgeSeconds
+  ) {
+    throw new HttpsError(
+      'unauthenticated',
+      'This action requires recent authentication. Please verify your identity again before deleting your account.',
+      { code: 'requires-recent-login' }
+    );
   }
 
-  const allRefs = Array.from(refsToDelete.values());
-  const chunkSize = 450;
-  for (let i = 0; i < allRefs.length; i += chunkSize) {
-    const batch = db.batch();
-    for (const ref of allRefs.slice(i, i + chunkSize)) {
-      batch.delete(ref);
-    }
-    await batch.commit();
-  }
+  const uid = authContext.uid;
 
+  // Delete Firebase Auth record first so a transient Auth failure never wipes
+  // Firestore documents (such as `free_bookings_remaining` or `ageBlocked`)
+  // while leaving the user's login active.
   try {
-    await admin.auth().deleteUser(uid);
+    await deps.deleteAuthUser(uid);
   } catch (err: unknown) {
     const errorCode =
       err && typeof err === 'object' && 'code' in err
@@ -439,7 +483,349 @@ export const deleteUserAccount = onCall(async (request) => {
     }
   }
 
-  await cleanupUserStorageFiles(uid);
+  const artistRef = deps.firestore.collection('artists').doc(uid);
+
+  const [artistPrivateSnap, usernamesSnap, notificationsSnap] =
+    await Promise.all([
+      artistRef.collection('private').get(),
+      deps.firestore.collection('usernames').where('uid', '==', uid).get(),
+      deps.firestore
+        .collection('notifications')
+        .where('recipientId', '==', uid)
+        .get(),
+    ]);
+
+  const refsToDelete = new Map<string, admin.firestore.DocumentReference>();
+  const addRef = (ref: admin.firestore.DocumentReference) => {
+    refsToDelete.set(ref.path, ref);
+  };
+
+  addRef(deps.firestore.collection('users').doc(uid));
+  addRef(artistRef.collection('private').doc('settings'));
+  addRef(artistRef.collection('private').doc('waitlist'));
+  addRef(artistRef.collection('private').doc('financials'));
+  for (const privateDoc of artistPrivateSnap.docs) {
+    addRef(privateDoc.ref);
+  }
+  addRef(artistRef);
+  addRef(deps.firestore.collection('artist_schedules').doc(uid));
+  for (const usernameDoc of usernamesSnap.docs) {
+    addRef(usernameDoc.ref);
+  }
+  for (const notificationDoc of notificationsSnap.docs) {
+    addRef(notificationDoc.ref);
+  }
+
+  const allRefs = Array.from(refsToDelete.values());
+  const chunkSize = 450;
+  for (let i = 0; i < allRefs.length; i += chunkSize) {
+    const batch = deps.firestore.batch();
+    for (const ref of allRefs.slice(i, i + chunkSize)) {
+      batch.delete(ref);
+    }
+    await batch.commit();
+  }
+
+  await deps.cleanupStorage(uid);
 
   return { deleted: true, uid };
+};
+
+/**
+ * Callable Cloud Function: Delete User Account
+ *
+ * Server-authoritative account deletion that requires a recent login, deletes
+ * the Firebase Auth user record first, removes user/artist/private/schedule/
+ * username/notification documents in Firestore via Admin SDK, and then removes
+ * the user's Storage files (profile photos & artist flash artwork).
+ */
+export const deleteUserAccount = onCall(async (request) => {
+  return executeDeleteUserAccount(request.auth, {
+    firestore: db,
+    deleteAuthUser: (uid) => admin.auth().deleteUser(uid),
+    cleanupStorage: cleanupUserStorageFiles,
+  });
 });
+
+export const GUEST_SESSION_TTL_DAYS = 30;
+export const GUEST_SESSION_TTL_MS =
+  GUEST_SESSION_TTL_DAYS * 24 * 60 * 60 * 1000;
+
+export interface DeleteGuestSessionDeps {
+  firestore: admin.firestore.Firestore;
+  deleteAuthUser: (uid: string) => Promise<void>;
+  cleanupStorage: (uid: string) => Promise<void>;
+}
+
+/**
+ * Deletes an active anonymous guest session's Firebase Auth user, `/users/{uid}`
+ * Firestore document, and any stray Storage objects.
+ *
+ * Strictly restricted to callers authenticated via the `'anonymous'` provider
+ * whose `/users/{uid}` document is not marked as a permanent account.
+ */
+export const executeDeleteGuestSession = async (
+  authContext: DeleteUserAccountAuthContext | undefined,
+  deps: DeleteGuestSessionDeps
+): Promise<{ deleted: true; uid: string }> => {
+  if (!authContext) {
+    throw new HttpsError(
+      'unauthenticated',
+      'You must be signed in to clean up a guest session.'
+    );
+  }
+
+  const signInProvider = authContext.token?.firebase?.sign_in_provider;
+  if (signInProvider !== 'anonymous') {
+    throw new HttpsError(
+      'permission-denied',
+      'Only anonymous guest sessions can be cleaned up with this action.'
+    );
+  }
+
+  const uid = authContext.uid;
+  const userRef = deps.firestore.collection('users').doc(uid);
+  const existingSnap = await userRef.get();
+  if (existingSnap.exists && existingSnap.data()?.isAnonymous === false) {
+    throw new HttpsError(
+      'failed-precondition',
+      'This account has already been upgraded to a permanent profile.'
+    );
+  }
+
+  try {
+    await deps.deleteAuthUser(uid);
+  } catch (err: unknown) {
+    const errorCode =
+      err && typeof err === 'object' && 'code' in err
+        ? String((err as { code?: unknown }).code || '')
+        : '';
+    if (errorCode !== 'auth/user-not-found') {
+      throw err;
+    }
+  }
+
+  await userRef.delete();
+  await deps.cleanupStorage(uid);
+
+  return { deleted: true, uid };
+};
+
+/**
+ * Callable Cloud Function: Delete Guest Session
+ *
+ * Invoked when an anonymous guest signs out or switches into an existing
+ * permanent account, erasing the temporary Auth user and `/users/{uid}` doc.
+ */
+export const deleteGuestSession = onCall(async (request) => {
+  return executeDeleteGuestSession(request.auth, {
+    firestore: db,
+    deleteAuthUser: (uid) => admin.auth().deleteUser(uid),
+    cleanupStorage: cleanupUserStorageFiles,
+  });
+});
+
+const parseTimestampToMillis = (raw: unknown): number | null => {
+  if (!raw) return null;
+  if (
+    typeof raw === 'object' &&
+    raw !== null &&
+    'toMillis' in raw &&
+    typeof (raw as { toMillis?: unknown }).toMillis === 'function'
+  ) {
+    const ms = (raw as { toMillis: () => number }).toMillis();
+    return Number.isFinite(ms) ? ms : null;
+  }
+  if (raw instanceof Date) {
+    const ms = raw.getTime();
+    return Number.isFinite(ms) ? ms : null;
+  }
+  if (typeof raw === 'string') {
+    const ms = Date.parse(raw);
+    return Number.isFinite(ms) ? ms : null;
+  }
+  return null;
+};
+
+export interface AuthUserLookupResult {
+  providerData?: Array<{ providerId?: string }>;
+}
+
+export interface CleanupStaleGuestSessionsDeps {
+  firestore: admin.firestore.Firestore;
+  getAuthUser: (uid: string) => Promise<AuthUserLookupResult>;
+  deleteAuthUser: (uid: string) => Promise<void>;
+  cleanupStorage: (uid: string) => Promise<void>;
+  nowMs?: () => number;
+  ttlMs?: number;
+  logger?: Pick<Console, 'warn'>;
+}
+
+export interface CleanupStaleGuestSessionsSummary {
+  scanned: number;
+  deleted: number;
+  healedPermanent: number;
+  skippedActive: number;
+  errors: number;
+}
+
+/**
+ * Scans `/users` documents marked `isAnonymous == true` and erases sessions
+ * that are expired (`expiresAt <= now`) or older than 30 days.
+ *
+ * Safety check: verifies Firebase Auth before deleting. If the UID was
+ * upgraded to a permanent provider (email/Google/Apple/phone), heals the doc
+ * (`isAnonymous: false`, removes `expiresAt`) instead of deleting it.
+ */
+export const executeCleanupStaleGuestSessions = async (
+  deps: CleanupStaleGuestSessionsDeps
+): Promise<CleanupStaleGuestSessionsSummary> => {
+  const nowMs = (deps.nowMs ?? (() => Date.now()))();
+  const ttlMs = deps.ttlMs ?? GUEST_SESSION_TTL_MS;
+  const cutoffMs = nowMs - ttlMs;
+  const logger = deps.logger ?? console;
+
+  const snap = await deps.firestore
+    .collection('users')
+    .where('isAnonymous', '==', true)
+    .get();
+
+  const summary: CleanupStaleGuestSessionsSummary = {
+    scanned: snap.docs.length,
+    deleted: 0,
+    healedPermanent: 0,
+    skippedActive: 0,
+    errors: 0,
+  };
+
+  if (snap.docs.length === 0) {
+    return summary;
+  }
+
+  const refsToDelete: admin.firestore.DocumentReference[] = [];
+  const deletedUids: string[] = [];
+
+  for (const doc of snap.docs) {
+    const data = (doc.data() || {}) as Record<string, unknown>;
+    const expiresAtMs = parseTimestampToMillis(data.expiresAt);
+    const lastActivityMs =
+      parseTimestampToMillis(data.updatedAt) ??
+      parseTimestampToMillis(data.createdAt);
+
+    const isExpired =
+      expiresAtMs !== null
+        ? expiresAtMs <= nowMs
+        : lastActivityMs !== null && lastActivityMs <= cutoffMs;
+
+    if (!isExpired) {
+      summary.skippedActive += 1;
+      continue;
+    }
+
+    const uid = doc.id;
+    let authUserMissing = false;
+    let isUpgradedPermanent = false;
+
+    try {
+      const authRecord = await deps.getAuthUser(uid);
+      const providers = Array.isArray(authRecord?.providerData)
+        ? authRecord.providerData
+        : [];
+      if (providers.length > 0) {
+        isUpgradedPermanent = true;
+      }
+    } catch (err: unknown) {
+      const errorCode =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (errorCode === 'auth/user-not-found') {
+        authUserMissing = true;
+      } else {
+        summary.errors += 1;
+        logger.warn(
+          `[cleanupStaleGuestSessions] Auth lookup failed for ${uid}:`,
+          err
+        );
+        continue;
+      }
+    }
+
+    if (isUpgradedPermanent) {
+      try {
+        await doc.ref.set(
+          {
+            isAnonymous: false,
+            expiresAt: admin.firestore.FieldValue.delete(),
+          },
+          { merge: true }
+        );
+        summary.healedPermanent += 1;
+      } catch (err) {
+        summary.errors += 1;
+        logger.warn(
+          `[cleanupStaleGuestSessions] Failed to heal upgraded user ${uid}:`,
+          err
+        );
+      }
+      continue;
+    }
+
+    if (!authUserMissing) {
+      try {
+        await deps.deleteAuthUser(uid);
+      } catch (err: unknown) {
+        const errorCode =
+          err && typeof err === 'object' && 'code' in err
+            ? String((err as { code?: unknown }).code || '')
+            : '';
+        if (errorCode !== 'auth/user-not-found') {
+          summary.errors += 1;
+          logger.warn(
+            `[cleanupStaleGuestSessions] Failed to delete Auth user ${uid}:`,
+            err
+          );
+          continue;
+        }
+      }
+    }
+
+    refsToDelete.push(doc.ref);
+    deletedUids.push(uid);
+  }
+
+  const chunkSize = 450;
+  for (let i = 0; i < refsToDelete.length; i += chunkSize) {
+    const batch = deps.firestore.batch();
+    for (const ref of refsToDelete.slice(i, i + chunkSize)) {
+      batch.delete(ref);
+    }
+    await batch.commit();
+  }
+
+  for (const uid of deletedUids) {
+    await deps.cleanupStorage(uid);
+  }
+
+  summary.deleted = deletedUids.length;
+  return summary;
+};
+
+/**
+ * Scheduled Cloud Function: Daily Stale Guest Session Cleanup
+ *
+ * Runs every 24 hours to sweep abandoned anonymous guest profiles older than
+ * 30 days (or past their `expiresAt` timestamp) from Firebase Auth, Firestore,
+ * and Storage.
+ */
+export const cleanupStaleGuestSessions = onSchedule(
+  'every 24 hours',
+  async () => {
+    await executeCleanupStaleGuestSessions({
+      firestore: db,
+      getAuthUser: (uid) => admin.auth().getUser(uid),
+      deleteAuthUser: (uid) => admin.auth().deleteUser(uid),
+      cleanupStorage: cleanupUserStorageFiles,
+    });
+  }
+);

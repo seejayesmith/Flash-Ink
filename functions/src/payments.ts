@@ -28,6 +28,7 @@ import {
   formatDurationLabel,
   validateTouchUpEligibility,
 } from './touchups';
+import { assertAgeVerifiedUser } from './onboarding';
 
 export { generateServerBookingId } from './schedule';
 
@@ -1004,6 +1005,8 @@ export const createPaymentIntent = onCall(
     }
 
     const clientUid = request.auth.uid;
+    await assertAgeVerifiedUser(clientUid, 'booking an appointment');
+
     const data = (request.data || {}) as {
       currency?: string;
       flashId?: string;
@@ -1845,6 +1848,9 @@ export const stripeConnectWebhook = onRequest(
         const bookingRef = db.collection('bookings').doc(bookingId);
         const scheduleRef = db.collection('artist_schedules').doc(artistId);
         const artistRef = db.collection('artists').doc(artistId);
+        const artistPrivateSettingsRef = artistRef
+          .collection('private')
+          .doc('settings');
         const userRef = db.collection('users').doc(clientId);
         const appointmentRef = db
           .collection('appointments')
@@ -1870,6 +1876,7 @@ export const stripeConnectWebhook = onRequest(
             legacySlotLockSnap,
             flashLockSnap,
             artistSnap,
+            artistPrivateSettingsSnap,
             userSnap,
             canonicalThreadSnap,
           ] = await Promise.all([
@@ -1880,6 +1887,7 @@ export const stripeConnectWebhook = onRequest(
             legacySlotLockRef ? tx.get(legacySlotLockRef) : Promise.resolve(null),
             flashLockRef ? tx.get(flashLockRef) : Promise.resolve(null),
             tx.get(artistRef),
+            tx.get(artistPrivateSettingsRef),
             promoFeeWaived ? tx.get(userRef) : Promise.resolve(null),
             tx.get(canonicalThreadRef),
           ]);
@@ -2304,6 +2312,42 @@ export const stripeConnectWebhook = onRequest(
             flashImageUrl: String(existingBooking.flashImageUrl || ''),
           };
 
+          // For Flash bookings, optionally append the artist's customizable
+          // plain-text confirmation message right below the receipt card.
+          const DEFAULT_FLASH_CONFIRMATION_MESSAGE =
+            'Thanks for booking! Please arrive 10 minutes early, eat beforehand, and bring a valid photo ID. Feel free to message me here if you have any questions before your session.';
+          const privateSettingsData = (
+            artistPrivateSettingsSnap.exists
+              ? artistPrivateSettingsSnap.data()
+              : {}
+          ) as Record<string, unknown>;
+          const confirmationEnabled =
+            typeof privateSettingsData.flashBookingConfirmationEnabled === 'boolean'
+              ? privateSettingsData.flashBookingConfirmationEnabled
+              : true;
+          const rawConfirmationMessage =
+            typeof privateSettingsData.flashBookingConfirmationMessage === 'string'
+              ? privateSettingsData.flashBookingConfirmationMessage.trim()
+              : '';
+          const resolvedConfirmationText = (
+            rawConfirmationMessage || DEFAULT_FLASH_CONFIRMATION_MESSAGE
+          ).slice(0, 1000);
+
+          const confirmationMsgId = `msg_${bookingId}_confirmation`;
+          const confirmationIso = new Date(nowMs + 1).toISOString();
+          const confirmationMessage: Record<string, unknown> | null =
+            !isTouchUp && confirmationEnabled && resolvedConfirmationText.length > 0
+              ? {
+                  id: confirmationMsgId,
+                  senderId: artistId,
+                  senderName: artistName,
+                  text: resolvedConfirmationText,
+                  timestamp: confirmationIso,
+                  isFromArtist: true,
+                  type: 'text',
+                }
+              : null;
+
           const baseThreadPayload: Record<string, unknown> = {
             id: threadId,
             artistId,
@@ -2339,6 +2383,36 @@ export const stripeConnectWebhook = onRequest(
               String((m as Record<string, unknown>).id || '').trim() ===
                 receiptMsgId
           );
+          const confirmationAlreadyInThread =
+            confirmationMessage !== null &&
+            existingCanonicalMessages.some(
+              (m) =>
+                m &&
+                typeof m === 'object' &&
+                String((m as Record<string, unknown>).id || '').trim() ===
+                  confirmationMsgId
+            );
+
+          const messagesToAppend: Record<string, unknown>[] = [];
+          if (!receiptAlreadyInThread) {
+            messagesToAppend.push(receiptMessage);
+          }
+          if (confirmationMessage && !confirmationAlreadyInThread) {
+            messagesToAppend.push(confirmationMessage);
+          }
+
+          const latestAppendedMessage =
+            messagesToAppend.length > 0
+              ? messagesToAppend[messagesToAppend.length - 1]
+              : null;
+          const latestMessageText = latestAppendedMessage
+            ? String(latestAppendedMessage.text || receiptText)
+            : receiptText;
+          const latestMessageTime = latestAppendedMessage
+            ? String(latestAppendedMessage.timestamp || nowIso)
+            : nowIso;
+          const hasNewConfirmation =
+            confirmationMessage !== null && !confirmationAlreadyInThread;
 
           if (!canonicalThreadSnap.exists) {
             tx.set(
@@ -2347,28 +2421,34 @@ export const stripeConnectWebhook = onRequest(
                 ...baseThreadPayload,
                 bookingId,
                 createdAt: nowIso,
-                lastMessage: receiptText,
-                lastMessageTime: nowIso,
-                unreadCount: 0,
-                clientUnreadCount: 0,
+                lastMessage: latestMessageText,
+                lastMessageTime: latestMessageTime,
+                unreadCount: hasNewConfirmation ? 1 : 0,
+                clientUnreadCount: hasNewConfirmation ? 1 : 0,
                 artistUnreadCount: 1,
                 clientLastReadAt: nowIso,
-                messages: [receiptMessage],
+                messages: messagesToAppend,
               },
               { merge: true }
             );
-          } else if (!receiptAlreadyInThread) {
+          } else if (messagesToAppend.length > 0) {
             tx.set(
               threadRef,
               {
                 ...baseThreadPayload,
-                lastMessage: receiptText,
-                lastMessageTime: nowIso,
-                unreadCount: 0,
-                clientUnreadCount: 0,
+                lastMessage: latestMessageText,
+                lastMessageTime: latestMessageTime,
+                unreadCount: hasNewConfirmation
+                  ? admin.firestore.FieldValue.increment(1)
+                  : 0,
+                clientUnreadCount: hasNewConfirmation
+                  ? admin.firestore.FieldValue.increment(1)
+                  : 0,
                 clientLastReadAt: nowIso,
-                artistUnreadCount: admin.firestore.FieldValue.increment(1),
-                messages: admin.firestore.FieldValue.arrayUnion(receiptMessage),
+                artistUnreadCount: !receiptAlreadyInThread
+                  ? admin.firestore.FieldValue.increment(1)
+                  : existingCanonicalData.artistUnreadCount ?? 0,
+                messages: admin.firestore.FieldValue.arrayUnion(...messagesToAppend),
               },
               { merge: true }
             );
@@ -2380,6 +2460,13 @@ export const stripeConnectWebhook = onRequest(
             tx.set(
               threadRef.collection('messages').doc(receiptMsgId),
               receiptMessage,
+              { merge: true }
+            );
+          }
+          if (confirmationMessage && !confirmationAlreadyInThread) {
+            tx.set(
+              threadRef.collection('messages').doc(confirmationMsgId),
+              confirmationMessage,
               { merge: true }
             );
           }

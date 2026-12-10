@@ -25,6 +25,7 @@ import '../../widgets/photo_source_bottom_sheet.dart';
 import 'artist_edit_profile_screen.dart';
 import 'artist_account_settings_screen.dart';
 import 'artist_manage_policies_screen.dart';
+import 'artist_booking_confirmation_message_screen.dart';
 import '../location_settings_screen.dart';
 import '../app_info_screen.dart';
 import '../main_feed_screen.dart';
@@ -106,6 +107,9 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
   List<StudioPolicy> _policies = List<StudioPolicy>.from(
     MockFixtures.defaultStudioPolicies,
   );
+  bool _flashBookingConfirmationEnabled = true;
+  String _flashBookingConfirmationMessage =
+      ArtistRepository.defaultFlashBookingConfirmationMessage;
 
   // Notification preferences
   bool _bookingAlerts = true;
@@ -380,6 +384,18 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
             } else if (privateData.containsKey('pendingBackupEmail') &&
                 privateData['pendingBackupEmail'] == null) {
               _pendingBackupEmail = null;
+            }
+            if (privateData['flashBookingConfirmationEnabled'] is bool) {
+              _flashBookingConfirmationEnabled =
+                  privateData['flashBookingConfirmationEnabled'] as bool;
+            }
+            if (privateData['flashBookingConfirmationMessage'] is String &&
+                (privateData['flashBookingConfirmationMessage'] as String)
+                    .trim()
+                    .isNotEmpty) {
+              _flashBookingConfirmationMessage =
+                  (privateData['flashBookingConfirmationMessage'] as String)
+                      .trim();
             }
           });
         }
@@ -711,6 +727,36 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
     }
   }
 
+  Future<void> _showBookingConfirmationMessageScreen() async {
+    final currentUser = _authService.currentUser;
+    final injectedDb = _resolveInjectedFirestore();
+    final updated = await Navigator.push<FlashBookingConfirmationSettings>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ArtistBookingConfirmationMessageScreen(
+          initialEnabled: _flashBookingConfirmationEnabled,
+          initialMessage: _flashBookingConfirmationMessage,
+          currentUid: currentUser?.uid ?? widget.artist?.id,
+          firestore: injectedDb,
+        ),
+      ),
+    );
+
+    if (updated != null && mounted) {
+      setState(() {
+        _flashBookingConfirmationEnabled = updated.enabled;
+        _flashBookingConfirmationMessage = updated.message;
+      });
+      FlashSnackBar.showSuccess(
+        context,
+        updated.enabled
+            ? 'Booking confirmation message saved'
+            : 'Auto-confirmation message turned off',
+        duration: const Duration(seconds: 2),
+      );
+    }
+  }
+
   void _showAccountSettingsModal() {
     Navigator.push(
       context,
@@ -999,6 +1045,17 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
               _buildSettingsTile(
+                key: const Key('artist_booking_confirmation_message_tile'),
+                icon: Icons.mark_chat_read_outlined,
+                title: 'Booking Confirmation Message',
+                subtitle: _flashBookingConfirmationEnabled
+                    ? 'Auto-sent in chat after Flash bookings'
+                    : 'Auto-send paused',
+                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                onTap: _showBookingConfirmationMessageScreen,
+              ),
+              const Divider(color: AppTheme.darkBorder, height: 1),
+              _buildSettingsTile(
                 icon: Icons.healing_outlined,
                 title: 'Tattoo Aftercare Guide',
                 subtitle: 'Standardized healing instructions and recommended balms',
@@ -1115,7 +1172,7 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
         children: [
           Row(
             children: [
-              // Avatar with Gold Border, Silhouette fallback, and Edit Badge
+              // Avatar with Silhouette fallback and Edit Badge
               SizedBox(
                 width: 86,
                 height: 86,
@@ -1131,23 +1188,9 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
                           key: const Key('artist_avatar_image_button'),
                           behavior: HitTestBehavior.opaque,
                           onTap: _handleEditPhoto,
-                          child: Container(
+                          child: SizedBox(
                             width: 76,
                             height: 76,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppTheme.gold,
-                                width: 2.0,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppTheme.gold.withAlpha(50),
-                                  blurRadius: 8,
-                                  spreadRadius: 1,
-                                ),
-                              ],
-                            ),
                             child: ClipOval(
                               child: _isUploadingPhoto
                                   ? Container(

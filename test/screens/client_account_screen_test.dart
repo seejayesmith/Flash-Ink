@@ -13,7 +13,7 @@ import 'package:flash_ink/features/explore/presentation/screens/explore_screen.d
 import 'package:flash_ink/features/explore/presentation/screens/saved_bookmarks_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flash_ink/screens/location_settings_screen.dart';
+import 'package:flash_ink/widgets/flash_switch.dart';
 
 class MockTestUser extends Fake implements User {
   @override
@@ -217,7 +217,7 @@ void main() {
         expect(find.text('Alice Walker'), findsNothing);
         expect(find.text('@flashclient'), findsWidgets);
         expect(find.text('collector@flash.ink'), findsWidgets);
-        expect(find.text('COLLECTOR • VERIFIED'), findsOneWidget);
+        expect(find.text('COLLECTOR'), findsOneWidget);
 
         // Check stats
         expect(find.text('Upcoming Bookings'), findsOneWidget);
@@ -374,12 +374,20 @@ void main() {
         await tester.tap(deleteBtn);
         await tester.pumpAndSettle();
 
-        // Verify standard deletion modal
+        // Verify confirmation modal with disabled confirm button until acknowledged
         expect(find.byKey(const Key('delete_account_modal_title')), findsOneWidget);
         expect(find.byKey(const Key('delete_account_cancel_button')), findsOneWidget);
         expect(find.byKey(const Key('delete_account_confirm_button')), findsOneWidget);
+        expect(find.byKey(const Key('delete_account_acknowledge_checkbox')), findsOneWidget);
 
-        // Confirm deletion
+        final confirmBefore = tester.widget<ElevatedButton>(
+          find.byKey(const Key('delete_account_confirm_button')),
+        );
+        expect(confirmBefore.onPressed, isNull);
+
+        // Acknowledge and confirm deletion
+        await tester.tap(find.byKey(const Key('delete_account_acknowledge_checkbox')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('delete_account_confirm_button')));
         await tester.pump();
         await tester.pump();
@@ -419,7 +427,7 @@ void main() {
     );
 
     testWidgets(
-      'Tapping Location Permissions tile opens LocationSettingsScreen',
+      'Tapping Location Permissions tile toggles location permission switch',
       (WidgetTester tester) async {
         final fakeAuth = FakeAccountAuthService();
         await tester.pumpWidget(
@@ -440,11 +448,29 @@ void main() {
         expect(locationTile, findsOneWidget);
         expect(find.text('Location Permissions'), findsOneWidget);
 
+        final switchFinder = find.descendant(
+          of: locationTile,
+          matching: find.byType(FlashSwitch),
+        );
+        expect(switchFinder, findsOneWidget);
+
+        final initialValue = tester.widget<FlashSwitch>(switchFinder).value;
+
         await tester.tap(locationTile);
         await tester.pumpAndSettle();
 
-        expect(find.byType(LocationSettingsScreen), findsOneWidget);
-        expect(find.byKey(const Key('location_settings_title')), findsOneWidget);
+        expect(
+          tester.widget<FlashSwitch>(switchFinder).value,
+          !initialValue,
+        );
+
+        await tester.tap(locationTile);
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<FlashSwitch>(switchFinder).value,
+          initialValue,
+        );
       },
     );
   });

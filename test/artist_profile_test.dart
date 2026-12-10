@@ -122,7 +122,7 @@ void main() {
       }
 
       // Verify Custom Request banner
-      expect(find.text('Got an idea? Submit a Custom Request.'), findsOneWidget);
+      expect(find.text('Submit a Custom Request'), findsOneWidget);
 
       // Verify segmented view toggles
       expect(find.text('Available'), findsOneWidget);
@@ -251,8 +251,13 @@ void main() {
         ),
       );
 
-      // Tap custom request banner
-      final bannerFinder = find.text('Got an idea? Submit a Custom Request.');
+      // Tap custom request banner (now located below the flash grid)
+      final bannerFinder = find.text('Submit a Custom Request');
+      await tester.scrollUntilVisible(
+        bannerFinder,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(bannerFinder);
       await tester.pumpAndSettle();
 
@@ -301,7 +306,7 @@ void main() {
       expect(decoration.gradient, isNull);
     });
 
-    testWidgets('CustomRequestBanner renders with subtle gold-to-dark gradient decoration', (tester) async {
+    testWidgets('CustomRequestBanner renders with solid warm dark-gold decoration', (tester) async {
       final artist = Artist.mockArtists.first;
 
       await tester.pumpWidget(
@@ -321,9 +326,8 @@ void main() {
       final ink = tester.widget<Ink>(inkFinder);
       final decoration = ink.decoration as BoxDecoration?;
       expect(decoration, isNotNull);
-      expect(decoration!.gradient, isA<LinearGradient>());
-      final gradient = decoration.gradient as LinearGradient;
-      expect(gradient.colors, equals(const [Color(0xFF262218), Color(0xFF141717)]));
+      expect(decoration!.color, equals(AppTheme.customRequestBackground));
+      expect(decoration.gradient, isNull);
     });
   });
 
@@ -547,7 +551,7 @@ void main() {
 
       expect(find.text('1 of 1'), findsOneWidget);
       expect(find.text('AVAILABLE'), findsNothing);
-      expect(find.byIcon(Icons.stars_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.stars_rounded), findsNothing);
     });
 
     testWidgets('FlashPieceCard does not render any badge for repeatable piece', (tester) async {

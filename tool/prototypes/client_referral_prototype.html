@@ -1,0 +1,2135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flash.Ink Client Referral Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      /* Flash.Ink core tokens from lib/theme/app_theme.dart */
+      --bg-canvas: #0c0e0e;
+      --onyx-bg: #121414;
+      --onyx-surface: #141616;
+      --card-bg: #171a1a;
+      --onyx-container: #1e2020;
+      --warm-gold-surface: #262218;
+      --gold-badge-bg: #38351f;
+
+      --border-subtle: #262929;
+      --border-dark: #2e3232;
+      --border-action: #333737;
+      --border-gold: #4d4530;
+      --border-gold-strong: #7a6b29;
+
+      --gold: #eec200;
+      --gold-tint: rgba(238, 194, 0, 0.14);
+      --text-primary: #f9fafa;
+      --text-secondary: #b0b5b5;
+      --text-muted: #919696;
+      --text-hint: #6b7171;
+      --success: #22c55e;
+      --success-tint: rgba(34, 197, 94, 0.12);
+      --error: #ef4444;
+
+      /* Strict 3-size body scale */
+      --text-heading: 1.25rem; /* 20px */
+      --text-body: 0.9375rem;  /* 15px */
+      --text-sm: 0.8125rem;    /* 13px */
+
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-pill: 999px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 16px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      font-variant-numeric: tabular-nums;
+      overflow-x: hidden;
+    }
+
+    /* Top Workbench Bar */
+    .workbench-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(12, 14, 14, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .workbench-header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .brand-glyph {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--gold);
+      color: #121414;
+      display: grid;
+      place-items: center;
+    }
+
+    .brand-name {
+      font-size: 1.125rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .brand-sub {
+      color: var(--text-muted);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      margin-left: 6px;
+    }
+
+    /* Connected Segmented Control for Screen Switching */
+    .flow-segmented {
+      display: inline-flex;
+      background: var(--onyx-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 4px;
+      gap: 2px;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .flow-seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
+
+    .flow-seg-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .flow-seg-btn[aria-selected="true"] {
+      background: var(--onyx-container);
+      color: var(--gold);
+      box-shadow: inset 0 0 0 1px var(--border-gold);
+    }
+
+    /* Main Workspace Layout */
+    .workbench-main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px 24px 56px;
+      display: grid;
+      grid-template-columns: 414px minmax(0, 1fr);
+      gap: 40px;
+      align-items: start;
+    }
+
+    /* Mobile Device Stage */
+    .device-stage {
+      position: sticky;
+      top: 84px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .phone-frame {
+      width: 390px;
+      height: 780px;
+      max-width: 100%;
+      background: var(--onyx-bg);
+      border-radius: 44px;
+      border: 1px solid var(--border-dark);
+      box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.65),
+        0 0 0 8px #171a1a,
+        0 0 0 9px #262929;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-status-bar {
+      height: 44px;
+      padding: 12px 26px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--text-primary);
+      flex-shrink: 0;
+      position: relative;
+      z-index: 5;
+      background: var(--onyx-bg);
+    }
+
+    .phone-notch {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 104px;
+      height: 24px;
+      border-radius: 16px;
+      background: #060707;
+    }
+
+    .status-icons {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .phone-viewport {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      position: relative;
+      scrollbar-width: none;
+    }
+
+    .phone-viewport::-webkit-scrollbar {
+      display: none;
+    }
+
+    .phone-screen {
+      display: none;
+      padding: 12px 20px 32px;
+      min-height: 100%;
+      animation: screenIn 220ms var(--ease-out);
+    }
+
+    .phone-screen.is-active {
+      display: block;
+    }
+
+    @keyframes screenIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Shared Phone UI Patterns */
+    .phone-nav-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      min-height: 36px;
+    }
+
+    .icon-circle-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border-action);
+      background: var(--onyx-container);
+      color: var(--text-primary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+    }
+
+    .icon-circle-btn:hover {
+      border-color: var(--border-gold);
+    }
+
+    .phone-nav-title {
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .phone-nav-spacer {
+      width: 36px;
+    }
+
+    .screen-h2 {
+      font-size: var(--text-heading);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      margin: 0 0 6px;
+      color: var(--text-primary);
+    }
+
+    .screen-copy {
+      font-size: var(--text-body);
+      color: var(--text-secondary);
+      margin: 0;
+      max-width: 65ch;
+    }
+
+    .screen-meta {
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    /* Buttons (max 1 primary CTA per section) */
+    .btn-gold {
+      width: 100%;
+      border: none;
+      border-radius: var(--radius-md);
+      background: var(--gold);
+      color: #121414;
+      font-family: inherit;
+      font-size: var(--text-body);
+      font-weight: 700;
+      padding: 14px 18px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 150ms var(--ease-out), filter 150ms var(--ease-out);
+    }
+
+    .btn-gold:hover {
+      filter: brightness(1.06);
+    }
+
+    .btn-gold:active {
+      transform: scale(0.985);
+    }
+
+    .btn-subtle-link {
+      width: 100%;
+      border: 1px solid var(--border-dark);
+      border-radius: var(--radius-md);
+      background: var(--onyx-container);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: var(--text-body);
+      font-weight: 600;
+      padding: 12px 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+    }
+
+    .btn-subtle-link:hover {
+      border-color: var(--border-gold);
+    }
+
+    .text-action-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--gold);
+      font-family: inherit;
+      font-size: var(--text-sm);
+      font-weight: 700;
+      padding: 6px 2px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 150ms var(--ease-out);
+    }
+
+    .text-action-btn:hover {
+      opacity: 0.85;
+    }
+
+    /* Surface Sections (flat, no nested card-in-card cages) */
+    .surface-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+    }
+
+    .surface-gold {
+      background: var(--warm-gold-surface);
+      border: 1px solid var(--border-gold);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+    }
+
+    .hairline {
+      height: 1px;
+      background: var(--border-subtle);
+      margin: 14px 0;
+      border: none;
+    }
+
+    /* Screen 1: Unlocked Artist Chat + Booking Confirmed Receipt */
+    .chat-header-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .chat-artist-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--warm-gold-surface);
+      border: 1.5px solid var(--border-gold-strong);
+      color: var(--gold);
+      font-size: var(--text-sm);
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .chat-header-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .chat-header-name {
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .chat-header-sub {
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      margin: 1px 0 0;
+    }
+
+    .chat-date-divider {
+      text-align: center;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      margin: 4px 0 14px;
+    }
+
+    .receipt-tile {
+      background: var(--onyx-container);
+      border: 1.5px solid var(--border-gold);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 14px rgba(238, 194, 0, 0.08);
+    }
+
+    .receipt-tile-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 15px;
+      border-bottom: 1px solid var(--border-dark);
+      color: var(--gold);
+      font-size: var(--text-sm);
+      font-weight: 700;
+    }
+
+    .receipt-tile-body {
+      padding: 14px 15px;
+    }
+
+    .artist-bubble-wrap {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .artist-bubble {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px 16px 16px 4px;
+      padding: 12px 14px;
+      max-width: 88%;
+    }
+
+    .artist-bubble-text {
+      font-size: var(--text-body);
+      color: var(--text-primary);
+      margin: 0 0 4px;
+    }
+
+    .artist-bubble-time {
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .chat-composer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      padding: 8px 10px 8px 14px;
+      border-radius: var(--radius-pill);
+      background: var(--onyx-container);
+      border: 1px solid var(--border-dark);
+    }
+
+    .chat-composer-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: var(--text-sm);
+      outline: none;
+    }
+
+    .chat-composer-input::placeholder {
+      color: var(--text-hint);
+    }
+
+    .chat-send-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: none;
+      background: var(--gold);
+      color: #121414;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .flash-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .flash-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-sm);
+      background: #1d2020;
+      border: 1px solid var(--border-dark);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .flash-title {
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .flash-artist {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--gold);
+      margin: 2px 0 0;
+    }
+
+    .kv-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      font-size: var(--text-sm);
+    }
+
+    .kv-label {
+      color: var(--text-muted);
+    }
+
+    .kv-value {
+      color: var(--text-primary);
+      font-weight: 600;
+      text-align: right;
+    }
+
+    .invite-link-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(18, 20, 20, 0.72);
+      border: 1px solid var(--border-gold);
+      margin: 14px 0;
+    }
+
+    .invite-link-text {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .copy-inline-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--gold);
+      font-family: inherit;
+      font-size: var(--text-sm);
+      font-weight: 700;
+      padding: 4px 6px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: opacity 150ms var(--ease-out);
+    }
+
+    .copy-inline-btn:hover {
+      opacity: 0.8;
+    }
+
+    .invite-footer-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+    }
+
+    /* Screen 2: Client Referral Hub */
+    .credit-balance-block {
+      padding: 20px 18px;
+      background: linear-gradient(155deg, #272214 0%, #171a1a 68%);
+      border: 1px solid var(--border-gold);
+      border-radius: var(--radius-lg);
+      margin-bottom: 20px;
+    }
+
+    .credit-big-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .credit-number {
+      font-size: 3rem;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      color: var(--gold);
+    }
+
+    .credit-unit {
+      font-size: var(--text-heading);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .section-block {
+      margin-top: 22px;
+    }
+
+    .section-title {
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0 0 10px;
+    }
+
+    .step-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .step-item {
+      display: grid;
+      grid-template-columns: 24px 1fr;
+      gap: 10px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      align-items: start;
+    }
+
+    .step-item:last-child {
+      border-bottom: none;
+    }
+
+    .step-num {
+      font-size: var(--text-sm);
+      font-weight: 800;
+      color: var(--gold);
+      padding-top: 1px;
+    }
+
+    .step-text-main {
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 0 0 2px;
+    }
+
+    .activity-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .activity-row:last-child {
+      border-bottom: none;
+    }
+
+    .activity-person {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .avatar-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--onyx-container);
+      border: 1px solid var(--border-dark);
+      color: var(--text-primary);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .activity-name {
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .activity-status-earned {
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--success);
+      white-space: nowrap;
+    }
+
+    .activity-status-pending {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* Screen 3: Invited Friend Sign-Up */
+    .wordmark-center {
+      text-align: center;
+      padding: 10px 0 20px;
+    }
+
+    .wordmark-logo {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .wordmark-logo span {
+      color: var(--gold);
+    }
+
+    .referral-welcome-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--warm-gold-surface);
+      border: 1px solid var(--border-gold);
+      margin-bottom: 20px;
+    }
+
+    .underlined-field {
+      margin-bottom: 18px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .field-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border-dark);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: var(--text-body);
+      padding: 10px 0;
+      outline: none;
+      transition: border-color 160ms var(--ease-out);
+    }
+
+    .field-input::placeholder {
+      color: var(--text-hint);
+    }
+
+    .field-input:focus {
+      border-bottom-color: var(--text-primary);
+    }
+
+    .referral-accordion-trigger {
+      appearance: none;
+      width: 100%;
+      border: none;
+      border-bottom: 1px solid var(--border-subtle);
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      padding: 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      margin-bottom: 16px;
+      transition: color 160ms var(--ease-out);
+    }
+
+    .referral-accordion-trigger:hover {
+      color: var(--text-primary);
+    }
+
+    .code-inline-wrap {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .code-feedback {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      margin: 0 0 16px;
+    }
+
+    .code-feedback.is-valid {
+      color: var(--success);
+    }
+
+    .code-feedback.is-invalid {
+      color: var(--error);
+    }
+
+    .divider-or {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 18px 0;
+      color: var(--text-muted);
+      font-size: var(--text-sm);
+    }
+
+    .divider-or::before,
+    .divider-or::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border-subtle);
+    }
+
+    .oauth-stack {
+      display: grid;
+      gap: 10px;
+    }
+
+    /* Screen 4: Checkout Payment Breakdown */
+    .stepper-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+
+    .stepper-seg {
+      height: 3px;
+      border-radius: 2px;
+      background: var(--border-dark);
+    }
+
+    .stepper-seg.is-done {
+      background: var(--gold);
+    }
+
+    .price-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      font-size: var(--text-body);
+    }
+
+    .price-row-label {
+      color: var(--text-secondary);
+    }
+
+    .price-row-value {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .price-strike {
+      text-decoration: line-through;
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-right: 6px;
+    }
+
+    .price-free {
+      color: var(--success);
+      font-weight: 800;
+    }
+
+    .credit-applied-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      margin: 8px 0 6px;
+      border-radius: var(--radius-sm);
+      background: var(--success-tint);
+      color: var(--success);
+      font-size: var(--text-sm);
+      font-weight: 600;
+    }
+
+    .credit-prompt-line {
+      padding: 10px 12px;
+      margin: 8px 0 6px;
+      border-radius: var(--radius-sm);
+      background: var(--warm-gold-surface);
+      border: 1px solid var(--border-gold);
+      color: var(--text-secondary);
+      font-size: var(--text-sm);
+    }
+
+    .escrow-note {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: var(--card-bg);
+      border: 1px solid var(--border-gold);
+      margin: 16px 0 20px;
+    }
+
+    /* Native Share Sheet Overlay inside Phone Frame */
+    .phone-sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms var(--ease-out);
+      z-index: 20;
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .phone-sheet-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .phone-sheet {
+      width: 100%;
+      background: var(--onyx-container);
+      border-top: 1px solid var(--border-dark);
+      border-radius: 24px 24px 0 0;
+      padding: 14px 20px 28px;
+      transform: translateY(24px);
+      transition: transform 220ms var(--ease-out);
+    }
+
+    .phone-sheet-backdrop.is-open .phone-sheet {
+      transform: translateY(0);
+    }
+
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--border-action);
+      margin: 0 auto 14px;
+    }
+
+    .share-targets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 16px 0 18px;
+    }
+
+    .share-target-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .share-target-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--card-bg);
+      border: 1px solid var(--border-dark);
+      color: var(--text-primary);
+      display: grid;
+      place-items: center;
+      transition: border-color 160ms var(--ease-out);
+    }
+
+    .share-target-btn:hover .share-target-icon {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    /* Toast inside Phone Frame */
+    .phone-toast {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 20px;
+      z-index: 30;
+      background: #1b241d;
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: var(--text-primary);
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+    }
+
+    .phone-toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Right Panel: Flow Inspector & Interactive Controls */
+    .inspector-panel {
+      display: grid;
+      gap: 24px;
+    }
+
+    .inspector-heading {
+      font-size: clamp(1.75rem, 2.5vw, 2.25rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      margin: 0 0 10px;
+    }
+
+    .inspector-intro {
+      font-size: var(--text-body);
+      color: var(--text-secondary);
+      margin: 0;
+      max-width: 58ch;
+    }
+
+    .controls-block {
+      background: var(--onyx-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .control-label {
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0 0 2px;
+    }
+
+    .mini-segmented {
+      display: inline-flex;
+      background: var(--onyx-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .mini-seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .mini-seg-btn[aria-pressed="true"] {
+      background: var(--onyx-container);
+      color: var(--gold);
+    }
+
+    .flow-notes {
+      background: var(--onyx-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+
+    .flow-notes h3 {
+      font-size: var(--text-heading);
+      font-weight: 700;
+      margin: 0 0 8px;
+      letter-spacing: -0.02em;
+    }
+
+    .flow-notes ul {
+      margin: 12px 0 0;
+      padding-left: 18px;
+      color: var(--text-secondary);
+      font-size: var(--text-body);
+      display: grid;
+      gap: 8px;
+    }
+
+    .loop-summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .loop-item {
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      color: inherit;
+      transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+    }
+
+    .loop-item:hover {
+      border-color: var(--border-gold);
+    }
+
+    .loop-item.is-active {
+      background: var(--warm-gold-surface);
+      border-color: var(--border-gold-strong);
+    }
+
+    .loop-item-title {
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0 0 4px;
+    }
+
+    /* Responsive Mobile Layout */
+    @media (max-width: 960px) {
+      .workbench-header-inner {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 12px 16px;
+        gap: 10px;
+      }
+
+      .brand-sub {
+        display: none;
+      }
+
+      .workbench-main {
+        grid-template-columns: 1fr;
+        padding: 20px 16px 40px;
+        gap: 28px;
+      }
+
+      .device-stage {
+        position: static;
+      }
+
+      .phone-frame {
+        width: 100%;
+        max-width: 390px;
+        height: 760px;
+        border-radius: 32px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      }
+
+      .loop-summary {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="workbench-header">
+    <div class="workbench-header-inner">
+      <a href="#top" class="brand-mark" aria-label="Flash.Ink Prototype">
+        <span class="brand-glyph" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
+          </svg>
+        </span>
+        <span class="brand-name">Flash.Ink</span>
+        <span class="brand-sub">Client referral prototype</span>
+      </a>
+
+      <nav class="flow-segmented" role="tablist" aria-label="Referral flow screens">
+        <button class="flow-seg-btn" role="tab" data-screen="confirmation" aria-selected="true">
+          Chat confirmation
+        </button>
+        <button class="flow-seg-btn" role="tab" data-screen="hub" aria-selected="false">
+          Referral hub
+        </button>
+        <button class="flow-seg-btn" role="tab" data-screen="signup" aria-selected="false">
+          Friend sign-up
+        </button>
+        <button class="flow-seg-btn" role="tab" data-screen="checkout" aria-selected="false">
+          Checkout credit
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="workbench-main">
+    <!-- Left Column: Live Mobile Device Preview -->
+    <section class="device-stage" aria-label="Interactive mobile app preview">
+      <div class="phone-frame">
+        <div class="phone-status-bar">
+          <span>9:41</span>
+          <div class="phone-notch" aria-hidden="true"></div>
+          <span class="status-icons" aria-hidden="true">
+            <svg width="15" height="11" viewBox="0 0 15 11" fill="currentColor">
+              <rect x="0" y="7" width="2.5" height="4" rx="0.8" />
+              <rect x="4" y="5" width="2.5" height="6" rx="0.8" />
+              <rect x="8" y="2.5" width="2.5" height="8.5" rx="0.8" />
+              <rect x="12" y="0" width="2.5" height="11" rx="0.8" />
+            </svg>
+            <svg width="20" height="11" viewBox="0 0 20 11" fill="none">
+              <rect x="0.75" y="0.75" width="16.5" height="9.5" rx="2.5" stroke="currentColor" stroke-width="1.4" />
+              <rect x="2.5" y="2.5" width="12.5" height="6" rx="1.2" fill="currentColor" />
+              <rect x="18.2" y="3.5" width="1.8" height="4" rx="0.9" fill="currentColor" />
+            </svg>
+          </span>
+        </div>
+
+        <div class="phone-viewport" id="phoneViewport">
+          <!-- SCREEN 1: UNLOCKED ARTIST CHAT + CONFIRMATION RECEIPT -->
+          <article class="phone-screen is-active" id="screen-confirmation" aria-label="Unlocked artist chat confirmation screen">
+            <div class="chat-header-bar">
+              <button class="icon-circle-btn" type="button" data-go-screen="checkout" aria-label="Back to checkout">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              <div class="chat-artist-avatar" aria-hidden="true">OM</div>
+              <div class="chat-header-meta">
+                <p class="chat-header-name">OddMaree</p>
+                <p class="chat-header-sub">Burnside Ink · Direct chat unlocked</p>
+              </div>
+            </div>
+
+            <p class="chat-date-divider">Today · Deposit secured in escrow</p>
+
+            <!-- Auto-generated BookingReceiptMessageTile -->
+            <div class="receipt-tile">
+              <div class="receipt-tile-header">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                  <polyline points="22 4 12 14.01 9 11.01" />
+                </svg>
+                <span>Booking confirmed · Ref FL-8492</span>
+              </div>
+              <div class="receipt-tile-body">
+                <div class="flash-row">
+                  <div class="flash-thumb" aria-hidden="true">
+                    <svg width="32" height="32" viewBox="0 0 48 48" fill="none" stroke="#EEC200" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M24 10v28" />
+                      <path d="M24 18C18 11 9 12 8 20c-.8 6 5 10 16 8" />
+                      <path d="M24 18c6-7 15-6 16 2 .8 6-5 10-16 8" />
+                      <path d="M24 27c-6 1-11 5-9 10 2 4 7 2 9-3" />
+                      <path d="M24 27c6 1 11 5 9 10-2 4-7 2-9-3" />
+                    </svg>
+                  </div>
+                  <div>
+                    <p class="flash-title">Botanical Moth</p>
+                    <p class="flash-artist">Thu, Dec 17 · 2:00 PM (2 hrs)</p>
+                  </div>
+                </div>
+                <hr class="hairline" />
+                <div class="kv-list">
+                  <div class="kv-row">
+                    <span class="kv-label">Placement</span>
+                    <span class="kv-value">Left Forearm</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-label">Deposit held</span>
+                    <span class="kv-value">$60 (escrow)</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-label">Balance at studio</span>
+                    <span class="kv-value">$180</span>
+                  </div>
+                </div>
+                <div style="margin-top: 12px;">
+                  <button class="text-action-btn" type="button" id="addToCalendarBtn">
+                    + Add to Calendar
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Auto-generated Artist Welcome Message -->
+            <div class="artist-bubble-wrap">
+              <div class="chat-artist-avatar" style="width: 28px; height: 28px; font-size: 0.7rem;" aria-hidden="true">OM</div>
+              <div class="artist-bubble">
+                <p class="artist-bubble-text">
+                  Hey! Thanks for claiming Botanical Moth. Your spot for Dec 17 at 2:00 PM is locked in. Message me here anytime if you have sizing or prep questions.
+                </p>
+                <p class="artist-bubble-time">Auto-message from OddMaree · Just now</p>
+              </div>
+            </div>
+
+            <!-- Flash System Referral Card (distinct from artist voice) -->
+            <div class="surface-gold">
+              <h3 class="screen-h2" style="margin-bottom: 6px;">Earn a free booking for next time</h3>
+              <p class="screen-copy">
+                Share your Flash invite link. Every friend who joins waives the platform booking fee on your next tattoo.
+              </p>
+
+              <div class="invite-link-bar">
+                <span class="invite-link-text" id="confirmInviteLink">flash.ink/i/maya-84</span>
+                <button class="copy-inline-btn" type="button" data-copy-link>Copy</button>
+              </div>
+
+              <button class="btn-gold" type="button" data-open-share>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                  <polyline points="16 6 12 2 8 6" />
+                  <line x1="12" y1="2" x2="12" y2="15" />
+                </svg>
+                Share invite link
+              </button>
+
+              <div class="invite-footer-row">
+                <span class="screen-meta" id="confirmCreditCount">2 free bookings ready</span>
+                <button class="text-action-btn" type="button" data-go-screen="hub">
+                  View rewards
+                  <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="chat-composer">
+              <input
+                class="chat-composer-input"
+                type="text"
+                placeholder="Reply to OddMaree..."
+                aria-label="Reply to OddMaree"
+              />
+              <button class="chat-send-btn" type="button" id="sendQuickReplyBtn" aria-label="Send message">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="22" y1="2" x2="11" y2="13" />
+                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                </svg>
+              </button>
+            </div>
+          </article>
+
+          <!-- SCREEN 2: CLIENT REFERRAL HUB -->
+          <article class="phone-screen" id="screen-hub" aria-label="Client referral hub screen">
+            <div class="phone-nav-row">
+              <button class="icon-circle-btn" type="button" data-go-screen="confirmation" aria-label="Back to confirmation">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              <h2 class="phone-nav-title">Free bookings</h2>
+              <span class="phone-nav-spacer"></span>
+            </div>
+
+            <div class="credit-balance-block">
+              <div class="credit-big-row">
+                <span class="credit-number" id="hubCreditNumber">2</span>
+                <span class="credit-unit" id="hubCreditUnit">free bookings ready</span>
+              </div>
+              <p class="screen-copy">
+                Applied automatically at checkout so you pay $0 in platform fees.
+              </p>
+
+              <div class="invite-link-bar" style="margin-top: 16px;">
+                <span class="invite-link-text">flash.ink/i/maya-84</span>
+                <button class="copy-inline-btn" type="button" data-copy-link>Copy</button>
+              </div>
+
+              <button class="btn-gold" type="button" data-open-share>
+                Share your invite link
+              </button>
+            </div>
+
+            <div class="section-block">
+              <h3 class="section-title">How it works</h3>
+              <ol class="step-list">
+                <li class="step-item">
+                  <span class="step-num">1</span>
+                  <div>
+                    <p class="step-text-main">Send your personal link</p>
+                    <p class="screen-meta">Works by text, Instagram DM, or AirDrop.</p>
+                  </div>
+                </li>
+                <li class="step-item">
+                  <span class="step-num">2</span>
+                  <div>
+                    <p class="step-text-main">Your friend creates a Flash account</p>
+                    <p class="screen-meta">Their invite attaches automatically when they open your link.</p>
+                  </div>
+                </li>
+                <li class="step-item">
+                  <span class="step-num">3</span>
+                  <div>
+                    <p class="step-text-main">Book with $0 platform fees</p>
+                    <p class="screen-meta">One fee-free credit unlocks for every new client who joins.</p>
+                  </div>
+                </li>
+              </ol>
+            </div>
+
+            <div class="section-block">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                <h3 class="section-title" style="margin: 0;">Recent invites</h3>
+                <button class="text-action-btn" type="button" data-go-screen="checkout">
+                  Preview checkout →
+                </button>
+              </div>
+              <div id="activityList">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </article>
+
+          <!-- SCREEN 3: INVITED FRIEND SIGN-UP -->
+          <article class="phone-screen" id="screen-signup" aria-label="Invited friend sign-up screen">
+            <div class="wordmark-center">
+              <p class="wordmark-logo">Flash<span>.Ink</span></p>
+              <p class="screen-meta" style="margin-top: 4px;">Create your client account</p>
+            </div>
+
+            <!-- Deep-link arrival banner (State A) -->
+            <div class="referral-welcome-banner" id="signupDeepLinkBanner">
+              <div>
+                <p class="flash-title" style="font-size: var(--text-sm);">Invited by Maya (@maya_ink)</p>
+                <p class="screen-meta" style="margin-top: 2px;">Code MAYA-84 is attached to your sign-up.</p>
+              </div>
+              <button class="text-action-btn" type="button" id="editDeepLinkBtn">Change</button>
+            </div>
+
+            <form id="signupForm" novalidate>
+              <div class="underlined-field">
+                <label class="field-label" for="signupContact">Phone number or email</label>
+                <input
+                  id="signupContact"
+                  class="field-input"
+                  type="text"
+                  value="(503) 555-0194"
+                  placeholder="(503) 555-0194 or you@email.com"
+                />
+              </div>
+
+              <!-- Manual referral code entry (State B) -->
+              <div id="manualCodeArea" style="display: none;">
+                <button
+                  type="button"
+                  class="referral-accordion-trigger"
+                  id="toggleCodeAccordion"
+                  aria-expanded="false"
+                >
+                  <span>Have a referral code?</span>
+                  <span id="accordionChevron" aria-hidden="true">+</span>
+                </button>
+
+                <div id="manualCodeDrawer" style="display: none;">
+                  <div class="code-inline-wrap">
+                    <div style="flex: 1;">
+                      <label class="field-label" for="referralCodeInput">Referral code</label>
+                      <input
+                        id="referralCodeInput"
+                        class="field-input"
+                        type="text"
+                        placeholder="e.g. MAYA-84"
+                        autocomplete="off"
+                      />
+                    </div>
+                    <button class="text-action-btn" type="button" id="applyCodeBtn" style="padding-bottom: 11px;">
+                      Apply
+                    </button>
+                  </div>
+                  <p class="code-feedback" id="codeFeedback" aria-live="polite"></p>
+                </div>
+              </div>
+
+              <button class="btn-gold" type="submit" style="margin-top: 8px;">
+                Continue
+              </button>
+            </form>
+
+            <div class="divider-or">or</div>
+
+            <div class="oauth-stack">
+              <button class="btn-subtle-link" type="button" data-complete-signup>
+                Continue with Apple
+              </button>
+              <button class="btn-subtle-link" type="button" data-complete-signup>
+                Continue with Google
+              </button>
+            </div>
+
+            <p class="screen-meta" style="text-align: center; margin-top: 20px;">
+              Must be 18 or older to book a tattoo appointment on Flash.
+            </p>
+          </article>
+
+          <!-- SCREEN 4: CHECKOUT CREDIT REDEMPTION -->
+          <article class="phone-screen" id="screen-checkout" aria-label="Checkout payment breakdown screen">
+            <div class="phone-nav-row">
+              <button class="icon-circle-btn" type="button" data-go-screen="hub" aria-label="Back to referral hub">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              <h2 class="phone-nav-title">Review &amp; pay deposit</h2>
+              <span class="phone-nav-spacer"></span>
+            </div>
+
+            <div class="stepper-bar" aria-hidden="true">
+              <div class="stepper-seg is-done"></div>
+              <div class="stepper-seg is-done"></div>
+              <div class="stepper-seg is-done"></div>
+              <div class="stepper-seg"></div>
+            </div>
+
+            <div class="surface-card" style="margin-bottom: 16px;">
+              <div class="flash-row">
+                <div class="flash-thumb" aria-hidden="true">
+                  <svg width="32" height="32" viewBox="0 0 48 48" fill="none" stroke="#EEC200" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M24 10v28" />
+                    <path d="M24 18C18 11 9 12 8 20c-.8 6 5 10 16 8" />
+                    <path d="M24 18c6-7 15-6 16 2 .8 6-5 10-16 8" />
+                    <path d="M24 27c-6 1-11 5-9 10 2 4 7 2 9-3" />
+                    <path d="M24 27c6 1 11 5 9 10-2 4-7 2-9-3" />
+                  </svg>
+                </div>
+                <div>
+                  <p class="flash-title">Botanical Moth</p>
+                  <p class="flash-artist">by OddMaree · Thu, Dec 17 at 2:00 PM</p>
+                </div>
+              </div>
+            </div>
+
+            <h3 class="section-title">Payment breakdown</h3>
+            <div class="surface-card">
+              <div class="price-row">
+                <span class="price-row-label">Total flash price</span>
+                <span class="price-row-value">$240</span>
+              </div>
+              <div class="price-row">
+                <span class="price-row-label">Deposit due today</span>
+                <span class="price-row-value">$60</span>
+              </div>
+              <div class="price-row">
+                <span class="price-row-label">Platform booking fee</span>
+                <span class="price-row-value" id="checkoutFeeValue">
+                  <span class="price-strike">$12</span><span class="price-free">$0</span>
+                </span>
+              </div>
+
+              <div class="credit-applied-line" id="checkoutCreditApplied">
+                <span id="checkoutCreditBannerText">1 of 2 free bookings applied</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </div>
+
+              <div class="credit-prompt-line" id="checkoutNoCreditPrompt" style="display: none;">
+                No free bookings left. Invite a friend after checkout to waive this $12 fee next time.
+              </div>
+
+              <hr class="hairline" />
+              <div class="price-row" style="padding-bottom: 2px;">
+                <span class="price-row-label" style="color: var(--text-primary); font-weight: 700;">Total due today</span>
+                <span class="price-row-value" id="checkoutTotalDue" style="color: var(--gold); font-size: var(--text-heading); font-weight: 800;">$60</span>
+              </div>
+              <div class="price-row" style="padding-top: 2px;">
+                <span class="price-row-label">Balance due at studio</span>
+                <span class="price-row-value">$180</span>
+              </div>
+            </div>
+
+            <div class="escrow-note">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#EEC200" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+              <p class="screen-meta" style="color: var(--text-secondary);">
+                Your $60 deposit stays protected in escrow until you and OddMaree check in at the studio.
+              </p>
+            </div>
+
+            <button class="btn-gold" type="button" id="payDepositBtn">
+              Pay $60 deposit
+            </button>
+          </article>
+        </div>
+
+        <!-- Simulated Native Share Sheet -->
+        <div class="phone-sheet-backdrop" id="shareSheetBackdrop" role="dialog" aria-modal="true" aria-label="Share invite link">
+          <div class="phone-sheet">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <p class="flash-title" style="text-align: center;">Share your Flash invite</p>
+            <p class="screen-meta" style="text-align: center; margin-top: 4px;">
+              "Book your next tattoo on Flash with my link: flash.ink/i/maya-84"
+            </p>
+            <div class="share-targets">
+              <button class="share-target-btn" type="button" data-share-channel="Messages">
+                <span class="share-target-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                </span>
+                Messages
+              </button>
+              <button class="share-target-btn" type="button" data-share-channel="Instagram">
+                <span class="share-target-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/></svg>
+                </span>
+                Instagram
+              </button>
+              <button class="share-target-btn" type="button" data-share-channel="AirDrop">
+                <span class="share-target-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M7.5 16.5a6.5 6.5 0 1 1 9 0"/></svg>
+                </span>
+                AirDrop
+              </button>
+              <button class="share-target-btn" type="button" data-copy-link data-close-share>
+                <span class="share-target-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </span>
+                Copy
+              </button>
+            </div>
+            <button class="btn-subtle-link" type="button" id="closeShareSheetBtn">Cancel</button>
+          </div>
+        </div>
+
+        <!-- Toast Feedback -->
+        <div class="phone-toast" id="phoneToast" role="status" aria-live="polite">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          <span id="phoneToastText">Invite link copied</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Interactive State Controls & Flow Walkthrough -->
+    <section class="inspector-panel" aria-label="Prototype controls and user flow notes">
+      <div>
+        <h1 class="inspector-heading">Client referral user flow</h1>
+        <p class="inspector-intro">
+          Test the full client-to-client loop before writing Flutter code. Tap inside the phone preview or toggle live account states below to see how free booking credits appear across confirmation, sign-up, and checkout.
+        </p>
+      </div>
+
+      <div class="controls-block">
+        <div class="control-row">
+          <div>
+            <p class="control-label">Free bookings balance</p>
+            <p class="screen-meta">Controls what shows on Confirmation, Referral Hub, and Checkout.</p>
+          </div>
+          <div class="mini-segmented" role="group" aria-label="Credit balance preset">
+            <button class="mini-seg-btn" type="button" data-set-credits="0" aria-pressed="false">0 credits</button>
+            <button class="mini-seg-btn" type="button" data-set-credits="1" aria-pressed="false">1 credit</button>
+            <button class="mini-seg-btn" type="button" data-set-credits="2" aria-pressed="true">2 credits</button>
+          </div>
+        </div>
+
+        <hr class="hairline" style="margin: 0;" />
+
+        <div class="control-row">
+          <div>
+            <p class="control-label">Friend sign-up entry mode</p>
+            <p class="screen-meta">Compare deep-link auto-attach against manual code entry.</p>
+          </div>
+          <div class="mini-segmented" role="group" aria-label="Sign-up entry mode">
+            <button class="mini-seg-btn" type="button" data-signup-mode="deeplink" aria-pressed="true">Deep link</button>
+            <button class="mini-seg-btn" type="button" data-signup-mode="manual" aria-pressed="false">Manual code</button>
+          </div>
+        </div>
+
+        <hr class="hairline" style="margin: 0;" />
+
+        <div class="control-row">
+          <div>
+            <p class="control-label">Simulate a friend joining</p>
+            <p class="screen-meta">Adds a new client to Recent invites and increments your credit count.</p>
+          </div>
+          <button class="btn-subtle-link" type="button" id="simulateJoinBtn" style="width: auto; padding: 10px 16px;">
+            + Simulate friend sign-up
+          </button>
+        </div>
+      </div>
+
+      <div class="flow-notes" id="flowNotes">
+        <!-- Updated dynamically per active screen -->
+      </div>
+
+      <div class="loop-summary" aria-label="Jump to any step in the loop">
+        <button class="loop-item is-active" type="button" data-go-screen="confirmation">
+          <p class="loop-item-title">1. Unlocked artist chat confirmation</p>
+          <p class="screen-meta">Shows the receipt card, artist auto-message, and Flash referral prompt.</p>
+        </button>
+        <button class="loop-item" type="button" data-go-screen="hub">
+          <p class="loop-item-title">2. Client referral hub</p>
+          <p class="screen-meta">Shows live credit balance, share link, and invited friends.</p>
+        </button>
+        <button class="loop-item" type="button" data-go-screen="signup">
+          <p class="loop-item-title">3. Friend sign-up</p>
+          <p class="screen-meta">Auto-attaches via flashapp:// link or validates manual codes.</p>
+        </button>
+        <button class="loop-item" type="button" data-go-screen="checkout">
+          <p class="loop-item-title">4. Checkout credit redemption</p>
+          <p class="screen-meta">Strikes through the platform fee automatically at payment.</p>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      screen: 'confirmation',
+      credits: 2,
+      signupMode: 'deeplink',
+      calendarAdded: false,
+      invites: [
+        { initials: 'ER', name: 'Elena R.', meta: 'Joined Dec 6', earned: true },
+        { initials: 'MT', name: 'Marcus T.', meta: 'Invite sent Dec 8', earned: false },
+      ],
+      simQueue: [
+        { initials: 'SK', name: 'Sora K.', meta: 'Joined just now', earned: true },
+        { initials: 'JL', name: 'Jordan L.', meta: 'Joined just now', earned: true },
+        { initials: 'DP', name: 'Devon P.', meta: 'Joined just now', earned: true },
+      ],
+    };
+
+    const screenNotes = {
+      confirmation: {
+        title: 'Referral prompt inside the unlocked Artist Chat',
+        summary:
+          'When a deposit clears, Flash unlocks direct chat with the artist, drops in the Booking Confirmed receipt card, and delivers the artist\'s auto-welcome message.',
+        bullets: [
+          'Keeps the artist\'s voice personal (the auto-welcome bubble) while clearly styling the referral offer as a Flash system card below it.',
+          'Lets the client copy or share their invite link in one tap without leaving the chat thread or blocking their ability to message the artist.',
+          'Includes a quick "View rewards" link into the Client Referral Hub so they can track credits anytime.',
+        ],
+      },
+      hub: {
+        title: 'Client Referral Hub design',
+        summary:
+          'A calm, transparent place to see how many fee-free bookings are ready, grab your link, and track which friends have joined.',
+        bullets: [
+          'Leads with the live free_bookings_remaining number in tabular numerals so credit changes feel tangible.',
+          'Uses simple 1px hairline rows for the 3-step explanation and invite history instead of heavy stacked cards.',
+          'Connects directly to Checkout so you can preview how an earned credit waives the platform booking fee.',
+        ],
+      },
+      signup: {
+        title: 'Invited Friend Sign-Up (Deep Link & Manual Code)',
+        summary:
+          'When a friend taps a flashapp:// invite link, the referral attaches automatically with zero typing. Organic sign-ups still get a clean, unobtrusive code entry.',
+        bullets: [
+          'Deep-link mode shows a reassuring gold banner naming who invited them, building instant trust before they enter their phone number.',
+          'Manual mode hides the code input behind a clean "Have a referral code?" row so non-referred clients see zero extra clutter.',
+          'Try typing MAYA-84 in Manual mode or clicking Continue to watch the friend sign-up award a credit in real time.',
+        ],
+      },
+      checkout: {
+        title: 'Automatic Credit Redemption at Checkout',
+        summary:
+          'Credits apply automatically with zero promo-code hunting, matching the existing server-authoritative free_bookings_remaining logic in payments.ts.',
+        bullets: [
+          'Shows the crossed-out $12 platform booking fee next to $0 in success green so the savings feel immediate and unmistakable.',
+          'Clearly shows how many credits remain (e.g., "1 of 2 free bookings applied") without adding noisy badges.',
+          'When credits reach 0, the breakdown shows the standard fee alongside a subtle nudge to invite a friend after booking.',
+        ],
+      },
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('phoneToast');
+      const text = document.getElementById('phoneToastText');
+      text.textContent = msg;
+      toast.classList.add('is-visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2400);
+    }
+
+    function render() {
+      // Screens & tabs
+      document.querySelectorAll('.phone-screen').forEach((el) => {
+        el.classList.toggle('is-active', el.id === `screen-${state.screen}`);
+      });
+      document.querySelectorAll('.flow-seg-btn').forEach((btn) => {
+        btn.setAttribute('aria-selected', String(btn.dataset.screen === state.screen));
+      });
+      document.querySelectorAll('.loop-item').forEach((item) => {
+        item.classList.toggle('is-active', item.dataset.goScreen === state.screen);
+      });
+
+      // Credit preset buttons
+      document.querySelectorAll('[data-set-credits]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(Number(btn.dataset.setCredits) === state.credits));
+      });
+
+      // Sign-up mode buttons
+      document.querySelectorAll('[data-signup-mode]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.signupMode === state.signupMode));
+      });
+
+      // Credits text across screens
+      const plural = state.credits === 1 ? 'free booking' : 'free bookings';
+      document.getElementById('confirmCreditCount').textContent = `${state.credits} ${plural} ready`;
+      document.getElementById('hubCreditNumber').textContent = String(state.credits);
+      document.getElementById('hubCreditUnit').textContent = `${plural} ready`;
+
+      // Activity list in Referral Hub
+      const list = document.getElementById('activityList');
+      list.innerHTML = state.invites
+        .map(
+          (inv) => `
+          <div class="activity-row">
+            <div class="activity-person">
+              <div class="avatar-dot">${inv.initials}</div>
+              <div>
+                <p class="activity-name">${inv.name}</p>
+                <p class="screen-meta">${inv.meta}</p>
+              </div>
+            </div>
+            <span class="${inv.earned ? 'activity-status-earned' : 'activity-status-pending'}">
+              ${inv.earned ? '+1 free booking' : 'Waiting'}
+            </span>
+          </div>
+        `
+        )
+        .join('');
+
+      // Sign-up mode UI
+      const deepBanner = document.getElementById('signupDeepLinkBanner');
+      const manualArea = document.getElementById('manualCodeArea');
+      if (state.signupMode === 'deeplink') {
+        deepBanner.style.display = 'flex';
+        manualArea.style.display = 'none';
+      } else {
+        deepBanner.style.display = 'none';
+        manualArea.style.display = 'block';
+      }
+
+      // Checkout pricing breakdown
+      const hasCredit = state.credits > 0;
+      const feeValueEl = document.getElementById('checkoutFeeValue');
+      const appliedEl = document.getElementById('checkoutCreditApplied');
+      const noCreditEl = document.getElementById('checkoutNoCreditPrompt');
+      const totalDueEl = document.getElementById('checkoutTotalDue');
+      const payBtn = document.getElementById('payDepositBtn');
+
+      if (hasCredit) {
+        feeValueEl.innerHTML = '<span class="price-strike">$12</span><span class="price-free">$0</span>';
+        appliedEl.style.display = 'flex';
+        noCreditEl.style.display = 'none';
+        document.getElementById('checkoutCreditBannerText').textContent =
+          `1 of ${state.credits} ${plural} applied`;
+        totalDueEl.textContent = '$60';
+        payBtn.textContent = 'Pay $60 deposit';
+      } else {
+        feeValueEl.textContent = '$12';
+        appliedEl.style.display = 'none';
+        noCreditEl.style.display = 'block';
+        totalDueEl.textContent = '$72';
+        payBtn.textContent = 'Pay $72 today';
+      }
+
+      // Inspector notes
+      const notes = screenNotes[state.screen];
+      document.getElementById('flowNotes').innerHTML = `
+        <h3>${notes.title}</h3>
+        <p class="screen-copy">${notes.summary}</p>
+        <ul>${notes.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>
+      `;
+
+      // Reset phone scroll on screen switch
+      document.getElementById('phoneViewport').scrollTop = 0;
+    }
+
+    function setScreen(screen) {
+      state.screen = screen;
+      render();
+    }
+
+    // Top tab switching & in-screen navigation
+    document.querySelectorAll('[data-screen]').forEach((btn) => {
+      btn.addEventListener('click', () => setScreen(btn.dataset.screen));
+    });
+    document.querySelectorAll('[data-go-screen]').forEach((btn) => {
+      btn.addEventListener('click', () => setScreen(btn.dataset.goScreen));
+    });
+
+    // Credit presets
+    document.querySelectorAll('[data-set-credits]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.credits = Number(btn.dataset.setCredits);
+        render();
+      });
+    });
+
+    // Sign-up mode toggle
+    document.querySelectorAll('[data-signup-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.signupMode = btn.dataset.signupMode;
+        if (state.screen !== 'signup') {
+          state.screen = 'signup';
+        }
+        render();
+      });
+    });
+
+    // Copy link buttons
+    document.querySelectorAll('[data-copy-link]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText('https://flash.ink/i/maya-84').catch(() => {});
+        }
+        if (btn.hasAttribute('data-close-share')) {
+          document.getElementById('shareSheetBackdrop').classList.remove('is-open');
+        }
+        showToast('Invite link copied to clipboard');
+      });
+    });
+
+    // Share sheet open/close
+    const shareBackdrop = document.getElementById('shareSheetBackdrop');
+    document.querySelectorAll('[data-open-share]').forEach((btn) => {
+      btn.addEventListener('click', () => shareBackdrop.classList.add('is-open'));
+    });
+    document.getElementById('closeShareSheetBtn').addEventListener('click', () => {
+      shareBackdrop.classList.remove('is-open');
+    });
+    shareBackdrop.addEventListener('click', (e) => {
+      if (e.target === shareBackdrop) shareBackdrop.classList.remove('is-open');
+    });
+    document.querySelectorAll('[data-share-channel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        shareBackdrop.classList.remove('is-open');
+        showToast(`Opened ${btn.dataset.shareChannel} share sheet`);
+      });
+    });
+
+    // Add to calendar button
+    document.getElementById('addToCalendarBtn').addEventListener('click', (e) => {
+      state.calendarAdded = true;
+      e.currentTarget.textContent = 'Added to Calendar ✓';
+      showToast('Appointment saved to calendar');
+    });
+
+    // Quick reply button in chat composer
+    document.getElementById('sendQuickReplyBtn').addEventListener('click', () => {
+      const input = document.querySelector('.chat-composer-input');
+      if (input && input.value.trim()) {
+        input.value = '';
+        showToast('Message sent to OddMaree');
+      } else {
+        showToast('Direct chat with OddMaree is active');
+      }
+    });
+
+    // Simulate friend join
+    function simulateFriendJoin(nameOverride) {
+      const next = nameOverride
+        ? { initials: 'NF', name: nameOverride, meta: 'Joined just now', earned: true }
+        : state.simQueue.shift() || { initials: 'AC', name: 'Alex C.', meta: 'Joined just now', earned: true };
+      state.invites.unshift(next);
+      state.credits += 1;
+      render();
+      showToast(`${next.name} joined! +1 free booking unlocked`);
+    }
+
+    document.getElementById('simulateJoinBtn').addEventListener('click', () => {
+      simulateFriendJoin();
+    });
+
+    // Sign-up screen interactions
+    document.getElementById('editDeepLinkBtn').addEventListener('click', () => {
+      state.signupMode = 'manual';
+      render();
+      document.getElementById('manualCodeDrawer').style.display = 'block';
+      document.getElementById('toggleCodeAccordion').setAttribute('aria-expanded', 'true');
+      document.getElementById('accordionChevron').textContent = '−';
+      document.getElementById('referralCodeInput').focus();
+    });
+
+    document.getElementById('toggleCodeAccordion').addEventListener('click', (e) => {
+      const drawer = document.getElementById('manualCodeDrawer');
+      const open = drawer.style.display !== 'block';
+      drawer.style.display = open ? 'block' : 'none';
+      e.currentTarget.setAttribute('aria-expanded', String(open));
+      document.getElementById('accordionChevron').textContent = open ? '−' : '+';
+    });
+
+    document.getElementById('applyCodeBtn').addEventListener('click', () => {
+      const val = document.getElementById('referralCodeInput').value.trim().toUpperCase();
+      const feedback = document.getElementById('codeFeedback');
+      if (val === 'MAYA-84' || val.length >= 4) {
+        feedback.textContent = 'Referral from Maya (@maya_ink) applied.';
+        feedback.className = 'code-feedback is-valid';
+      } else {
+        feedback.textContent = 'Enter a valid referral code (try MAYA-84).';
+        feedback.className = 'code-feedback is-invalid';
+      }
+    });
+
+    function completeFriendSignup() {
+      simulateFriendJoin('New friend');
+      setScreen('hub');
+    }
+
+    document.getElementById('signupForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      completeFriendSignup();
+    });
+    document.querySelectorAll('[data-complete-signup]').forEach((btn) => {
+      btn.addEventListener('click', completeFriendSignup);
+    });
+
+    // Pay deposit button loops back to Confirmation and consumes 1 credit if available
+    document.getElementById('payDepositBtn').addEventListener('click', () => {
+      if (state.credits > 0) {
+        state.credits -= 1;
+        setScreen('confirmation');
+        showToast('Deposit paid with $0 platform fee');
+      } else {
+        setScreen('confirmation');
+        showToast('Deposit paid! Share your link for a free booking');
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>

@@ -565,6 +565,123 @@ class ArtistRepository {
     } catch (_) {}
   }
 
+  /// Default plain-text confirmation message sent to clients after a Flash
+  /// booking receipt is posted to their chat thread.
+  static const String defaultFlashBookingConfirmationMessage =
+      'Thanks for booking! Please arrive 10 minutes early, eat beforehand, and bring a valid photo ID. Feel free to message me here if you have any questions before your session.';
+
+  /// Maximum character count for an artist's Flash booking confirmation message.
+  static const int maxFlashBookingConfirmationLength = 1000;
+
+  static final Map<String, FlashBookingConfirmationSettings>
+      _flashConfirmationCache = {};
+
+  /// Clears in-memory confirmation settings cache (used in tests).
+  static void clearFlashConfirmationCache() {
+    _flashConfirmationCache.clear();
+  }
+
+  /// Loads an artist's Flash booking confirmation message settings from
+  /// `/artists/{uid}/private/settings` (falling back to cache or defaults).
+  static Future<FlashBookingConfirmationSettings>
+      loadFlashBookingConfirmationSettings({
+    required String uid,
+    FirebaseFirestore? firestore,
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    final trimmedUid = uid.trim();
+    if (trimmedUid.isEmpty) {
+      return const FlashBookingConfirmationSettings();
+    }
+
+    FirebaseFirestore? db = firestore;
+    if (db == null) {
+      try {
+        db = FirebaseFirestore.instance;
+      } catch (_) {
+        return _flashConfirmationCache[trimmedUid] ??
+            const FlashBookingConfirmationSettings();
+      }
+    }
+
+    try {
+      final doc = await db
+          .collection('artists')
+          .doc(trimmedUid)
+          .collection('private')
+          .doc('settings')
+          .get()
+          .timeout(timeout);
+      if (doc.exists && doc.data() != null) {
+        final data = doc.data()!;
+        final enabled = data['flashBookingConfirmationEnabled'] is bool
+            ? data['flashBookingConfirmationEnabled'] as bool
+            : true;
+        final rawMsg = data['flashBookingConfirmationMessage'];
+        final message = (rawMsg is String && rawMsg.trim().isNotEmpty)
+            ? rawMsg.trim()
+            : defaultFlashBookingConfirmationMessage;
+        final settings = FlashBookingConfirmationSettings(
+          enabled: enabled,
+          message: message,
+        );
+        _flashConfirmationCache[trimmedUid] = settings;
+        return settings;
+      }
+    } catch (_) {}
+
+    return _flashConfirmationCache[trimmedUid] ??
+        const FlashBookingConfirmationSettings();
+  }
+
+  /// Persists an artist's Flash booking confirmation message settings to
+  /// `/artists/{uid}/private/settings`.
+  static Future<void> updateFlashBookingConfirmationSettings({
+    required String uid,
+    required bool enabled,
+    required String message,
+    FirebaseFirestore? firestore,
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    final trimmedUid = uid.trim();
+    if (trimmedUid.isEmpty) return;
+
+    final normalizedMessage = message.trim().length >
+            maxFlashBookingConfirmationLength
+        ? message.trim().substring(0, maxFlashBookingConfirmationLength)
+        : message.trim();
+
+    _flashConfirmationCache[trimmedUid] = FlashBookingConfirmationSettings(
+      enabled: enabled,
+      message: normalizedMessage.isEmpty
+          ? defaultFlashBookingConfirmationMessage
+          : normalizedMessage,
+    );
+
+    FirebaseFirestore? db = firestore;
+    if (db == null) {
+      try {
+        db = FirebaseFirestore.instance;
+      } catch (_) {
+        return;
+      }
+    }
+
+    try {
+      await db
+          .collection('artists')
+          .doc(trimmedUid)
+          .collection('private')
+          .doc('settings')
+          .set({
+            'flashBookingConfirmationEnabled': enabled,
+            'flashBookingConfirmationMessage': normalizedMessage,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true))
+          .timeout(timeout);
+    } catch (_) {}
+  }
+
   /// Invokes the `completeArtistOnboarding` callable Cloud Function to stamp
   /// `{ role: 'artist', verifiedArtist: true }` custom claims and immediately
   /// refreshes the client's Firebase Auth token claims.
@@ -903,4 +1020,19 @@ class ArtistRepository {
       return null;
     }
   }
+}
+
+/// Settings for an artist's automated Flash booking confirmation message.
+class FlashBookingConfirmationSettings {
+  final bool enabled;
+  final String message;
+
+  const FlashBookingConfirmationSettings({
+    this.enabled = true,
+    this.message = ArtistRepository.defaultFlashBookingConfirmationMessage,
+  });
+
+  String get trimmedMessage => message.trim();
+
+  bool get shouldSend => enabled && trimmedMessage.isNotEmpty;
 }

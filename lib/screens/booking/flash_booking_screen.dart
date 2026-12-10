@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,6 +10,7 @@ import '../../core/mock/mock_data_config.dart';
 import '../../core/utils/calendar_event_launcher.dart';
 import '../../features/appointments/domain/models/appointment_item.dart';
 import '../../features/messages/domain/models/message_thread.dart';
+import '../../features/referrals/domain/models/client_referral_summary.dart';
 import '../../models/artist.dart';
 import '../../models/artist_dashboard/artist_books_schedule.dart';
 import '../../models/artist_dashboard/book_drop.dart';
@@ -16,6 +18,7 @@ import '../../models/artist_dashboard/dashboard_appointment.dart';
 import '../../models/booking.dart';
 import '../../repositories/artist_availability_calculator.dart';
 import '../../repositories/artist_dashboard_repository.dart';
+import '../../repositories/artist_repository.dart';
 import '../../services/booking_sync_service.dart';
 import '../../services/scheduling/booking_slot_profile.dart';
 import '../../services/scheduling/slot_availability_engine.dart';
@@ -99,10 +102,12 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
   late final TextEditingController _phoneController;
   late final TextEditingController _emailController;
   final _notesController = TextEditingController();
-  bool _agreedToPolicies = true;
+  bool _agreedToPolicies = false;
 
   // Step 3 State: Payment
   final String _selectedPaymentMethod = 'Stripe';
+  int _freeBookingsRemaining = 2;
+  int _standardPlatformFeeDollars = 0;
   bool _isProcessingPayment = false;
 
   // Step 4 State: Confirmation
@@ -297,8 +302,13 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
   }
 
   Future<void> _checkPhoneVerificationStatus() async {
+    final firestore = widget.firestore ??
+        (Firebase.apps.isNotEmpty ? FirebaseFirestore.instance : null);
+
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = Firebase.apps.isNotEmpty
+          ? FirebaseAuth.instance.currentUser
+          : null;
       if (user != null) {
         final authPhoto = user.photoURL?.trim() ?? '';
         if (authPhoto.isNotEmpty && !authPhoto.startsWith('local://')) {
@@ -314,28 +324,59 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
             _phoneController.text = uPhone!.trim();
           });
         }
-        final doc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .get();
-        if (doc.exists && doc.data() != null && mounted) {
-          final data = doc.data()!;
-          final docPhoto = BookingSyncService.extractPhotoUrl(data);
-          if (docPhoto.isNotEmpty) {
-            _clientAvatarUrl = docPhoto;
-          }
-          final isVerified = data['phoneVerified'] == true &&
-              data['phoneNumber'] != null &&
-              (data['phoneNumber'] as String).trim().isNotEmpty;
-          if (isVerified && !_isUserPhoneVerified) {
-            setState(() {
-              _isUserPhoneVerified = true;
-              _phoneController.text = data['phoneNumber'] as String;
-            });
+        if (firestore != null) {
+          final doc = await firestore.collection('users').doc(user.uid).get();
+          if (doc.exists && doc.data() != null && mounted) {
+            final data = doc.data()!;
+            final docPhoto = BookingSyncService.extractPhotoUrl(data);
+            if (docPhoto.isNotEmpty) {
+              _clientAvatarUrl = docPhoto;
+            }
+            final rawFreeBookings = data['free_bookings_remaining'];
+            if (rawFreeBookings is num) {
+              final normalized = rawFreeBookings.toInt();
+              setState(() {
+                _freeBookingsRemaining = normalized < 0 ? 0 : normalized;
+              });
+            }
+            final isVerified = data['phoneVerified'] == true &&
+                data['phoneNumber'] != null &&
+                (data['phoneNumber'] as String).trim().isNotEmpty;
+            if (isVerified && !_isUserPhoneVerified) {
+              setState(() {
+                _isUserPhoneVerified = true;
+                _phoneController.text = data['phoneNumber'] as String;
+              });
+            }
           }
         }
       }
     } catch (_) {}
+
+    if (firestore != null) {
+      try {
+        final configSnap =
+            await firestore.collection('core_config').doc('payments').get();
+        if (configSnap.exists && configSnap.data() != null && mounted) {
+          final cfg = configSnap.data()!;
+          final feePercent = cfg['platformFeePercent'] is num
+              ? (cfg['platformFeePercent'] as num).toDouble()
+              : 0.0;
+          final feeFlatCents = cfg['platformFeeFlatCents'] is num
+              ? (cfg['platformFeeFlatCents'] as num).round()
+              : 0;
+          final feeDollars =
+              ClientReferralSummary.computeStandardPlatformFeeDollars(
+            depositDollars: widget.flash.deposit,
+            feePercent: feePercent,
+            feeFlatCents: feeFlatCents,
+          );
+          setState(() {
+            _standardPlatformFeeDollars = feeDollars;
+          });
+        }
+      } catch (_) {}
+    }
   }
 
   void _showVerifiedPhoneRequiredSheet() {
@@ -778,12 +819,13 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
                 booking.selectedTimeSlot,
               ) ??
               booking.selectedDate;
+      final receiptTime = DateTime.now();
       final receiptMessage = ChatMessage(
         id: 'msg_${booking.id}_receipt',
         senderId: clientId,
         senderName: booking.clientName,
         text: receiptText,
-        timestamp: DateTime.now(),
+        timestamp: receiptTime,
         isFromArtist: false,
         type: ChatMessageType.receipt,
         receiptAmount: booking.depositAmount.toDouble(),
@@ -799,6 +841,27 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
         placement: booking.placement,
         flashImageUrl: widget.flash.imageUrl,
       );
+
+      final confirmationSettings =
+          await ArtistRepository.loadFlashBookingConfirmationSettings(
+        uid: artistId,
+        firestore: widget.firestore,
+        timeout: const Duration(milliseconds: 800),
+      );
+      final bookingMessages = <ChatMessage>[
+        receiptMessage,
+        if (confirmationSettings.shouldSend)
+          ChatMessage(
+            id: 'msg_${booking.id}_confirmation',
+            senderId: artistId,
+            senderName: _artistName,
+            text: confirmationSettings.trimmedMessage,
+            timestamp: receiptTime.add(const Duration(milliseconds: 1)),
+            isFromArtist: true,
+            type: ChatMessageType.text,
+          ),
+      ];
+
       BookingSyncService.postToCanonicalThread(
         artistId: artistId,
         clientId: clientId,
@@ -808,7 +871,7 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
         artistAvatar: widget.artist?.avatarUrl ?? '',
         studioName: widget.artist?.studioType ?? 'Studio',
         flashTitleContext: widget.flash.title,
-        messages: [receiptMessage],
+        messages: bookingMessages,
         initiatedByArtist: false,
         syncToCloud: paymentResult.isSimulated || widget.firestore != null,
         fallbackThreadId: 'thread_booking_${booking.id}',
@@ -964,6 +1027,8 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
           selectedTimeSlot: _selectedTimeSlot,
           selectedPlacement: _selectedPlacement,
           isSilentSession: _isSilentSession,
+          freeBookingsRemaining: _freeBookingsRemaining,
+          standardPlatformFeeDollars: _standardPlatformFeeDollars,
         );
       case 3:
         return BookingStepConfirmation(

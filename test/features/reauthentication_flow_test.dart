@@ -391,7 +391,9 @@ void main() {
         await tester.tap(deleteBtn);
         await tester.pumpAndSettle();
 
-        // 2. Confirm in initial dialog
+        // 2. Acknowledge and confirm in initial dialog
+        await tester.tap(find.byKey(const Key('delete_account_acknowledge_checkbox')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('delete_account_confirm_button')));
         await tester.pumpAndSettle();
 
@@ -443,7 +445,9 @@ void main() {
         await tester.tap(deleteBtn);
         await tester.pumpAndSettle();
 
-        // Confirm in dialog -> triggers requires-recent-login and opens sheet
+        // Acknowledge and confirm in dialog -> triggers requires-recent-login and opens sheet
+        await tester.tap(find.byKey(const Key('delete_account_acknowledge_checkbox')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('delete_account_confirm_button')));
         await tester.pumpAndSettle();
 

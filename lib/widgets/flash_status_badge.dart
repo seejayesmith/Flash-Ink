@@ -12,6 +12,7 @@ class FlashStatusBadge extends StatelessWidget {
   final bool isExclusive;
   final bool compact;
   final bool showIcon;
+  final bool translucent;
 
   const FlashStatusBadge({
     super.key,
@@ -19,6 +20,7 @@ class FlashStatusBadge extends StatelessWidget {
     required this.isExclusive,
     this.compact = false,
     this.showIcon = true,
+    this.translucent = false,
   });
 
   /// Returns whether a badge should be displayed for the given flash state.
@@ -35,9 +37,12 @@ class FlashStatusBadge extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final bool useTranslucentStyle = translucent && !isClaimed;
     final Color bg = isClaimed
         ? const Color(0xFF261919).withAlpha(230)
-        : const Color(0xFF231F14).withAlpha(235);
+        : useTranslucentStyle
+            ? const Color(0x80303030)
+            : const Color(0xFF231F14).withAlpha(235);
     final Color border = isClaimed
         ? const Color(0xFF7A3535)
         : const Color(0xFF6B5920);
@@ -57,14 +62,16 @@ class FlashStatusBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-        border: Border.all(color: border, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(85),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: useTranslucentStyle ? null : Border.all(color: border, width: 1),
+        boxShadow: useTranslucentStyle
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withAlpha(85),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
+                ),
+              ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

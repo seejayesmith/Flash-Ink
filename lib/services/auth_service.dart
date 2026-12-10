@@ -358,11 +358,17 @@ class AuthService {
             await _firestore.collection('users').doc(existingUser.uid).set({
               'isAnonymous': false,
               'email': cleanEmail,
+              'expiresAt': FieldValue.delete(),
             }, SetOptions(merge: true));
           } catch (_) {}
         } on FirebaseAuthException catch (e) {
           if (e.code == 'credential-already-in-use' ||
               e.code == 'email-already-in-use') {
+            await AuthAccountLifecycle.cleanupGuestSession(
+              auth: _auth,
+              firestore: _firestore,
+              functions: _functionsInstance,
+            );
             userCredential = await _auth.signInWithEmailLink(
               email: cleanEmail,
               emailLink: emailLink,
@@ -495,13 +501,18 @@ class AuthService {
 
       final UserCredential userCredential =
           await user.linkWithCredential(credential);
-      await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .set({'isAnonymous': false}, SetOptions(merge: true));
+      await _firestore.collection('users').doc(user.uid).set({
+        'isAnonymous': false,
+        'expiresAt': FieldValue.delete(),
+      }, SetOptions(merge: true));
       return userCredential;
     } on FirebaseAuthException catch (e) {
       if (e.code == 'credential-already-in-use') {
+        await AuthAccountLifecycle.cleanupGuestSession(
+          auth: _auth,
+          firestore: _firestore,
+          functions: _functionsInstance,
+        );
         return await signInWithGoogle();
       }
       throw auth_exceptions.mapFirebaseAuthException(e);
@@ -532,10 +543,10 @@ class AuthService {
 
       final UserCredential userCredential =
           await user.linkWithCredential(credential);
-      await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .set({'isAnonymous': false}, SetOptions(merge: true));
+      await _firestore.collection('users').doc(user.uid).set({
+        'isAnonymous': false,
+        'expiresAt': FieldValue.delete(),
+      }, SetOptions(merge: true));
       return userCredential;
     } on SignInWithAppleAuthorizationException catch (e) {
       if (e.code == AuthorizationErrorCode.canceled) {
@@ -544,6 +555,11 @@ class AuthService {
       throw Exception('Apple authorization failed: ${e.message}');
     } on FirebaseAuthException catch (e) {
       if (e.code == 'credential-already-in-use') {
+        await AuthAccountLifecycle.cleanupGuestSession(
+          auth: _auth,
+          firestore: _firestore,
+          functions: _functionsInstance,
+        );
         return await signInWithApple();
       }
       throw auth_exceptions.mapFirebaseAuthException(e);
@@ -916,15 +932,34 @@ class AuthService {
     );
   }
 
-  Future<void> signOut() => _signOutInternal(removeFcmToken: true);
+  Future<void> signOut() => _signOutInternal(
+        removeFcmToken: true,
+        invalidateSession: true,
+      );
 
-  Future<void> _signOutInternal({required bool removeFcmToken}) async {
-    final uid = currentUser?.uid;
-    if (removeFcmToken &&
+  Future<void> _signOutInternal({
+    required bool removeFcmToken,
+    required bool invalidateSession,
+  }) async {
+    final activeUser = currentUser;
+    final uid = activeUser?.uid;
+    final isLiveSession = devMockUser == null && _mockUser == null;
+    bool isAnonymousSession = false;
+    if (isLiveSession && activeUser != null) {
+      try {
+        isAnonymousSession = activeUser.isAnonymous;
+      } catch (_) {}
+    }
+    if (isAnonymousSession) {
+      await AuthAccountLifecycle.cleanupGuestSession(
+        auth: _auth,
+        firestore: _firestore,
+        functions: _functionsInstance,
+      );
+    } else if (removeFcmToken &&
         uid != null &&
         uid.isNotEmpty &&
-        devMockUser == null &&
-        _mockUser == null) {
+        isLiveSession) {
       try {
         await NotificationService.removeFcmTokenForUser(
           uid,
@@ -934,7 +969,9 @@ class AuthService {
     }
     _verificationId = null;
     _resendToken = null;
-    invalidateSessionState();
+    if (invalidateSession) {
+      invalidateSessionState();
+    }
     try {
       await _auth.signOut();
       await GoogleSignIn().signOut();
@@ -951,7 +988,10 @@ class AuthService {
       firestore: _firestore,
       functions: _functionsInstance,
       invalidateSessionState: invalidateSessionState,
-      signOut: () => _signOutInternal(removeFcmToken: false),
+      signOut: () => _signOutInternal(
+        removeFcmToken: false,
+        invalidateSession: false,
+      ),
     );
   }
 

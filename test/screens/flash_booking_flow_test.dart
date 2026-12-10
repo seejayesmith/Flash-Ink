@@ -164,18 +164,17 @@ void main() {
       await tester.tap(find.text('Continue to Details'));
       await tester.pumpAndSettle();
 
-      // Uncheck policies
-      await tester.tap(find.byType(Checkbox));
-      await tester.pumpAndSettle();
+      // Policy/18+ checkbox starts unchecked by default
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
 
-      // Attempt tapping Continue To Payment when disabled
+      // Attempt tapping Continue To Payment while unchecked (disabled)
       await tester.tap(find.text('Continue to Payment'));
       await tester.pumpAndSettle();
 
       // Still on step 2
       expect(find.text('CLIENT INFORMATION'), findsOneWidget);
 
-      // Check policies back on
+      // Explicitly check policies/18+ confirmation
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
 
@@ -214,7 +213,9 @@ void main() {
       await tester.tap(find.text('Continue to Details'));
       await tester.pumpAndSettle();
 
-      // Step 2 -> Step 3
+      // Step 2 -> Step 3 (explicitly agree to 18+ & studio policies)
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Continue to Payment'));
       await tester.pumpAndSettle();
 
@@ -281,7 +282,9 @@ void main() {
       await tester.tap(find.text('Continue to Details'));
       await tester.pumpAndSettle();
 
-      // Step 2 -> Step 3
+      // Step 2 -> Step 3 (explicitly agree to 18+ & studio policies)
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Continue to Payment'));
       await tester.pumpAndSettle();
 
@@ -639,7 +642,9 @@ void main() {
       await tester.tap(find.text('Continue to Details'));
       await tester.pumpAndSettle();
 
-      // Navigate to Step 3
+      // Navigate to Step 3 (explicitly agree to 18+ & studio policies)
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Continue to Payment'));
       await tester.pumpAndSettle();
 
@@ -707,6 +712,8 @@ void main() {
       await tester.tap(find.text('3:00 PM'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue to Details'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue to Payment'));
       await tester.pumpAndSettle();
@@ -841,6 +848,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Continue to Details'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue to Payment'));
       await tester.pumpAndSettle();

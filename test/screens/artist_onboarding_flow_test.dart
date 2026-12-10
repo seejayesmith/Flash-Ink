@@ -151,8 +151,13 @@ void main() {
       expect(find.byKey(const Key('google_sign_in_button')), findsOneWidget);
       expect(find.byKey(const Key('apple_sign_in_button')), findsOneWidget);
 
-      // Verify artist-specific copy
-      expect(find.text('Create an account to showcase your flash designs, manage bookings, and grow your studio.'), findsOneWidget);
+      // Verify unified brand tagline copy
+      expect(
+        find.text(
+          'Where artists keep every dime they earn—\nand clients discover and follow their next favorite.',
+        ),
+        findsOneWidget,
+      );
 
       // Verify Guest Mode is NOT present for artist
       expect(find.text('Continue as Guest'), findsNothing);

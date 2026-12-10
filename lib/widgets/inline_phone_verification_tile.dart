@@ -383,31 +383,12 @@ class _InlinePhoneVerificationTileState
                   ),
                 ],
               )
-            : TextButton.icon(
-                key: const Key('add_phone_button'),
-                onPressed: _startInlineFlow,
-                icon: const Icon(Icons.add, size: 14, color: AppTheme.gold),
-                label: Text(
-                  'Add',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.gold,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                style: TextButton.styleFrom(
-                  backgroundColor: const Color(0x1AEEC200),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: const BorderSide(color: AppTheme.gold, width: 0.8),
-                  ),
-                  minimumSize: const Size(48, 32),
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                ),
+            : InlineVerificationActionPill(
+                buttonKey: const Key('add_phone_button'),
+                label: 'Add',
+                highlighted: true,
+                bare: true,
+                onTap: _startInlineFlow,
               ),
         onTap: _startInlineFlow,
       ),

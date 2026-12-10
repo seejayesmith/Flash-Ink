@@ -408,7 +408,7 @@ void main() {
     );
 
     test(
-      'AuthService.deleteAccount forwards injected FirebaseFunctions to deleteUserAccount',
+      'AuthService.deleteAccount forwards injected FirebaseFunctions to deleteUserAccount and invalidates session once',
       () async {
         final fakeDb = FakeFirebaseFirestore();
         const uid = 'uid_service_injected_fn';
@@ -422,10 +422,12 @@ void main() {
           functions: fakeFunctions,
         );
 
+        final epochBefore = AuthService.sessionEpoch;
         await authService.deleteAccount();
 
         expect(fakeFunctions.calledNames, ['deleteUserAccount']);
         expect(fakeUser.deleteCalled, isFalse);
+        expect(AuthService.sessionEpoch, epochBefore + 1);
       },
     );
 
@@ -622,6 +624,114 @@ void main() {
             reason: 'upsertUserFields must strip $forbidden',
           );
         }
+      },
+    );
+  });
+
+  group('[Guest Lifecycle] Anonymous Guest Cleanup & TTL', () {
+    test(
+      'syncUserToFirestore writes a 30-day expiresAt timestamp for anonymous guests but not permanent users',
+      () async {
+        final fakeDb = FakeFirebaseFirestore();
+        final guestUser = _FakeDeleteAuthUser(
+          uid: 'guest_ttl_1',
+          email: '',
+          displayName: null,
+          isAnonymous: true,
+        );
+        final permUser = _FakeDeleteAuthUser(
+          uid: 'perm_no_ttl_1',
+          email: 'perm@example.com',
+          displayName: 'Permanent User',
+          isAnonymous: false,
+        );
+
+        await AuthAccountLifecycle.syncUserToFirestore(
+          authUser: guestUser,
+          firestore: fakeDb,
+          firestoreOverride: fakeDb,
+          hasMockSession: true,
+        );
+        await AuthAccountLifecycle.syncUserToFirestore(
+          authUser: permUser,
+          firestore: fakeDb,
+          firestoreOverride: fakeDb,
+          hasMockSession: true,
+        );
+
+        final guestDoc =
+            await fakeDb.collection('users').doc('guest_ttl_1').get();
+        expect(guestDoc.exists, isTrue);
+        expect(guestDoc.data()?['isAnonymous'], isTrue);
+        expect(guestDoc.data()?['expiresAt'], isNotNull);
+
+        final permDoc =
+            await fakeDb.collection('users').doc('perm_no_ttl_1').get();
+        expect(permDoc.exists, isTrue);
+        expect(permDoc.data()?['isAnonymous'], isFalse);
+        expect(permDoc.data()?.containsKey('expiresAt'), isFalse);
+      },
+    );
+
+    test(
+      'cleanupGuestSession calls deleteGuestSession callable for anonymous users and skips permanent users',
+      () async {
+        final fakeDb = FakeFirebaseFirestore();
+        final fakeFunctions = _FakeDeleteAccountFunctions();
+
+        final guestAuth = _FakeDeleteFirebaseAuth(
+          _FakeDeleteAuthUser(
+            uid: 'guest_signout_1',
+            email: null,
+            isAnonymous: true,
+          ),
+        );
+        await AuthAccountLifecycle.cleanupGuestSession(
+          auth: guestAuth,
+          firestore: fakeDb,
+          functions: fakeFunctions,
+        );
+        expect(fakeFunctions.calledNames, ['deleteGuestSession']);
+
+        final permAuth = _FakeDeleteFirebaseAuth(
+          _FakeDeleteAuthUser(
+            uid: 'perm_signout_1',
+            email: 'perm@example.com',
+            isAnonymous: false,
+          ),
+        );
+        await AuthAccountLifecycle.cleanupGuestSession(
+          auth: permAuth,
+          firestore: fakeDb,
+          functions: fakeFunctions,
+        );
+        expect(fakeFunctions.calledNames, ['deleteGuestSession']);
+      },
+    );
+
+    test(
+      'cleanupGuestSession falls back to local FakeFirebaseFirestore and user.delete when no Functions double is provided',
+      () async {
+        final fakeDb = FakeFirebaseFirestore();
+        final guestUser = _FakeDeleteAuthUser(
+          uid: 'guest_local_cleanup_1',
+          email: null,
+          isAnonymous: true,
+        );
+        await fakeDb.collection('users').doc(guestUser.uid).set({
+          'uid': guestUser.uid,
+          'isAnonymous': true,
+        });
+
+        await AuthAccountLifecycle.cleanupGuestSession(
+          auth: _FakeDeleteFirebaseAuth(guestUser),
+          firestore: fakeDb,
+        );
+
+        final doc =
+            await fakeDb.collection('users').doc(guestUser.uid).get();
+        expect(doc.exists, isFalse);
+        expect(guestUser.deleteCalled, isTrue);
       },
     );
   });

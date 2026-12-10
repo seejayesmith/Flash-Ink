@@ -262,7 +262,7 @@ class EmailLinkCoordinator {
         role: role,
       );
 
-      if (_activeGuestListeners > 0 || pending?.intent == 'linkGuest') {
+      if (_activeGuestListeners > 0) {
         if (!_guestLinkController.isClosed) {
           _guestLinkController.add(true);
         }

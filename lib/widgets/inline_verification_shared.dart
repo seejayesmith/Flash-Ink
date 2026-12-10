@@ -99,12 +99,16 @@ class InlineVerificationActionPill extends StatelessWidget {
   final VoidCallback onTap;
   final bool highlighted;
 
+  /// When `true`, renders as plain text with no background fill or border.
+  final bool bare;
+
   const InlineVerificationActionPill({
     super.key,
     required this.buttonKey,
     required this.label,
     required this.onTap,
     this.highlighted = false,
+    this.bare = false,
   });
 
   @override
@@ -123,17 +127,19 @@ class InlineVerificationActionPill extends StatelessWidget {
             heightFactor: 1.0,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: highlighted
-                    ? AppTheme.gold.withAlpha(30)
-                    : Colors.white.withAlpha(12),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: highlighted
-                      ? AppTheme.gold.withAlpha(120)
-                      : Colors.white.withAlpha(30),
-                ),
-              ),
+              decoration: bare
+                  ? null
+                  : BoxDecoration(
+                      color: highlighted
+                          ? AppTheme.gold.withAlpha(30)
+                          : Colors.white.withAlpha(12),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: highlighted
+                            ? AppTheme.gold.withAlpha(120)
+                            : Colors.white.withAlpha(30),
+                      ),
+                    ),
               child: Text(
                 label,
                 style: GoogleFonts.plusJakartaSans(
@@ -226,9 +232,7 @@ class InlineVerificationSubmitButton extends StatelessWidget {
         minimumSize: const Size(48, 48),
         tapTargetSize: MaterialTapTargetSize.padded,
         padding: const EdgeInsets.symmetric(vertical: 12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       child: isLoading
           ? const SizedBox(

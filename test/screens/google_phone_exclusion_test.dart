@@ -190,9 +190,10 @@ void main() {
       await tester.tap(find.text('Continue to Details'));
       await tester.pumpAndSettle();
 
-      // Enter required fields (Full Legal Name and Email)
+      // Enter required fields (Full Legal Name and Email) and confirm 18+ policy checkbox
       await tester.enterText(find.byType(TextField).at(0), 'Jane Doe');
       await tester.enterText(find.byType(TextField).at(2), 'jane@example.com');
+      await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
 
       // Tap CONTINUE TO PAYMENT

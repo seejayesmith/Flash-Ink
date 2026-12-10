@@ -307,10 +307,12 @@ void main() {
       await tester.tap(find.byKey(const Key('delete_account_button')));
       await tester.pumpAndSettle();
 
-      // Confirmation dialog should be displayed
+      // Confirmation dialog should be displayed with checkbox gating Delete Account
       expect(find.byKey(const Key('delete_account_dialog')), findsOneWidget);
       expect(find.byKey(const Key('delete_account_confirm_button')), findsOneWidget);
 
+      await tester.tap(find.byKey(const Key('delete_account_acknowledge_checkbox')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('delete_account_confirm_button')));
       await tester.pump();
       await tester.pump();

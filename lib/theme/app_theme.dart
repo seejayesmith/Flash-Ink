@@ -75,6 +75,15 @@ class AppTheme {
   /// Active favorite heart color.
   static const Color favoriteActive = Color(0xFFEF4444);
 
+  /// Success green accent (#22C55E) for deposits and positive highlights.
+  static const Color success = Color(0xFF22C55E);
+
+  /// Warm dark-gold surface color for the Custom Request banner.
+  static const Color customRequestBackground = Color(0xFF262218);
+
+  /// Translucent charcoal pill background for overlay status badges (50% opacity).
+  static const Color badgeTranslucentBackground = Color(0x80303030);
+
   /// Vibrant green accent for active switches (#34C759).
   static const Color switchActive = Color(0xFF34C759);
 

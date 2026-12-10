@@ -135,6 +135,56 @@ void main() {
         ).isValidFormat,
         isFalse,
       );
+
+      // Out-of-range month/day and non-numeric values
+      for (final bad in [
+        ('00', '10', '1995'),
+        ('13', '10', '1995'),
+        ('05', '00', '1995'),
+        ('05', '32', '1995'),
+        ('ab', '10', '1995'),
+      ]) {
+        expect(
+          AgeValidator.validateSegments(
+            monthText: bad.$1,
+            dayText: bad.$2,
+            yearText: bad.$3,
+            now: fixedToday,
+          ).isValidFormat,
+          isFalse,
+          reason: 'Expected ${bad.$1}/${bad.$2}/${bad.$3} to be rejected',
+        );
+      }
+    });
+
+    test('enforces exact upper age boundary (120 valid, 121 invalid) and leap-day on leap-day', () {
+      final age120 = AgeValidator.validateSegments(
+        monthText: '12',
+        dayText: '05',
+        yearText: '1906',
+        now: fixedToday,
+      );
+      expect(age120.isValidFormat, isTrue);
+      expect(age120.isAdult, isTrue);
+      expect(age120.ageYears, 120);
+
+      final age121 = AgeValidator.validateSegments(
+        monthText: '12',
+        dayText: '05',
+        yearText: '1905',
+        now: fixedToday,
+      );
+      expect(age121.isValidFormat, isFalse);
+
+      final leapDayOnLeapDay = AgeValidator.validateSegments(
+        monthText: '02',
+        dayText: '29',
+        yearText: '2008',
+        now: DateTime(2028, 2, 29),
+      );
+      expect(leapDayOnLeapDay.isValidFormat, isTrue);
+      expect(leapDayOnLeapDay.isAdult, isTrue);
+      expect(leapDayOnLeapDay.ageYears, 20);
     });
 
     test('parses and formats ISO dates strictly', () {

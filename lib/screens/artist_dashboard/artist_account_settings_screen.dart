@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/adaptive_glass_container.dart';
+import '../../widgets/delete_account_confirmation_dialog.dart';
 import '../../widgets/flash_glass_app_bar.dart';
 import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/inline_email_verification_tile.dart';
@@ -62,83 +63,12 @@ class _ArtistAccountSettingsScreenState extends State<ArtistAccountSettingsScree
   Future<void> _handleDeleteAccount() async {
     if (_isDeleting) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        bool dialogDismissed = false;
-        return AlertDialog(
-          key: const Key('delete_account_dialog'),
-          backgroundColor: const Color(0xFF1E2020),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xFFEF4444), width: 1.2),
-          ),
-          title: Text(
-            'Delete Account',
-            key: const Key('delete_account_modal_title'),
-            textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFFF9FAFA),
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
-            ),
-          ),
-          content: Text(
-            'Are you sure you want to delete your account? This will permanently delete both your Artist and Client profiles and cannot be undone.',
-            key: const Key('delete_account_modal_message'),
-            textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFF919696),
-              fontSize: 14,
-              height: 1.4,
-            ),
-          ),
-          actionsAlignment: MainAxisAlignment.spaceEvenly,
-          actions: [
-            TextButton(
-              key: const Key('delete_account_cancel_button'),
-              onPressed: () {
-                if (dialogDismissed) return;
-                dialogDismissed = true;
-                Navigator.of(dialogContext).pop(false);
-              },
-              child: Text(
-                'Cancel',
-                style: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFF919696),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              key: const Key('delete_account_confirm_button'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFEF4444),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              onPressed: () {
-                if (dialogDismissed) return;
-                dialogDismissed = true;
-                Navigator.of(dialogContext).pop(true);
-              },
-              child: Text(
-                'Delete Account',
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+    final confirmed = await DeleteAccountConfirmationDialog.show(
+      context,
+      includesArtistProfile: true,
     );
 
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       await _executeAccountDeletion();
     }
   }

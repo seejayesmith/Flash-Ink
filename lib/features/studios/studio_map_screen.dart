@@ -1172,14 +1172,6 @@ class _StudioMapPreviewCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (studio.isVerifiedFlashInkStudio) ...[
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.verified,
-                          color: AppTheme.gold,
-                          size: 14,
-                        ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: 3),

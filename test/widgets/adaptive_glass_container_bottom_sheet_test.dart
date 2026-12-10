@@ -167,6 +167,11 @@ void main() {
       expect(find.byKey(const Key('sheet_keyboard_spacer')), findsOneWidget);
       final spacer = tester.widget<SizedBox>(find.byKey(const Key('sheet_keyboard_spacer')));
       expect(spacer.height, equals(300.0));
+
+      final spacerRect = tester.getRect(find.byKey(const Key('sheet_keyboard_spacer')));
+      final dividerRect = tester.getRect(find.byKey(const Key('sheet_keyboard_hairline_divider')));
+      expect(dividerRect.left - spacerRect.left, equals(28.0));
+      expect(spacerRect.right - dividerRect.right, equals(28.0));
     });
 
     testWidgets('Does not render hairline divider or keyboard spacer when viewInsets.bottom == 0', (tester) async {

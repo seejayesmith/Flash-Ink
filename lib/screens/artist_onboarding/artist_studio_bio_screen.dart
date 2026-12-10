@@ -446,28 +446,44 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
             const SizedBox(height: 10),
 
             // Bio Input
-            TextField(
-              key: const Key('artist_bio_field'),
-              controller: _bioController,
-              keyboardType: TextInputType.text,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-              onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-              scrollPadding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
-              ),
-              maxLength: _maxBioLength,
-              maxLines: 4,
-              minLines: 3,
-              style: GoogleFonts.plusJakartaSans(
-                color: AppTheme.textPrimary,
-                fontSize: 14,
-                height: 1.4,
-              ),
-              decoration: AppInputDecoration.underlined(
-                hintText:
-                    'Share a brief introduction about your tattoo experience, art focus, or booking philosophy...',
-                counterText: '',
+            AdaptiveGlassContainer(
+              useGradient: false,
+              borderRadius: AppRadius.radiusMd,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: TextField(
+                key: const Key('artist_bio_field'),
+                controller: _bioController,
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+                onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+                scrollPadding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+                ),
+                maxLength: _maxBioLength,
+                maxLines: 4,
+                minLines: 3,
+                style: GoogleFonts.plusJakartaSans(
+                  color: AppTheme.textPrimary,
+                  fontSize: 14,
+                  height: 1.4,
+                ),
+                decoration: InputDecoration(
+                  hintText:
+                      'Share a brief introduction about your tattoo experience, art focus, or booking philosophy...',
+                  hintStyle: GoogleFonts.plusJakartaSans(
+                    color: const Color(0xFF6B7280),
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  counterText: '',
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
               ),
             ),
 

@@ -2,6 +2,7 @@ import 'package:flash_ink/core/mock/mock_data_config.dart';
 import 'package:flash_ink/features/messages/domain/models/message_thread.dart';
 import 'package:flash_ink/features/messages/presentation/screens/chat_conversation_screen.dart';
 import 'package:flash_ink/features/messages/presentation/screens/messages_screen.dart';
+import 'package:flash_ink/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -178,6 +179,57 @@ void main() {
         expect(find.byType(ChatConversationScreen), findsNothing);
         expect(isAnyEditableFocused(tester), isFalse);
         expect(tester.testTextInput.isVisible, isFalse);
+      },
+    );
+
+    testWidgets(
+      'floats chat message input bar transparently when keyboard is open and restores docked bar when closed',
+      (tester) async {
+        final thread = buildSampleThread();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(390, 844),
+                viewInsets: EdgeInsets.only(bottom: 300),
+              ),
+              child: ChatConversationScreen(
+                thread: thread,
+                isArtistView: false,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final openBar = tester.widget<Container>(
+          find.byKey(const Key('chat_message_input_bar')),
+        );
+        expect(openBar.decoration, isNull);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(390, 844),
+                viewInsets: EdgeInsets.zero,
+              ),
+              child: ChatConversationScreen(
+                thread: thread,
+                isArtistView: false,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final closedBar = tester.widget<Container>(
+          find.byKey(const Key('chat_message_input_bar')),
+        );
+        expect(closedBar.decoration, isA<BoxDecoration>());
+        final box = closedBar.decoration! as BoxDecoration;
+        expect(box.color, equals(AppTheme.onyxSurface));
       },
     );
   });

@@ -30,6 +30,7 @@ class AgeVerificationScreen extends StatefulWidget {
   final AgeVerificationService? ageVerificationService;
   final DateTime Function()? nowProvider;
   final VoidCallback? onVerified;
+  final VoidCallback? onCancel;
 
   const AgeVerificationScreen({
     super.key,
@@ -40,6 +41,7 @@ class AgeVerificationScreen extends StatefulWidget {
     this.ageVerificationService,
     this.nowProvider,
     this.onVerified,
+    this.onCancel,
   });
 
   @override
@@ -160,6 +162,10 @@ class _AgeVerificationScreenState extends State<AgeVerificationScreen> {
 
   Future<void> _handleSignOutAndExit() async {
     FocusScope.of(context).unfocus();
+    if (widget.onCancel != null) {
+      widget.onCancel!();
+      return;
+    }
     try {
       await _authService.signOut();
     } catch (_) {}
@@ -402,10 +408,12 @@ class _AgeVerificationScreenState extends State<AgeVerificationScreen> {
           textAlign: TextAlign.center,
           textInputAction: textInputAction,
           inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(
-              fieldKey == const Key('dob_month_field') ? 8 : maxLength,
-            ),
+            if (fieldKey == const Key('dob_month_field'))
+              const _DobMonthInputFormatter()
+            else ...[
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(maxLength),
+            ],
           ],
           style: GoogleFonts.plusJakartaSans(
             color: AppTheme.textPrimary,
@@ -611,6 +619,38 @@ class _AgeVerificationScreenState extends State<AgeVerificationScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Allows pasting a full 8-digit date (e.g. `04/19/1998` or `04191998`) into
+/// the month segment so `_handleMonthChanged` can split it across MM/DD/YYYY,
+/// while strictly capping normal key-by-key typing at 2 digits.
+class _DobMonthInputFormatter extends TextInputFormatter {
+  const _DobMonthInputFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final oldDigits = oldValue.text.replaceAll(RegExp(r'\D'), '');
+
+    // Permit a multi-character paste containing a full 8-digit date so
+    // `_handleMonthChanged` can populate month, day, and year fields.
+    if (digits.length >= 8 && (digits.length - oldDigits.length) >= 4) {
+      final truncated = digits.substring(0, 8);
+      return TextEditingValue(
+        text: truncated,
+        selection: TextSelection.collapsed(offset: truncated.length),
+      );
+    }
+
+    final capped = digits.length > 2 ? digits.substring(0, 2) : digits;
+    return TextEditingValue(
+      text: capped,
+      selection: TextSelection.collapsed(offset: capped.length),
     );
   }
 }

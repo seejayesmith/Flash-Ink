@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flash_ink/theme/app_spacing.dart';
+import 'package:flash_ink/widgets/keyboard_done_pill.dart';
 import 'package:flash_ink/widgets/pinned_bottom_action_scaffold.dart';
 
 void main() {
@@ -328,6 +329,46 @@ void main() {
         tester.getTopLeft(find.text('Header Item 0')).dy,
         equals(expectedTopInset + AppSpacing.headerTop),
       );
+    });
+
+    testWidgets('Floats iOS KeyboardDonePill right-aligned 8px above keyboard instead of spanning edge-to-edge', (tester) async {
+      final focusNode = FocusNode();
+      addTearDown(focusNode.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.iOS),
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              viewInsets: EdgeInsets.only(bottom: 300),
+            ),
+            child: PinnedBottomActionScaffold(
+              ctaText: 'Continue',
+              child: TextField(focusNode: focusNode),
+            ),
+          ),
+        ),
+      );
+
+      final pillFinder = find.byKey(const Key('scaffold_collapse_keyboard_button'));
+      expect(find.byType(KeyboardDonePill), findsOneWidget);
+      expect(pillFinder, findsOneWidget);
+
+      final screenSize = tester.getSize(find.byType(Scaffold));
+      final pillRect = tester.getRect(pillFinder);
+
+      expect(pillRect.width, lessThan(160.0));
+      expect(pillRect.right, equals(screenSize.width - 16.0));
+      expect(pillRect.bottom, equals(screenSize.height - 300.0 - 8.0));
+
+      focusNode.requestFocus();
+      await tester.pump();
+      expect(focusNode.hasFocus, isTrue);
+
+      await tester.tap(pillFinder);
+      await tester.pump();
+      expect(focusNode.hasFocus, isFalse);
     });
   });
 }

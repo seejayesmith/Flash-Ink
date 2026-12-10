@@ -580,36 +580,11 @@ class _ArtistProfileContentState extends ConsumerState<_ArtistProfileContent> {
             ),
           ),
 
-          // 3. Mid-page CTA: Submit a Custom Request
-          if (effectiveArtist.customRequestAvailable) ...[
-            const SliverToBoxAdapter(
-              child: SizedBox(height: AppSpacing.spaceMd),
-            ),
-            SliverToBoxAdapter(
-              child: CustomRequestBanner(
-                artist: effectiveArtist,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => CustomRequestScreen(
-                        artist: effectiveArtist,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SliverToBoxAdapter(
-              child: SizedBox(height: AppSpacing.spaceXs),
-            ),
-          ] else ...[
-            const SliverToBoxAdapter(
-              child: SizedBox(height: AppSpacing.spaceXs),
-            ),
-          ],
+          const SliverToBoxAdapter(
+            child: SizedBox(height: AppSpacing.spaceXs),
+          ),
 
-          // 4. Segmented View Toggle (Available vs Completed)
+          // 3. Segmented View Toggle (Available vs Completed)
           SliverToBoxAdapter(
             child: _buildSegmentedTabBar(),
           ),
@@ -677,7 +652,7 @@ class _ArtistProfileContentState extends ConsumerState<_ArtistProfileContent> {
               ),
             ),
 
-          // 6. "Load More" Outlined Button
+          // 5. "Load More" Underlined Text Button
           if (hasMore) ...[
             const SliverToBoxAdapter(
               child: SizedBox(height: AppSpacing.spaceMd + 2),
@@ -685,16 +660,12 @@ class _ArtistProfileContentState extends ConsumerState<_ArtistProfileContent> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenGutter),
-                child: OutlinedButton(
+                child: TextButton(
                   onPressed: _isLoadingMore
                       ? null
                       : () => _handleLoadMore(filteredPieces.length),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(
-                      color: AppTheme.goldBorder,
-                      width: 1.2,
-                    ),
-                    backgroundColor: AppTheme.cardBackground,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.gold,
                     minimumSize: const Size.fromHeight(48),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppRadius.radiusFull),
@@ -714,9 +685,33 @@ class _ArtistProfileContentState extends ConsumerState<_ArtistProfileContent> {
                           style: AppTypography.bodySmallBold.copyWith(
                             color: AppTheme.gold,
                             fontSize: 14,
+                            decoration: TextDecoration.underline,
+                            decorationColor: AppTheme.gold,
                           ),
                         ),
                 ),
+              ),
+            ),
+          ],
+
+          // 6. Custom Request CTA Banner (below Flash Grid & Load More)
+          if (effectiveArtist.customRequestAvailable) ...[
+            const SliverToBoxAdapter(
+              child: SizedBox(height: AppSpacing.spaceMd),
+            ),
+            SliverToBoxAdapter(
+              child: CustomRequestBanner(
+                artist: effectiveArtist,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => CustomRequestScreen(
+                        artist: effectiveArtist,
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ],

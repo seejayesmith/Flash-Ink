@@ -282,6 +282,7 @@ class _InlineEmailVerificationTileState
       children: [
         ListTile(
           key: const Key('account_email_tile'),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
           onTap: () => _toggleExpanded(openPendingConfirmation: hasPending),
           leading: Icon(widget.icon, color: AppTheme.gold, size: 22),
           title: Row(
@@ -347,6 +348,7 @@ class _InlineEmailVerificationTileState
                       buttonKey: const Key('add_email_button'),
                       label: _isExpanded ? 'Close' : 'Add',
                       highlighted: true,
+                      bare: true,
                       onTap: () => _toggleExpanded(),
                     )),
         ),

@@ -1,8 +1,14 @@
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../features/auth/presentation/screens/account_recovery_hub_screen.dart';
+import '../features/onboarding/shared/age_denied_screen.dart';
+import '../features/onboarding/shared/age_verification_screen.dart';
+import '../services/age_verification_service.dart';
 import '../services/auth/auth_formatters.dart';
+import '../services/auth/dev_mock_user.dart';
 import '../services/auth/email_link_coordinator.dart';
 import '../services/auth_service.dart';
 import '../theme/app_buttons.dart';
@@ -81,30 +87,140 @@ class GuestAuthPromptBottomSheet extends StatefulWidget {
     this.authService,
   });
 
-  /// Check whether the current user is authenticated or guest.
-  /// If already permanent user, returns `true` immediately.
-  /// If guest, displays this bottom sheet and returns `true` upon successful sign-up/sign-in.
+  /// Check whether the current user is authenticated and 18+ age-verified.
+  ///
+  /// If guest, displays this bottom sheet to sign up/link first. Once signed
+  /// into a permanent account, verifies that the user is not `ageBlocked` and
+  /// has completed 18+ age verification (prompting [AgeVerificationScreen]
+  /// inline if needed) before returning `true`.
   static Future<bool> ensureAuthenticated(
     BuildContext context, {
     required AuthActionPromptType actionType,
     AuthService? authService,
+    FirebaseFirestore? firestore,
+    AgeVerificationService? ageVerificationService,
+    DateTime Function()? nowProvider,
   }) async {
     final auth = authService ?? AuthService();
-    if (!auth.isGuest) {
+    if (auth.isGuest) {
+      final upgraded = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) => GuestAuthPromptBottomSheet(
+          actionType: actionType,
+          authService: auth,
+        ),
+      );
+      if (upgraded != true || !context.mounted) {
+        return false;
+      }
+    }
+
+    return _ensureAgeVerified(
+      context,
+      authService: auth,
+      firestore: firestore,
+      ageVerificationService: ageVerificationService,
+      nowProvider: nowProvider,
+    );
+  }
+
+  static Future<bool> _ensureAgeVerified(
+    BuildContext context, {
+    required AuthService authService,
+    FirebaseFirestore? firestore,
+    AgeVerificationService? ageVerificationService,
+    DateTime Function()? nowProvider,
+  }) async {
+    final user = authService.currentUser;
+    if (user == null) {
+      return false;
+    }
+    bool isAnonymous = false;
+    try {
+      isAnonymous = user.isAnonymous;
+    } catch (_) {}
+    if (isAnonymous) {
+      return false;
+    }
+
+    // In local mock/unit tests without an injected Firestore, treat DevMockUser
+    // as pre-verified so non-age tests aren't blocked by missing Firebase state.
+    if (user is DevMockUser && firestore == null) {
       return true;
     }
 
-    final result = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => GuestAuthPromptBottomSheet(
-        actionType: actionType,
-        authService: auth,
+    FirebaseFirestore? resolvedDb = firestore;
+    if (resolvedDb == null && Firebase.apps.isNotEmpty) {
+      try {
+        resolvedDb = FirebaseFirestore.instance;
+      } catch (_) {}
+    }
+
+    Map<String, dynamic>? data;
+    if (resolvedDb != null) {
+      try {
+        final doc = await resolvedDb
+            .collection('users')
+            .doc(user.uid)
+            .get()
+            .timeout(const Duration(seconds: 6));
+        data = doc.data();
+      } catch (_) {
+        data = null;
+      }
+    }
+
+    if (!context.mounted) return false;
+
+    String? email;
+    try {
+      email = user.email;
+    } catch (_) {}
+
+    if (data != null && data['ageBlocked'] == true) {
+      try {
+        await authService.signOut();
+      } catch (_) {}
+      if (!context.mounted) return false;
+      Navigator.pushAndRemoveUntil(
+        context,
+        FadePageRoute(
+          builder: (_) => AgeDeniedScreen(
+            authService: authService,
+            initialEmail: email,
+          ),
+        ),
+        (route) => false,
+      );
+      return false;
+    }
+
+    final bool isAgeVerified = data != null &&
+        data['ageVerified'] == true &&
+        data['dateOfBirth'] is String &&
+        (data['dateOfBirth'] as String).trim().isNotEmpty;
+    if (isAgeVerified) {
+      return true;
+    }
+
+    final verified = await Navigator.push<bool>(
+      context,
+      FadePageRoute(
+        builder: (routeContext) => AgeVerificationScreen(
+          user: user,
+          defaultRole: 'client',
+          authService: authService,
+          firestore: resolvedDb,
+          ageVerificationService: ageVerificationService,
+          nowProvider: nowProvider,
+          onVerified: () => Navigator.of(routeContext).pop(true),
+          onCancel: () => Navigator.of(routeContext).pop(false),
+        ),
       ),
     );
-
-    return result == true;
+    return verified == true;
   }
 
   @override

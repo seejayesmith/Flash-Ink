@@ -20,6 +20,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/app_underlined_field.dart';
 import '../../widgets/flash_image.dart';
 import '../../widgets/flash_snack_bar.dart';
+import '../../widgets/pinned_bottom_action_scaffold.dart';
 
 /// Client self-booking screen for scheduling a touch-up linked to a completed tattoo.
 ///
@@ -268,8 +269,17 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
         ? _availableSlotsForDate(_selectedDate!)
         : const <AvailableSlot>[];
 
-    return Scaffold(
+    final canConfirm = !(_isSubmitting ||
+        _selectedDate == null ||
+        _selectedTimeSlot.isEmpty);
+
+    return PinnedBottomActionScaffold(
       backgroundColor: AppTheme.onyxBackground,
+      isDocked: true,
+      topSpacing: AppSpacing.screenGutter,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.screenGutter,
+      ),
       appBar: AppBar(
         backgroundColor: AppTheme.onyxSurface,
         elevation: 0,
@@ -291,107 +301,75 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
           ),
         ),
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpacing.screenGutter),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildOriginalTattooRecap(
-                      feeDollars: feeDollars,
-                      durationLabel: durationLabel,
-                    ),
-                    const SizedBox(height: 20),
-                    if (_isLoadingSchedule)
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 12),
-                        child: LinearProgressIndicator(
-                          color: AppTheme.gold,
-                          backgroundColor: AppTheme.cardBackground,
-                        ),
-                      ),
-                    _buildSectionLabel('SELECT DATE'),
-                    const SizedBox(height: 10),
-                    _buildCalendarCard(),
-                    const SizedBox(height: 22),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Flexible(child: _buildSectionLabel('SELECT TIME SLOT')),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            'Est. $durationLabel',
-                            textAlign: TextAlign.end,
-                            style: GoogleFonts.plusJakartaSans(
-                              color: AppTheme.gold,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    _buildTimeSlotsGrid(slots),
-                    const SizedBox(height: 22),
-                    _buildSectionLabel('HEALED TATTOO PHOTO (OPTIONAL)'),
-                    const SizedBox(height: 8),
-                    _buildOptionalPhotoSection(),
-                    const SizedBox(height: 22),
-                    _buildSectionLabel('NOTES FOR ARTIST (OPTIONAL)'),
-                    const SizedBox(height: 8),
-                    TextField(
-                      key: const Key('touch_up_notes_field'),
-                      controller: _notesController,
-                      maxLines: 3,
-                      onTapOutside: (_) =>
-                          FocusManager.instance.primaryFocus?.unfocus(),
-                      style: GoogleFonts.plusJakartaSans(
-                        color: AppTheme.textPrimary,
-                        fontSize: 13.5,
-                      ),
-                      decoration: AppInputDecoration.underlined(
-                        hintText:
-                            'e.g. Slight fading along the upper linework...',
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                  ],
+      ctaKey: const Key('confirm_touch_up_booking_button'),
+      ctaText: feeDollars <= 0
+          ? 'Confirm Free Touch-up'
+          : 'Pay \$$feeDollars & Book Touch-up',
+      isCtaLoading: _isSubmitting,
+      isCtaEnabled: canConfirm,
+      onCtaPressed: canConfirm ? _handleConfirmBooking : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildOriginalTattooRecap(
+            feeDollars: feeDollars,
+            durationLabel: durationLabel,
+          ),
+          const SizedBox(height: 20),
+          if (_isLoadingSchedule)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: LinearProgressIndicator(
+                color: AppTheme.gold,
+                backgroundColor: AppTheme.cardBackground,
+              ),
+            ),
+          _buildSectionLabel('SELECT DATE'),
+          const SizedBox(height: 10),
+          _buildCalendarCard(),
+          const SizedBox(height: 22),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(child: _buildSectionLabel('SELECT TIME SLOT')),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Est. $durationLabel',
+                  textAlign: TextAlign.end,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: AppTheme.gold,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _buildTimeSlotsGrid(slots),
+          const SizedBox(height: 22),
+          _buildSectionLabel('HEALED TATTOO PHOTO (OPTIONAL)'),
+          const SizedBox(height: 8),
+          _buildOptionalPhotoSection(),
+          const SizedBox(height: 22),
+          _buildSectionLabel('NOTES FOR ARTIST (OPTIONAL)'),
+          const SizedBox(height: 8),
+          TextField(
+            key: const Key('touch_up_notes_field'),
+            controller: _notesController,
+            maxLines: 3,
+            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+            style: GoogleFonts.plusJakartaSans(
+              color: AppTheme.textPrimary,
+              fontSize: 13.5,
             ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.screenGutter,
-                12,
-                AppSpacing.screenGutter,
-                16,
-              ),
-              decoration: const BoxDecoration(
-                color: AppTheme.onyxSurface,
-                border: Border(top: BorderSide(color: AppTheme.darkBorder)),
-              ),
-              child: AppButtons.primaryCTA(
-                key: const Key('confirm_touch_up_booking_button'),
-                onPressed: (_isSubmitting ||
-                        _selectedDate == null ||
-                        _selectedTimeSlot.isEmpty)
-                    ? null
-                    : _handleConfirmBooking,
-                isLoading: _isSubmitting,
-                text: feeDollars <= 0
-                    ? 'Confirm Free Touch-up'
-                    : 'Pay \$$feeDollars & Book Touch-up',
-                backgroundColor: AppTheme.gold,
-                foregroundColor: AppTheme.onyxBackground,
-              ),
+            decoration: AppInputDecoration.underlined(
+              hintText: 'e.g. Slight fading along the upper linework...',
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 24),
+        ],
       ),
     );
   }

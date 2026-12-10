@@ -16,6 +16,8 @@ class BookingStepPayment extends StatelessWidget {
   final String selectedTimeSlot;
   final String selectedPlacement;
   final bool isSilentSession;
+  final int freeBookingsRemaining;
+  final int standardPlatformFeeDollars;
 
   const BookingStepPayment({
     super.key,
@@ -26,6 +28,8 @@ class BookingStepPayment extends StatelessWidget {
     required this.selectedTimeSlot,
     required this.selectedPlacement,
     required this.isSilentSession,
+    this.freeBookingsRemaining = 2,
+    this.standardPlatformFeeDollars = 0,
   });
 
   @override
@@ -135,6 +139,20 @@ class BookingStepPayment extends StatelessWidget {
                 isBold: true,
                 color: AppTheme.gold,
               ),
+              const SizedBox(height: 8),
+              _buildPlatformFeeRow(),
+              const SizedBox(height: 10),
+              _buildCreditBanner(),
+              if (freeBookingsRemaining == 0 &&
+                  standardPlatformFeeDollars > 0) ...[
+                const SizedBox(height: 10),
+                _buildPriceLine(
+                  'Total Due Today',
+                  '\$${deposit + standardPlatformFeeDollars}',
+                  isBold: true,
+                  color: AppTheme.gold,
+                ),
+              ],
               const Divider(color: AppTheme.actionButtonBorder, height: 20),
               _buildPriceLine(
                 'Balance Due at Studio',
@@ -274,6 +292,113 @@ class BookingStepPayment extends StatelessWidget {
     );
   }
 
+  Widget _buildPlatformFeeRow() {
+    final hasCredit = freeBookingsRemaining > 0;
+    final showStrikethrough = hasCredit && standardPlatformFeeDollars > 0;
+
+    return Row(
+      key: const Key('booking_platform_fee_row'),
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(
+          'Platform Booking Fee',
+          style: GoogleFonts.plusJakartaSans(
+            color: const Color(0xFFC0C5C5),
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showStrikethrough) ...[
+              Text(
+                '\$$standardPlatformFeeDollars',
+                style: GoogleFonts.plusJakartaSans(
+                  color: AppTheme.navInactive,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  decoration: TextDecoration.lineThrough,
+                  decorationColor: AppTheme.navInactive,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              hasCredit ? '\$0' : '\$$standardPlatformFeeDollars',
+              style: GoogleFonts.plusJakartaSans(
+                color: hasCredit ? AppTheme.success : AppTheme.textPrimary,
+                fontSize: 14,
+                fontWeight: hasCredit ? FontWeight.w700 : FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCreditBanner() {
+    if (freeBookingsRemaining > 0) {
+      final noun = freeBookingsRemaining == 1 ? 'free booking' : 'free bookings';
+      return Container(
+        key: const Key('booking_free_credit_banner'),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppTheme.success.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                '1 of $freeBookingsRemaining $noun applied',
+                style: GoogleFonts.plusJakartaSans(
+                  color: AppTheme.success,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.check_rounded,
+              color: AppTheme.success,
+              size: 16,
+            ),
+          ],
+        ),
+      );
+    }
+
+    final nudgeText = standardPlatformFeeDollars > 0
+        ? 'No free bookings left. Invite a friend after checkout to waive this \$$standardPlatformFeeDollars fee next time.'
+        : 'Invite a friend after checkout to earn fee-free bookings for future sessions.';
+    return Container(
+      key: const Key('booking_no_credit_nudge'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppTheme.customRequestBackground,
+        borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+        border: Border.all(color: AppTheme.goldBorder),
+      ),
+      child: Text(
+        nudgeText,
+        style: GoogleFonts.plusJakartaSans(
+          color: AppTheme.inputLabel,
+          fontSize: 12.5,
+          height: 1.35,
+        ),
+      ),
+    );
+  }
+
   Widget _buildPriceLine(
     String label,
     String value, {
@@ -305,6 +430,7 @@ class BookingStepPayment extends StatelessWidget {
               color: color ?? AppTheme.textPrimary,
               fontSize: isBold ? 16 : 14,
               fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ),

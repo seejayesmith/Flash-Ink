@@ -4,11 +4,14 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/mock/mock_data_config.dart';
 import '../../../../models/artist_dashboard/artist_books_schedule.dart';
+import '../../../../models/user.dart';
+import '../../../../providers/app_providers.dart';
 import '../../../../repositories/artist_dashboard_repository.dart';
 import '../../../../screens/booking/touch_up_booking_screen.dart';
 import '../../../../services/booking_sync_service.dart';
@@ -24,6 +27,8 @@ import '../../../../widgets/flash_snack_bar.dart';
 import '../../../../widgets/keyboard_collapse_button.dart';
 import '../../../../widgets/user_avatar.dart';
 import '../../../appointments/domain/models/appointment_item.dart';
+import '../../../referrals/domain/models/client_referral_summary.dart';
+import '../../../referrals/presentation/widgets/chat_referral_prompt_card.dart';
 import '../../domain/models/message_thread.dart';
 import '../widgets/booking_receipt_message_tile.dart';
 import '../widgets/proposal_options_message_tile.dart';
@@ -37,6 +42,7 @@ class ChatConversationScreen extends StatefulWidget {
   final DateTime? nowOverride;
   final TouchUpService? touchUpService;
   final FirebaseFirestore? firestore;
+  final ClientReferralSummary? referralSummaryOverride;
 
   const ChatConversationScreen({
     super.key,
@@ -47,6 +53,7 @@ class ChatConversationScreen extends StatefulWidget {
     this.nowOverride,
     this.touchUpService,
     this.firestore,
+    this.referralSummaryOverride,
   });
 
   @override
@@ -65,6 +72,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _messagesSub;
   bool _isUploadingAttachment = false;
   bool _hasDraftText = false;
+  bool _dismissedReferralCard = false;
 
   @override
   void initState() {
@@ -1099,6 +1107,47 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     );
   }
 
+  int? _computeReferralAnchorIndex() {
+    if (widget.isArtistView || _dismissedReferralCard) return null;
+    final latestReceiptIndex = _messages.lastIndexWhere(
+      (m) => m.type == ChatMessageType.receipt,
+    );
+    if (latestReceiptIndex == -1) return null;
+    final nextIndex = latestReceiptIndex + 1;
+    if (nextIndex < _messages.length &&
+        _messages[nextIndex].isFromArtist &&
+        _messages[nextIndex].type == ChatMessageType.text) {
+      return nextIndex;
+    }
+    return latestReceiptIndex;
+  }
+
+  ClientReferralSummary _resolveReferralSummary(BuildContext context) {
+    if (widget.referralSummaryOverride != null) {
+      return widget.referralSummaryOverride!;
+    }
+    UserProfile? profile;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      profile = container.read(currentUserProfileProvider).asData?.value;
+    } catch (_) {}
+    return ClientReferralSummary.fromUserProfile(profile);
+  }
+
+  Widget _buildChatReferralCard(
+    BuildContext context,
+    ClientReferralSummary summary,
+  ) {
+    return ChatReferralPromptCard(
+      summary: summary,
+      onDismiss: () {
+        setState(() {
+          _dismissedReferralCard = true;
+        });
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final headerTitle = widget.isArtistView
@@ -1108,10 +1157,16 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         : _thread.artistName;
     final headerSubtitle = widget.isArtistView
         ? (_thread.flashTitleContext ?? 'Direct Consultation')
-        : (_thread.isOnline ? 'Online now' : _thread.studioName);
+        : _thread.studioName;
     final headerAvatarUrl = widget.isArtistView
         ? _thread.clientAvatar
         : _thread.artistAvatar;
+
+    final referralAnchorIndex = _computeReferralAnchorIndex();
+    final referralSummary = referralAnchorIndex != null
+        ? _resolveReferralSummary(context)
+        : null;
+    final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return PopScope(
       onPopInvokedWithResult: (didPop, _) => _dismissKeyboard(),
@@ -1169,13 +1224,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
-                      color: !widget.isArtistView && _thread.isOnline
-                          ? const Color(0xFF4ADE80)
-                          : AppTheme.navInactive,
+                      color: AppTheme.navInactive,
                       fontSize: 11,
-                      fontWeight: !widget.isArtistView && _thread.isOnline
-                          ? FontWeight.w600
-                          : FontWeight.normal,
+                      fontWeight: FontWeight.normal,
                     ),
                   ),
                 ],
@@ -1247,48 +1298,6 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         bottom: false,
         child: Column(
           children: [
-            // Context Banner (Flash piece or booking)
-            if (_thread.flashTitleContext != null)
-              GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                excludeFromSemantics: true,
-                onTap: _dismissKeyboard,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenGutter, vertical: 8),
-                  decoration: const BoxDecoration(
-                    color: AppTheme.onyxContainer,
-                    border: Border(
-                      bottom: BorderSide(color: AppTheme.darkBorder),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.palette_outlined, color: AppTheme.gold, size: 16),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Regarding: ',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.navInactive,
-                          fontSize: 12,
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          _thread.flashTitleContext!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.plusJakartaSans(
-                            color: AppTheme.gold,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
             // Messages List
             Expanded(
               child: GestureDetector(
@@ -1314,10 +1323,20 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                             !_isSameCalendarDay(prevMsg.timestamp, msg.timestamp));
 
                     if (msg.type == ChatMessageType.receipt) {
-                      return BookingReceiptMessageTile(
+                      final receiptTile = BookingReceiptMessageTile(
                         message: msg,
                         thread: _thread,
                       );
+                      if (index == referralAnchorIndex && referralSummary != null) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            receiptTile,
+                            _buildChatReferralCard(context, referralSummary),
+                          ],
+                        );
+                      }
+                      return receiptTile;
                     }
 
                     if (msg.type == ChatMessageType.proposal) {
@@ -1460,6 +1479,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                             ),
                           ),
                         ),
+                        if (index == referralAnchorIndex && referralSummary != null)
+                          _buildChatReferralCard(context, referralSummary),
                       ],
                     );
                   },
@@ -1469,18 +1490,21 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
             // Message Input Bar
             Container(
+              key: const Key('chat_message_input_bar'),
               padding: EdgeInsets.fromLTRB(
                 AppSpacing.screenGutter,
                 8,
                 AppSpacing.screenGutter,
-                MediaQuery.paddingOf(context).bottom + 8,
+                isKeyboardOpen ? 8 : MediaQuery.paddingOf(context).bottom + 8,
               ),
-              decoration: const BoxDecoration(
-                color: AppTheme.onyxSurface,
-                border: Border(
-                  top: BorderSide(color: AppTheme.darkBorder),
-                ),
-              ),
+              decoration: isKeyboardOpen
+                  ? null
+                  : const BoxDecoration(
+                      color: AppTheme.onyxSurface,
+                      border: Border(
+                        top: BorderSide(color: AppTheme.darkBorder),
+                      ),
+                    ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -1571,8 +1595,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                       ),
                     ),
                   ),
-                  if (_messageFocusNode.hasFocus ||
-                      MediaQuery.viewInsetsOf(context).bottom > 0) ...[
+                  if (_messageFocusNode.hasFocus || isKeyboardOpen) ...[
                     KeyboardCollapseButton(
                       buttonKey: const Key('chat_collapse_keyboard_button'),
                       onPressed: _dismissKeyboard,

@@ -88,13 +88,6 @@ class _BookingReceiptMessageTileState extends State<BookingReceiptMessageTile> {
           color: AppTheme.onyxContainer,
           borderRadius: BorderRadius.circular(AppRadius.radiusLg),
           border: Border.all(color: AppTheme.goldBorder, width: 1.5),
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.gold.withAlpha(25),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

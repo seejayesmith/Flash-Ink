@@ -15,6 +15,7 @@ import {
   assertIntervalIsAvailable,
   parseTimeLabelToMinutes,
 } from './scheduling/intervalUtils';
+import { assertAgeVerifiedUser } from './onboarding';
 
 export const TOUCH_UP_MIN_HEALING_DAYS = 7;
 export const DEFAULT_TOUCH_UP_DURATION_MINUTES = 30;
@@ -318,6 +319,8 @@ export const bookFreeTouchUp = onCall(async (request) => {
   }
 
   const clientUid = request.auth.uid;
+  await assertAgeVerifiedUser(clientUid, 'booking a touch-up');
+
   const data = (request.data || {}) as {
     artistId?: string;
     parentAppointmentId?: string;

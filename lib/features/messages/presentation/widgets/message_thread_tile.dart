@@ -51,7 +51,6 @@ class MessageThreadTile extends StatelessWidget {
         : 'No unread messages';
     final statusLabel = <String>[
       displayTitle,
-      if (thread.isOnline) 'Online',
       displaySubtitle,
       if (thread.lastMessage.trim().isNotEmpty) thread.lastMessage,
       _formatRelativeTime(thread.lastMessageTime),
@@ -104,43 +103,24 @@ class MessageThreadTile extends StatelessWidget {
             ),
             child: Row(
               children: [
-                // Avatar with online status badge
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(1.5),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: hasUnread ? AppTheme.gold : AppTheme.darkBorder,
-                          width: 1.5,
-                        ),
-                      ),
-                      child: UserAvatar(
-                        imageUrl: isArtistView ? thread.clientAvatar : thread.artistAvatar,
-                        displayName: displayTitle,
-                        radius: 24.5,
-                        backgroundColor: AppTheme.onyxContainer,
-                        foregroundColor: AppTheme.gold,
-                        fallbackInitial: isArtistView ? 'C' : 'A',
-                      ),
+                // Avatar
+                Container(
+                  padding: const EdgeInsets.all(1.5),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: hasUnread ? AppTheme.gold : AppTheme.darkBorder,
+                      width: 1.5,
                     ),
-                    if (thread.isOnline)
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          width: 13,
-                          height: 13,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF4ADE80),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: AppTheme.cardBackground, width: 2),
-                          ),
-                        ),
-                      ),
-                  ],
+                  ),
+                  child: UserAvatar(
+                    imageUrl: isArtistView ? thread.clientAvatar : thread.artistAvatar,
+                    displayName: displayTitle,
+                    radius: 24.5,
+                    backgroundColor: AppTheme.onyxContainer,
+                    foregroundColor: AppTheme.gold,
+                    fallbackInitial: isArtistView ? 'C' : 'A',
+                  ),
                 ),
                 const SizedBox(width: 14),
 

@@ -139,6 +139,9 @@ void main() {
           'role': 'client',
           'activeMode': 'artist',
           'onboardingRole': 'artist',
+          'dateOfBirth': '1995-08-12',
+          'ageVerified': true,
+          'ageBlocked': false,
         });
 
         final auth = TestAuthService(mockUser: oauthUser);

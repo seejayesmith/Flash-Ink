@@ -15,6 +15,7 @@ import '../services/notification_service.dart';
 import '../services/username_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/delete_account_confirmation_dialog.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/flash_switch.dart';
 import '../widgets/inline_email_verification_tile.dart';
@@ -27,7 +28,6 @@ import 'client_edit_profile_screen.dart';
 import 'client_aesthetics_screen.dart';
 import 'app_info_screen.dart';
 import 'splash_screen.dart';
-import 'location_settings_screen.dart';
 import '../services/location_service.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -75,30 +75,148 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
 
   // Location permissions status
   String _locationPermissionSummary = 'Manage app location access';
+  bool _locationPermissionEnabled = false;
+
+  bool _readLiveLocationPreference() {
+    if (!mounted) return true;
+    try {
+      return ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(useLiveLocationPreferenceProvider);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  void _setLiveLocationPreference(bool enabled) {
+    if (!mounted) return;
+    try {
+      ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(useLiveLocationPreferenceProvider.notifier).setEnabled(enabled);
+    } catch (_) {}
+  }
 
   Future<void> _checkLocationPermission() async {
     try {
       final enabled = await LocationService.isLocationServiceEnabled();
       if (!enabled) {
         if (mounted) {
-          setState(() => _locationPermissionSummary = 'Location services disabled');
+          setState(() {
+            _locationPermissionEnabled = false;
+            _locationPermissionSummary = 'Location services disabled';
+          });
         }
         return;
       }
       final perm = await LocationService.checkPermission();
+      final granted = perm == LocationPermission.whileInUse ||
+          perm == LocationPermission.always;
+      final useLive = _readLiveLocationPreference();
       if (mounted) {
         setState(() {
-          if (perm == LocationPermission.whileInUse ||
-              perm == LocationPermission.always) {
+          _locationPermissionEnabled = enabled && granted && useLive;
+          if (granted && useLive) {
             _locationPermissionSummary = 'Allowed while using app';
           } else if (perm == LocationPermission.deniedForever) {
             _locationPermissionSummary = 'Disabled in device settings';
           } else {
-            _locationPermissionSummary = 'Permission denied';
+            _locationPermissionSummary = 'Location access off';
           }
         });
       }
     } catch (_) {}
+  }
+
+  Future<void> _handleLocationPermissionToggle(bool val) async {
+    if (!val) {
+      _setLiveLocationPreference(false);
+      if (mounted) {
+        setState(() {
+          _locationPermissionEnabled = false;
+          _locationPermissionSummary = 'Location access off';
+        });
+      }
+      return;
+    }
+
+    try {
+      final serviceEnabled = await LocationService.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        await LocationService.openLocationSettings();
+        if (mounted) {
+          FlashSnackBar.showInfo(
+            context,
+            'Enable location services in your device settings.',
+          );
+          setState(() {
+            _locationPermissionEnabled = false;
+            _locationPermissionSummary = 'Location services disabled';
+          });
+        }
+        return;
+      }
+
+      var perm = await LocationService.checkPermission();
+      if (perm == LocationPermission.deniedForever) {
+        await LocationService.openAppSettings();
+        if (mounted) {
+          FlashSnackBar.showInfo(
+            context,
+            'Location access is blocked in device settings.',
+          );
+          setState(() {
+            _locationPermissionEnabled = false;
+            _locationPermissionSummary = 'Disabled in device settings';
+          });
+        }
+        return;
+      }
+
+      if (perm != LocationPermission.whileInUse &&
+          perm != LocationPermission.always) {
+        perm = await LocationService.requestPermission();
+      }
+
+      final granted = perm == LocationPermission.whileInUse ||
+          perm == LocationPermission.always;
+      if (granted) {
+        _setLiveLocationPreference(true);
+        if (mounted) {
+          setState(() {
+            _locationPermissionEnabled = true;
+            _locationPermissionSummary = 'Allowed while using app';
+          });
+        }
+      } else {
+        _setLiveLocationPreference(false);
+        if (mounted) {
+          setState(() {
+            _locationPermissionEnabled = false;
+            _locationPermissionSummary =
+                perm == LocationPermission.deniedForever
+                    ? 'Disabled in device settings'
+                    : 'Permission denied';
+          });
+          if (perm == LocationPermission.deniedForever) {
+            FlashSnackBar.showInfo(
+              context,
+              'Location access is blocked in device settings.',
+            );
+          }
+        }
+      }
+    } catch (_) {
+      _setLiveLocationPreference(true);
+      if (mounted) {
+        setState(() {
+          _locationPermissionEnabled = true;
+          _locationPermissionSummary = 'Allowed while using app';
+        });
+      }
+    }
   }
 
   FirebaseFirestore? _resolveInjectedFirestore() {
@@ -536,83 +654,12 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
 
   Future<void> _handleDeleteAccount() async {
     if (_isDeleting) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          key: const Key('delete_account_dialog'),
-          backgroundColor: const Color(0xFF1E2020),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xFFEF4444), width: 1.2),
-          ),
-          title: Text(
-            'Delete Account',
-            key: const Key('delete_account_modal_title'),
-            textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFFF9FAFA),
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
-            ),
-          ),
-          content: Text(
-            _hasArtistProfile
-                ? 'Are you sure you want to delete your account? This will permanently delete both your Client and Artist profiles associated with this account. This action cannot be undone.'
-                : 'Are you sure you want to delete your account? This action cannot be undone.',
-            key: const Key('delete_account_modal_message'),
-            textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFF919696),
-              fontSize: 14,
-              height: 1.4,
-            ),
-          ),
-          actionsAlignment: MainAxisAlignment.spaceEvenly,
-          actions: [
-            TextButton(
-              key: const Key('delete_account_cancel_button'),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                tapTargetSize: MaterialTapTargetSize.padded,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(
-                'Cancel',
-                style: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFF919696),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              key: const Key('delete_account_confirm_button'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFEF4444),
-                foregroundColor: Colors.white,
-                minimumSize: const Size(48, 48),
-                tapTargetSize: MaterialTapTargetSize.padded,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(
-                'Delete Account',
-                style: GoogleFonts.plusJakartaSans(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+    final confirmed = await DeleteAccountConfirmationDialog.show(
+      context,
+      includesArtistProfile: _hasArtistProfile,
     );
 
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       setState(() => _isDeleting = true);
       try {
         await _authService.deleteAccount();
@@ -958,24 +1005,13 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
             _buildSectionHeader('LOCATION & PRIVACY'),
             const SizedBox(height: 10),
             _buildSettingsContainer([
-              _buildSettingsTile(
+              _buildSwitchTile(
                 tileKey: const Key('client_location_permissions_tile'),
                 icon: Icons.location_on_outlined,
                 title: 'Location Permissions',
                 subtitle: _locationPermissionSummary,
-                trailing: const Icon(
-                  Icons.chevron_right,
-                  color: Color(0xFF919696),
-                  size: 18,
-                ),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const LocationSettingsScreen(),
-                    ),
-                  ).then((_) => _checkLocationPermission());
-                },
+                value: _locationPermissionEnabled,
+                onChanged: _handleLocationPermissionToggle,
               ),
             ]),
 
@@ -1050,7 +1086,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
     );
   }
 
-  /// Open Profile Header with avatar, user identity, inline verified label, and hairline-framed stats
+  /// Open Profile Header with avatar, user identity, collector label, and hairline-framed stats
   Widget _buildProfileHeroCard() {
     return Padding(
       padding: const EdgeInsets.only(top: 4),
@@ -1058,7 +1094,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
         children: [
           Row(
             children: [
-              // Avatar with Gold Border, Silhouette fallback, and Edit Badge
+              // Avatar with Silhouette fallback and Edit Badge
               SizedBox(
                 width: 88,
                 height: 88,
@@ -1074,23 +1110,9 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                           key: const Key('client_avatar_image_button'),
                           behavior: HitTestBehavior.opaque,
                           onTap: _handleEditPhoto,
-                          child: Container(
+                          child: SizedBox(
                             width: 76,
                             height: 76,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppTheme.gold,
-                                width: 2.0,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppTheme.gold.withAlpha(50),
-                                  blurRadius: 8,
-                                  spreadRadius: 1,
-                                ),
-                              ],
-                            ),
                             child: ClipOval(
                               child: _isUploadingPhoto
                                   ? Container(
@@ -1183,7 +1205,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
               ),
               const SizedBox(width: 8),
 
-              // Username, Email, and Inline Verified Status
+              // Username, Email, and Collector Label
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1220,7 +1242,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              'COLLECTOR • VERIFIED',
+                              'COLLECTOR',
                               maxLines: 1,
                               style: GoogleFonts.plusJakartaSans(
                                 color: AppTheme.gold,
@@ -1474,6 +1496,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
 }
 
   Widget _buildSwitchTile({
+    Key? tileKey,
     required IconData icon,
     required String title,
     required String subtitle,
@@ -1484,6 +1507,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
       child: Material(
         color: Colors.transparent,
         child: ListTile(
+          key: tileKey,
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           leading: Icon(icon, color: AppTheme.gold, size: 20),
           title: Text(

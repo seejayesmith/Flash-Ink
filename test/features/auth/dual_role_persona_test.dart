@@ -366,6 +366,8 @@ void main() {
           'activeMode': 'client',
           'profileCompleted': true,
           'aesthetics': ['traditional'],
+          'dateOfBirth': '1993-04-20',
+          'ageVerified': true,
         });
         await fakeDb.collection('artists').doc(mockUser.uid).set({
           'id': mockUser.uid,
@@ -406,6 +408,8 @@ void main() {
           'onboardingRole': 'artist',
           'activeMode': 'artist',
           'profileCompleted': true,
+          'dateOfBirth': '1993-04-20',
+          'ageVerified': true,
         });
         await fakeDb.collection('artists').doc(mockUser.uid).set({
           'id': mockUser.uid,

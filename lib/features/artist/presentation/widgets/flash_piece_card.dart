@@ -104,7 +104,7 @@ class FlashPieceCard extends StatelessWidget {
                       _buildMetaRow(
                         'Deposit:',
                         '\$${piece.deposit}',
-                        valueColor: AppTheme.gold,
+                        valueColor: AppTheme.success,
                       ),
                     ],
                   ),
@@ -184,6 +184,8 @@ class FlashPieceCard extends StatelessWidget {
       isClaimed: piece.isClaimed,
       isExclusive: piece.isExclusive,
       compact: true,
+      showIcon: piece.isClaimed,
+      translucent: true,
     );
   }
 

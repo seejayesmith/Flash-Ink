@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_buttons.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
+import 'keyboard_done_pill.dart';
 
 /// Standardized layout container that strictly guarantees any primary CTA button
 /// is pinned below the scrollable content area, outside the scroll view.
@@ -150,7 +151,7 @@ class PinnedBottomActionScaffold extends StatelessWidget {
     final isIOS = Theme.of(context).platform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.iOS;
     final isAccessoryToolbarVisible = isIOS && keyboardInset > 0;
-    const accessoryToolbarHeight = 48.0;
+    const accessoryToolbarHeight = 56.0;
 
     final basePadding = contentPadding ??
         const EdgeInsets.symmetric(horizontal: AppSpacing.screenGutter);
@@ -256,10 +257,9 @@ class PinnedBottomActionScaffold extends StatelessWidget {
           interactiveBody,
           if (isAccessoryToolbarVisible)
             Positioned(
-              left: 0,
-              right: 0,
-              bottom: keyboardInset,
-              child: _buildKeyboardAccessoryToolbar(context),
+              right: AppSpacing.spaceMd,
+              bottom: keyboardInset + AppSpacing.spaceXs,
+              child: const KeyboardDonePill(),
             ),
         ],
       );
@@ -275,47 +275,6 @@ class PinnedBottomActionScaffold extends StatelessWidget {
       bottomNavigationBar: (hasBottomAction && !inlineCTA)
           ? _buildBottomBar(context, bottomSafeArea)
           : null,
-    );
-  }
-
-  Widget _buildKeyboardAccessoryToolbar(BuildContext context) {
-    return Container(
-      height: 48.0,
-      decoration: const BoxDecoration(
-        color: Color(0xFF1E2121),
-        border: Border(
-          top: BorderSide(
-            color: Color(0xFF2E3232),
-            width: 1.0,
-          ),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          TextButton(
-            key: const Key('scaffold_collapse_keyboard_button'),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-              minimumSize: const Size(48, 48),
-              tapTargetSize: MaterialTapTargetSize.padded,
-            ),
-            onPressed: () {
-              FocusManager.instance.primaryFocus?.unfocus();
-              FocusScope.of(context).unfocus();
-            },
-            child: const Text(
-              'Done',
-              style: TextStyle(
-                color: Color(0xFFEEC200),
-                fontSize: 16.0,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

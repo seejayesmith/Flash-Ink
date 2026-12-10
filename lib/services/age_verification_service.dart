@@ -52,21 +52,27 @@ class AgeVerificationService {
     required User? user,
     required DateTime birthDate,
   }) async {
+    final now = _nowProvider();
     final isoDob = AgeValidator.formatIsoDate(birthDate);
-    final localAge = AgeValidator.calculateAge(birthDate, now: _nowProvider());
+    final localAge = AgeValidator.calculateAge(birthDate, now: now);
     final localIsAdult = localAge >= AgeValidator.minimumAgeYears;
 
     final bool isMockUser = user == null || user is DevMockUser;
     final bool hasInjectedFirestore = firestore != null;
+    final bool hasInjectedFunctions = functions != null;
 
-    // 1. Prefer server-authoritative Cloud Function when running with a live
-    //    Firebase Auth user and no injected test Firestore.
-    if (!isMockUser && !hasInjectedFirestore && Firebase.apps.isNotEmpty) {
+    // 1. Prefer server-authoritative Cloud Function when explicitly injected or
+    //    when running with a live Firebase Auth user and no injected test Firestore.
+    if (hasInjectedFunctions ||
+        (!isMockUser && !hasInjectedFirestore && Firebase.apps.isNotEmpty)) {
       try {
         final resolvedFunctions = functions ?? FirebaseFunctions.instance;
         final callable = resolvedFunctions.httpsCallable('verifyDateOfBirth');
         final response = await callable
-            .call<Map<String, dynamic>>({'dateOfBirth': isoDob})
+            .call<Map<String, dynamic>>({
+              'dateOfBirth': isoDob,
+              'timeZoneOffsetMinutes': now.timeZoneOffset.inMinutes,
+            })
             .timeout(const Duration(seconds: 12));
 
         final data = response.data;
@@ -76,10 +82,17 @@ class AgeVerificationService {
         if (blocked || !verified) {
           return AgeVerificationResult(
             status: AgeVerificationStatus.deniedUnderage,
-            isoDateOfBirth: isoDob,
             message: (data['message'] as String?) ??
                 'You must be 18 or older to use Flash.Ink.',
           );
+        }
+
+        // Refresh ID token so custom claims (`ageVerified: true`) are immediately
+        // available to Firestore Security Rules on subsequent writes.
+        if (user != null) {
+          try {
+            await user.getIdToken(true);
+          } catch (_) {}
         }
 
         return AgeVerificationResult(
@@ -96,21 +109,18 @@ class AgeVerificationService {
         if (e.code == 'permission-denied') {
           return AgeVerificationResult(
             status: AgeVerificationStatus.deniedUnderage,
-            isoDateOfBirth: isoDob,
             message: e.message ?? 'You must be 18 or older to use Flash.Ink.',
           );
         }
-        // In dev mode or if the function isn't deployed yet, fall back cleanly
-        // to local validation + Firestore write so development isn't blocked.
-        if (!kEnableDevBypass && !kDebugMode) {
-          return AgeVerificationResult(
+        if (hasInjectedFunctions || (!kEnableDevBypass && !kDebugMode)) {
+          return const AgeVerificationResult(
             status: AgeVerificationStatus.error,
             message:
                 'We could not verify your date of birth right now. Please try again.',
           );
         }
       } catch (_) {
-        if (!kEnableDevBypass && !kDebugMode) {
+        if (hasInjectedFunctions || (!kEnableDevBypass && !kDebugMode)) {
           return const AgeVerificationResult(
             status: AgeVerificationStatus.error,
             message:
@@ -125,10 +135,9 @@ class AgeVerificationService {
     final resolvedDb = _resolveFirestore();
     if (resolvedDb != null && user != null) {
       try {
-        final now = _nowProvider();
         final payload = <String, dynamic>{
           'uid': user.uid,
-          'dateOfBirth': isoDob,
+          if (localIsAdult) 'dateOfBirth': isoDob,
           'ageVerified': localIsAdult,
           'ageBlocked': !localIsAdult,
           if (localIsAdult) 'ageVerifiedAt': Timestamp.fromDate(now),
@@ -141,7 +150,15 @@ class AgeVerificationService {
             .set(payload, SetOptions(merge: true))
             .timeout(const Duration(seconds: 6));
       } catch (_) {
-        // Non-fatal in offline test harnesses.
+        // Never report verified when a live Firestore fallback write is rejected
+        // (e.g., by Firestore Security Rules in debug mode).
+        if (!isMockUser && !hasInjectedFirestore) {
+          return const AgeVerificationResult(
+            status: AgeVerificationStatus.error,
+            message:
+                'We could not verify your date of birth right now. Please try again.',
+          );
+        }
       }
     }
 
@@ -149,7 +166,7 @@ class AgeVerificationService {
       status: localIsAdult
           ? AgeVerificationStatus.verified
           : AgeVerificationStatus.deniedUnderage,
-      isoDateOfBirth: isoDob,
+      isoDateOfBirth: localIsAdult ? isoDob : null,
       message: localIsAdult
           ? null
           : 'You must be 18 or older to use Flash.Ink.',

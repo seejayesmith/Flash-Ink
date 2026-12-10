@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../features/auth/presentation/screens/account_recovery_hub_screen.dart';
 import '../features/auth/presentation/screens/auth_lockout_screen.dart';
 import '../features/auth/presentation/sheets/account_collision_sheet.dart';
 import '../features/auth/presentation/widgets/unified_auth_input_field.dart';
+import '../features/referrals/domain/models/client_referral_summary.dart';
+import '../features/referrals/presentation/widgets/signup_referral_section.dart';
 import '../widgets/fade_page_route.dart';
 import '../widgets/flash_logo.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -30,11 +33,15 @@ import 'artist_onboarding/artist_info_screen.dart';
 class AccountCreationScreen extends StatefulWidget {
   final String role;
   final AuthService? authService;
+  final String? initialReferralCode;
+  final String? initialReferrerLabel;
 
   const AccountCreationScreen({
     super.key,
     required this.role,
     this.authService,
+    this.initialReferralCode,
+    this.initialReferrerLabel,
   });
 
   @override
@@ -42,6 +49,8 @@ class AccountCreationScreen extends StatefulWidget {
 }
 
 class _AccountCreationScreenState extends State<AccountCreationScreen> {
+  static const String _pendingReferralCodeKey = 'pending_referral_code';
+
   late final AuthService _authService = widget.authService ?? AuthService();
   final _formKey = GlobalKey<FormState>();
   final _identifierController = TextEditingController();
@@ -49,6 +58,31 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
   bool _isGoogleLoading = false;
   bool _isAppleLoading = false;
   String? _errorMessage;
+  String? _appliedReferralCode;
+
+  @override
+  void initState() {
+    super.initState();
+    final rawInitial = widget.initialReferralCode?.trim() ?? '';
+    if (rawInitial.isNotEmpty) {
+      _appliedReferralCode =
+          ClientReferralSummary.validateReferralCodeFormat(rawInitial) ??
+              rawInitial.toUpperCase();
+      _persistPendingReferralCode(_appliedReferralCode);
+    }
+  }
+
+  Future<void> _persistPendingReferralCode(String? code) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final trimmed = code?.trim() ?? '';
+      if (trimmed.isNotEmpty) {
+        await prefs.setString(_pendingReferralCodeKey, trimmed);
+      } else {
+        await prefs.remove(_pendingReferralCodeKey);
+      }
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -73,6 +107,7 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
       if (isGoogle) _isGoogleLoading = true;
       if (isApple) _isAppleLoading = true;
     });
+    await _persistPendingReferralCode(_appliedReferralCode);
     try {
       final credential = await signInMethod();
       if (credential != null && credential.user != null) {
@@ -221,6 +256,7 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
 
   Future<void> _handleGuestMode() async {
     setState(() => _isLoading = true);
+    await _persistPendingReferralCode(_appliedReferralCode);
     try {
       final credential = await _authService.signInAnonymously();
       // Save onboardingRole and default client role for anonymous user
@@ -234,6 +270,10 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
             if (!existing.exists) 'role': 'client',
             'onboardingRole': widget.role,
             'isAnonymous': true,
+            'updatedAt': FieldValue.serverTimestamp(),
+            'expiresAt': Timestamp.fromDate(
+              DateTime.now().add(const Duration(days: 30)),
+            ),
           }, SetOptions(merge: true));
         } catch (_) {}
       }
@@ -284,6 +324,7 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
   Future<void> _handleUnifiedContinue() async {
     FocusManager.instance.primaryFocus?.unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    await _persistPendingReferralCode(_appliedReferralCode);
 
     final rawInput = _identifierController.text.trim();
     final inputType = detectAuthInputType(rawInput);
@@ -503,15 +544,18 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
                   fontSize: 64,
                 ),
                 AppGaps.headerTitleSubtitle,
-                Text(
-                  widget.role == 'artist'
-                      ? 'Create an account to showcase your flash designs, manage bookings, and grow your studio.'
-                      : 'Create an account or continue as guest to start exploring exclusive flash designs.',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFF919696),
-                    fontSize: 15,
-                    height: 1.4,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Where artists keep every dime they earn—\nand clients discover and follow their next favorite.',
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: const Color(0xFFD8DDDD),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      height: 1.45,
+                    ),
                   ),
                 ),
               ],
@@ -578,6 +622,16 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
                             ),
                           ),
                         ],
+                        if (widget.role != 'artist')
+                          SignupReferralSection(
+                            initialReferralCode: widget.initialReferralCode,
+                            initialReferrerLabel: widget.initialReferrerLabel,
+                            enabled: !_isLoading,
+                            onReferralCodeChanged: (code) {
+                              setState(() => _appliedReferralCode = code);
+                              _persistPendingReferralCode(code);
+                            },
+                          ),
                         AppGaps.gapMd,
                         AppButtons.primaryCTA(
                           key: const Key('unified_auth_continue_button'),

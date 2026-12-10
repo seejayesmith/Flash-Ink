@@ -1,6 +1,167 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { admin, db } from './firebase';
 
+/** Minimum legal age required to use Flash.Ink. */
+export const MINIMUM_AGE_YEARS = 18;
+
+/** Maximum plausible age accepted to reject obvious birth-year typos. */
+export const MAXIMUM_AGE_YEARS = 120;
+
+const MIN_TZ_OFFSET_MINUTES = -720; // UTC-12:00
+const MAX_TZ_OFFSET_MINUTES = 840; // UTC+14:00
+
+export interface DobEvaluationResult {
+  isoDate: string;
+  ageYears: number;
+  isAdult: boolean;
+}
+
+/**
+ * Pure server-side date-of-birth parser and 18+ eligibility evaluator.
+ *
+ * Accepts an optional `timeZoneOffsetMinutes` (clamped strictly to real-world
+ * IANA timezone offsets [-720, +840]) so users turning 18 on their local
+ * birthday morning are never falsely permanently blocked by UTC lag, while
+ * remaining anchored to the server's real clock.
+ */
+export const evaluateDateOfBirth = (
+  rawDobInput: unknown,
+  referenceDate: Date = new Date(),
+  timeZoneOffsetMinutes?: unknown
+): DobEvaluationResult => {
+  const rawDob = String(rawDobInput || '').trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDob);
+  if (!match) {
+    throw new HttpsError(
+      'invalid-argument',
+      'Date of birth must be formatted as YYYY-MM-DD.'
+    );
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  // Verify real calendar date without JS Date rollover (e.g. Feb 30 -> Mar 2).
+  const candidateUtc = new Date(Date.UTC(year, month - 1, day));
+  if (
+    candidateUtc.getUTCFullYear() !== year ||
+    candidateUtc.getUTCMonth() !== month - 1 ||
+    candidateUtc.getUTCDate() !== day
+  ) {
+    throw new HttpsError(
+      'invalid-argument',
+      'That calendar date does not exist.'
+    );
+  }
+
+  let clampedOffsetMinutes = 0;
+  if (
+    typeof timeZoneOffsetMinutes === 'number' &&
+    Number.isFinite(timeZoneOffsetMinutes)
+  ) {
+    clampedOffsetMinutes = Math.max(
+      MIN_TZ_OFFSET_MINUTES,
+      Math.min(MAX_TZ_OFFSET_MINUTES, Math.trunc(timeZoneOffsetMinutes))
+    );
+  }
+
+  const adjustedNow = new Date(
+    referenceDate.getTime() + clampedOffsetMinutes * 60_000
+  );
+  const nowYear = adjustedNow.getUTCFullYear();
+  const nowMonth = adjustedNow.getUTCMonth() + 1;
+  const nowDay = adjustedNow.getUTCDate();
+
+  if (
+    year > nowYear ||
+    (year === nowYear && month > nowMonth) ||
+    (year === nowYear && month === nowMonth && day > nowDay)
+  ) {
+    throw new HttpsError(
+      'invalid-argument',
+      'Date of birth cannot be in the future.'
+    );
+  }
+
+  let age = nowYear - year;
+  const hasHadBirthdayThisYear =
+    nowMonth > month || (nowMonth === month && nowDay >= day);
+  if (!hasHadBirthdayThisYear) {
+    age -= 1;
+  }
+
+  if (age > MAXIMUM_AGE_YEARS) {
+    throw new HttpsError('invalid-argument', 'Enter a valid birth year.');
+  }
+
+  return {
+    isoDate: rawDob,
+    ageYears: age,
+    isAdult: age >= MINIMUM_AGE_YEARS,
+  };
+};
+
+/**
+ * Pure guard enforcing that a user record has passed 18+ verification and is
+ * not flagged as underage.
+ */
+export const assertAgeVerifiedUserData = (
+  userData: Record<string, unknown> | undefined | null,
+  actionDescription: string
+): void => {
+  if (userData?.ageBlocked === true) {
+    throw new HttpsError(
+      'permission-denied',
+      'This account is restricted because it does not meet the 18+ age requirement.'
+    );
+  }
+  if (userData?.ageVerified !== true) {
+    throw new HttpsError(
+      'failed-precondition',
+      `You must verify that you are ${MINIMUM_AGE_YEARS} or older before ${actionDescription}.`
+    );
+  }
+};
+
+/**
+ * Server-authoritative age verification gate for Cloud Functions.
+ * Fetches `users/{uid}` when [preloadedUserData] is not supplied.
+ */
+export const assertAgeVerifiedUser = async (
+  uid: string,
+  actionDescription: string,
+  preloadedUserData?: Record<string, unknown> | undefined | null
+): Promise<void> => {
+  const userData =
+    preloadedUserData !== undefined
+      ? preloadedUserData
+      : (await db.collection('users').doc(uid).get()).data();
+  assertAgeVerifiedUserData(userData, actionDescription);
+};
+
+const syncAgeVerificationClaims = async (
+  uid: string,
+  isAdult: boolean
+): Promise<void> => {
+  const userRecord = await admin.auth().getUser(uid);
+  const existingClaims = (userRecord.customClaims || {}) as Record<
+    string,
+    unknown
+  >;
+  if (
+    existingClaims.ageVerified === isAdult &&
+    existingClaims.ageBlocked === !isAdult
+  ) {
+    return;
+  }
+  await admin.auth().setCustomUserClaims(uid, {
+    ...existingClaims,
+    ageVerified: isAdult,
+    ageBlocked: !isAdult,
+  });
+};
+
 /**
  * Callable Cloud Function: Complete Artist Onboarding & Issue Official Badge
  *
@@ -17,6 +178,19 @@ export const completeArtistOnboarding = onCall(async (request) => {
   }
 
   const uid = request.auth.uid;
+  const userRef = db.collection('users').doc(uid);
+  const artistPublicRef = db.collection('artists').doc(uid);
+  const [existingUserSnap, existingArtistSnap] = await Promise.all([
+    userRef.get(),
+    artistPublicRef.get(),
+  ]);
+  const existingUserData = existingUserSnap.data();
+  await assertAgeVerifiedUser(
+    uid,
+    'completing artist onboarding',
+    existingUserData
+  );
+
   const data = (request.data || {}) as {
     name?: string;
     username?: string;
@@ -97,13 +271,6 @@ export const completeArtistOnboarding = onCall(async (request) => {
     verifiedArtist: true,
   });
 
-  const userRef = db.collection('users').doc(uid);
-  const artistPublicRef = db.collection('artists').doc(uid);
-  const [existingUserSnap, existingArtistSnap] = await Promise.all([
-    userRef.get(),
-    artistPublicRef.get(),
-  ]);
-  const existingUserData = existingUserSnap.data();
   const existingArtistData = existingArtistSnap.data();
   const stripePayoutsReady = existingArtistData?.stripePayoutsReady === true;
   const resolvedBooksOpen =
@@ -218,6 +385,7 @@ export const verifyDateOfBirth = onCall(async (request) => {
 
   // 1. Already flagged as underage: permanently deny without overwriting.
   if (existingData?.ageBlocked === true) {
+    await syncAgeVerificationClaims(uid, false);
     return {
       ageVerified: false,
       ageBlocked: true,
@@ -232,6 +400,7 @@ export const verifyDateOfBirth = onCall(async (request) => {
     typeof existingData?.dateOfBirth === 'string' &&
     existingData.dateOfBirth.length > 0
   ) {
+    await syncAgeVerificationClaims(uid, true);
     return {
       ageVerified: true,
       ageBlocked: false,
@@ -239,65 +408,19 @@ export const verifyDateOfBirth = onCall(async (request) => {
     };
   }
 
-  const rawDob = String(request.data?.dateOfBirth || '').trim();
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDob);
-  if (!match) {
-    throw new HttpsError(
-      'invalid-argument',
-      'Date of birth must be formatted as YYYY-MM-DD.'
-    );
-  }
+  const evaluation = evaluateDateOfBirth(
+    request.data?.dateOfBirth,
+    new Date(),
+    request.data?.timeZoneOffsetMinutes
+  );
+  const { isoDate: rawDob, isAdult } = evaluation;
 
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-
-  // Verify real calendar date without JS Date rollover (e.g. Feb 30 -> Mar 2).
-  const candidateUtc = new Date(Date.UTC(year, month - 1, day));
-  if (
-    candidateUtc.getUTCFullYear() !== year ||
-    candidateUtc.getUTCMonth() !== month - 1 ||
-    candidateUtc.getUTCDate() !== day
-  ) {
-    throw new HttpsError(
-      'invalid-argument',
-      'That calendar date does not exist.'
-    );
-  }
-
-  const now = new Date();
-  const nowYear = now.getUTCFullYear();
-  const nowMonth = now.getUTCMonth() + 1;
-  const nowDay = now.getUTCDate();
-
-  if (
-    year > nowYear ||
-    (year === nowYear && month > nowMonth) ||
-    (year === nowYear && month === nowMonth && day > nowDay)
-  ) {
-    throw new HttpsError(
-      'invalid-argument',
-      'Date of birth cannot be in the future.'
-    );
-  }
-
-  let age = nowYear - year;
-  const hasHadBirthdayThisYear =
-    nowMonth > month || (nowMonth === month && nowDay >= day);
-  if (!hasHadBirthdayThisYear) {
-    age -= 1;
-  }
-
-  if (age > 120) {
-    throw new HttpsError('invalid-argument', 'Enter a valid birth year.');
-  }
-
-  const isAdult = age >= 18;
-
+  // Data minimization: only persist dateOfBirth for verified adults.
+  // For underage accounts, persist only the irreversible block status/timestamp.
   await userRef.set(
     {
       uid,
-      dateOfBirth: rawDob,
+      ...(isAdult ? { dateOfBirth: rawDob } : {}),
       ageVerified: isAdult,
       ageBlocked: !isAdult,
       ...(isAdult
@@ -308,12 +431,13 @@ export const verifyDateOfBirth = onCall(async (request) => {
     { merge: true }
   );
 
+  await syncAgeVerificationClaims(uid, isAdult);
+
   if (!isAdult) {
     return {
       ageVerified: false,
       ageBlocked: true,
-      dateOfBirth: rawDob,
-      message: 'You must be 18 or older to use Flash.Ink.',
+      message: `You must be ${MINIMUM_AGE_YEARS} or older to use Flash.Ink.`,
     };
   }
 

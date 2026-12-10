@@ -16,6 +16,8 @@ export {
   requestRecoveryOtp,
   verifyRecoveryOtp,
   deleteUserAccount,
+  deleteGuestSession,
+  cleanupStaleGuestSessions,
 } from './auth';
 export {
   dispatchPushNotification,

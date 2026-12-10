@@ -842,44 +842,12 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top Badges: VERIFIED STUDIO & Open Status
+              // Top Badge: Open Status
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1F1D17).withAlpha(220),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: AppTheme.gold.withAlpha(170),
-                        width: 1.0,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.check_circle_rounded,
-                          color: AppTheme.gold,
-                          size: 13,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'VERIFIED STUDIO',
-                          style: GoogleFonts.plusJakartaSans(
-                            color: AppTheme.gold,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.6,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -1312,7 +1280,7 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Verified Tattoo Shop',
+                  'Tattoo Shop',
                   style: GoogleFonts.plusJakartaSans(
                     color: AppTheme.textPrimary,
                     fontSize: 14,

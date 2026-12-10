@@ -7,7 +7,12 @@ const {
 } = require('../lib/payments');
 const { resolveWaitlistEntries } = require('../lib/notifications');
 const { deleteUserAccount } = require('../lib/index');
-const { buildUserStorageCleanupTargets } = require('../lib/auth');
+const {
+  DELETE_ACCOUNT_MAX_AUTH_AGE_SECONDS,
+  buildUserStorageCleanupTargets,
+  executeDeleteUserAccount,
+  runStorageCleanupForBucket,
+} = require('../lib/auth');
 
 const UNPAYABLE_MESSAGE =
   'This custom request has not been quoted by the artist yet or is no longer payable.';
@@ -289,4 +294,248 @@ test('buildUserStorageCleanupTargets: covers flat profile files and user/artist 
   assert.ok(targets.prefixes.includes('artist_portfolios/uid_123/'));
   assert.ok(targets.prefixes.includes('user_profiles/uid_123/'));
   assert.ok(targets.prefixes.includes('artist_profiles/uid_123/'));
+});
+
+const createFakeDeleteFirestore = ({
+  privateDocs = [],
+  usernameDocs = [],
+  notificationDocs = [],
+  events = [],
+} = {}) => {
+  const deletedPaths = [];
+  const makeRef = (path) => ({
+    path,
+    collection: (sub) => ({
+      doc: (id) => makeRef(`${path}/${sub}/${id}`),
+      get: async () => ({
+        docs:
+          sub === 'private'
+            ? privateDocs.map((id) => ({ ref: makeRef(`${path}/${sub}/${id}`) }))
+            : [],
+      }),
+    }),
+  });
+
+  const firestore = {
+    collection: (name) => ({
+      doc: (id) => makeRef(`${name}/${id}`),
+      where: () => ({
+        get: async () => ({
+          docs:
+            name === 'usernames'
+              ? usernameDocs.map((id) => ({ ref: makeRef(`${name}/${id}`) }))
+              : name === 'notifications'
+                ? notificationDocs.map((id) => ({
+                    ref: makeRef(`${name}/${id}`),
+                  }))
+                : [],
+        }),
+      }),
+    }),
+    batch: () => {
+      const staged = [];
+      return {
+        delete: (ref) => {
+          staged.push(ref.path);
+        },
+        commit: async () => {
+          events.push('firestore:commit');
+          deletedPaths.push(...staged);
+        },
+      };
+    },
+  };
+
+  return { firestore, deletedPaths };
+};
+
+test('executeDeleteUserAccount: rejects unauthenticated, anonymous, and stale sessions', async () => {
+  const { firestore } = createFakeDeleteFirestore();
+  const baseDeps = {
+    firestore,
+    deleteAuthUser: async () => {
+      throw new Error('deleteAuthUser must not run');
+    },
+    cleanupStorage: async () => {
+      throw new Error('cleanupStorage must not run');
+    },
+    nowSeconds: () => 2000,
+  };
+
+  await assert.rejects(
+    () => executeDeleteUserAccount(undefined, baseDeps),
+    (err) => err.code === 'unauthenticated'
+  );
+
+  await assert.rejects(
+    () =>
+      executeDeleteUserAccount(
+        {
+          uid: 'guest_1',
+          token: {
+            auth_time: 1995,
+            firebase: { sign_in_provider: 'anonymous' },
+          },
+        },
+        baseDeps
+      ),
+    (err) =>
+      err.code === 'unauthenticated' &&
+      /Guest sessions/.test(err.message)
+  );
+
+  await assert.rejects(
+    () =>
+      executeDeleteUserAccount(
+        {
+          uid: 'stale_user_1',
+          token: {
+            auth_time: 2000 - DELETE_ACCOUNT_MAX_AUTH_AGE_SECONDS - 1,
+            firebase: { sign_in_provider: 'phone' },
+          },
+        },
+        baseDeps
+      ),
+    (err) =>
+      err.code === 'unauthenticated' &&
+      err.details?.code === 'requires-recent-login'
+  );
+});
+
+test('executeDeleteUserAccount: deletes Auth user before Firestore and Storage, and aborts Firestore if Auth fails', async () => {
+  const events = [];
+  const { firestore, deletedPaths } = createFakeDeleteFirestore({
+    privateDocs: ['settings', 'custom_extra'],
+    usernameDocs: ['ink_handle'],
+    notificationDocs: ['notif_1', 'notif_2'],
+    events,
+  });
+
+  const result = await executeDeleteUserAccount(
+    {
+      uid: 'uid_del_1',
+      token: {
+        auth_time: 1900,
+        firebase: { sign_in_provider: 'google.com' },
+      },
+    },
+    {
+      firestore,
+      nowSeconds: () => 2000,
+      deleteAuthUser: async (uid) => {
+        events.push(`auth:delete:${uid}`);
+      },
+      cleanupStorage: async (uid) => {
+        events.push(`storage:cleanup:${uid}`);
+      },
+    }
+  );
+
+  assert.deepEqual(result, { deleted: true, uid: 'uid_del_1' });
+  assert.deepEqual(events, [
+    'auth:delete:uid_del_1',
+    'firestore:commit',
+    'storage:cleanup:uid_del_1',
+  ]);
+  assert.ok(deletedPaths.includes('users/uid_del_1'));
+  assert.ok(deletedPaths.includes('artists/uid_del_1'));
+  assert.ok(deletedPaths.includes('artists/uid_del_1/private/settings'));
+  assert.ok(deletedPaths.includes('artists/uid_del_1/private/waitlist'));
+  assert.ok(deletedPaths.includes('artists/uid_del_1/private/financials'));
+  assert.ok(deletedPaths.includes('artists/uid_del_1/private/custom_extra'));
+  assert.ok(deletedPaths.includes('artist_schedules/uid_del_1'));
+  assert.ok(deletedPaths.includes('usernames/ink_handle'));
+  assert.ok(deletedPaths.includes('notifications/notif_1'));
+  assert.ok(deletedPaths.includes('notifications/notif_2'));
+
+  // Auth deletion failure must prevent Firestore and Storage cleanup
+  const failEvents = [];
+  const failStore = createFakeDeleteFirestore({ events: failEvents });
+  await assert.rejects(
+    () =>
+      executeDeleteUserAccount(
+        {
+          uid: 'uid_auth_fail',
+          token: {
+            auth_time: 1990,
+            firebase: { sign_in_provider: 'phone' },
+          },
+        },
+        {
+          firestore: failStore.firestore,
+          nowSeconds: () => 2000,
+          deleteAuthUser: async () => {
+            const err = new Error('transient auth outage');
+            err.code = 'auth/internal-error';
+            throw err;
+          },
+          cleanupStorage: async () => {
+            failEvents.push('storage:cleanup');
+          },
+        }
+      ),
+    /transient auth outage/
+  );
+  assert.deepEqual(failEvents, []);
+  assert.deepEqual(failStore.deletedPaths, []);
+});
+
+test('executeDeleteUserAccount: ignores auth/user-not-found and still cleans up Firestore and Storage', async () => {
+  const events = [];
+  const { firestore, deletedPaths } = createFakeDeleteFirestore({ events });
+
+  const result = await executeDeleteUserAccount(
+    {
+      uid: 'uid_missing_auth',
+      token: {
+        auth_time: 1995,
+        firebase: { sign_in_provider: 'emailLink' },
+      },
+    },
+    {
+      firestore,
+      nowSeconds: () => 2000,
+      deleteAuthUser: async () => {
+        const err = new Error('not found');
+        err.code = 'auth/user-not-found';
+        throw err;
+      },
+      cleanupStorage: async () => {
+        events.push('storage:cleanup');
+      },
+    }
+  );
+
+  assert.deepEqual(result, { deleted: true, uid: 'uid_missing_auth' });
+  assert.deepEqual(events, ['firestore:commit', 'storage:cleanup']);
+  assert.ok(deletedPaths.includes('users/uid_missing_auth'));
+});
+
+test('runStorageCleanupForBucket: logs each rejected file or prefix deletion instead of failing silently', async () => {
+  const warnings = [];
+  const fakeBucket = {
+    name: 'flash-ink-app.firebasestorage.app',
+    file: (filePath) => ({
+      delete: async () => {
+        if (filePath.endsWith('.png')) {
+          throw new Error(`permission denied on ${filePath}`);
+        }
+      },
+    }),
+    deleteFiles: async ({ prefix }) => {
+      if (prefix.includes('/flash/')) {
+        throw new Error(`bucket error on ${prefix}`);
+      }
+    },
+  };
+
+  const { failedTargets } = await runStorageCleanupForBucket('uid_99', fakeBucket, {
+    warn: (...args) => warnings.push(args.join(' ')),
+  });
+
+  assert.equal(failedTargets.length, 3);
+  assert.ok(failedTargets.includes('file:user_profiles/uid_99.png'));
+  assert.ok(failedTargets.includes('file:artist_profiles/uid_99.png'));
+  assert.ok(failedTargets.includes('prefix:artists/uid_99/flash/'));
+  assert.equal(warnings.length, 3);
 });

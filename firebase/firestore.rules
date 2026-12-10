@@ -8,10 +8,18 @@ service cloud.firestore {
     // This is the single source of truth for Cloud Firestore Security Rules
     // (referenced by firebase.json -> "firestore.rules").
     //
-    // Authentication Model:
+    // Authentication & Age-Verification Model:
     //   - `isAuthenticatedUser()` requires a non-anonymous Firebase Auth token
     //     (`sign_in_provider != 'anonymous'`) and is enforced across all
     //     sensitive reads and writes.
+    //   - `isAgeVerified()` requires `isAuthenticatedUser()`, ensures the user is
+    //     not age-blocked (`ageBlocked != true` in token claims), and verifies
+    //     server-authoritative 18+ approval via either the `ageVerified == true`
+    //     Auth custom claim or the fallback `/users/{uid}` document
+    //     (`ageVerified == true && ageBlocked != true`). Enforced on all
+    //     protected marketplace writes (artists, artist private docs, schedules,
+    //     bookings updates, private booking locations, appointments, custom
+    //     requests, and chat threads/messages).
     //   - `isSignedIn()` is permitted ONLY for guest/anonymous self-bootstrapping
     //     on `/users/{userId}` (where `isAnonymous == true`) and account-recovery
     //     `/support_escalations`.
@@ -28,6 +36,8 @@ service cloud.firestore {
     //   - Strict owner-only read (PII isolated; no blanket authenticated read).
     //   - Create/Update restricted to authenticated owner, OR anonymous owner
     //     bootstrapping/updating their own guest profile with `isAnonymous == true`.
+    //   - Unverified users may still bootstrap/update non-privileged profile fields
+    //     during onboarding, EXCEPT updates are blocked once `resource.data.ageBlocked == true`.
     //   - Privileged / server-authoritative fields forbidden on create and immutable on update:
     //     ['isArtist', 'claimsUpdatedAt', 'roles', 'free_bookings_remaining',
     //      'freeBookingsRemaining', 'phoneVerified', 'dateOfBirth', 'ageVerified',
@@ -39,11 +49,11 @@ service cloud.firestore {
     // Collection: artists/{artistId}
     //   - Public read for marketplace discovery & guest browsing.
     //   - PII keys forbidden on all writes: ['waitlistEntries', 'email', 'phoneNumber', 'studioAddress', 'entryCode', 'dateOfBirth'].
-    //   - Create restricted to authenticated owner (`request.auth.uid == artistId`),
+    //   - Create restricted to age-verified authenticated owner (`request.auth.uid == artistId`, `isAgeVerified()`),
     //     explicitly requiring `isBooksOpen == false`, `profileCompleted == false`,
     //     `booksSchedule.isBooksOpen` absent/false, and forbidding server-authoritative fields:
     //     ['stripeAccountId', 'stripePayoutsReady', 'isVerified', 'isVerifiedStudio', 'rating'].
-    //   - Update restricted to authenticated owner; freezes
+    //   - Update restricted to age-verified authenticated owner; freezes
     //     ['id', 'createdAt', 'stripeAccountId', 'stripePayoutsReady', 'isVerified', 'isVerifiedStudio', 'rating'],
     //     forbids client flipping `profileCompleted` to `true` (Admin SDK only), and blocks
     //     setting `isBooksOpen` or `booksSchedule.isBooksOpen` to `true` unless
@@ -51,15 +61,16 @@ service cloud.firestore {
     //   - Client delete denied (`allow delete: if false;`) — routed through `deleteUserAccount` CF.
     //   - Subcollection: private/{docId}
     //       * Owner-only authenticated read.
-    //       * Create/Update/Delete restricted to authenticated owner for `docId in ['settings', 'waitlist']`.
+    //       * Create/Update restricted to age-verified authenticated owner for `docId in ['settings', 'waitlist']`;
+    //         Delete restricted to authenticated owner for `docId in ['settings', 'waitlist']`.
     //       * `private/financials` is strictly Admin-SDK write-only.
     //       * `stripeAccountId` and `payoutSchedule` forbidden on create and immutable on update.
     //
     // Collection: artist_schedules/{artistId}
     //   - Public read for slot discovery.
-    //   - Create/Update restricted to authenticated owner (`request.auth.uid == artistId`,
-    //     `artistId == artistId`), forbidding PII keys ['waitlistEntries', 'email', 'phoneNumber',
-    //     'studioAddress', 'entryCode', 'dateOfBirth'] and gating `isBooksOpen == true` on
+    //   - Create/Update restricted to age-verified authenticated owner (`request.auth.uid == artistId`,
+    //     `isAgeVerified()`, `artistId == artistId`), forbidding PII keys ['waitlistEntries', 'email',
+    //     'phoneNumber', 'studioAddress', 'entryCode', 'dateOfBirth'] and gating `isBooksOpen == true` on
     //     `/artists/{artistId}.stripePayoutsReady == true`.
     //   - Delete restricted to authenticated owner.
     //
@@ -67,7 +78,7 @@ service cloud.firestore {
     //   - Authenticated read restricted to `clientId` or `artistId`.
     //   - Client create denied (`allow create: if false;`) — server-only via
     //     `createPaymentIntent` / `bookFreeTouchUp` Cloud Functions.
-    //   - Authenticated update restricted to `clientId` or `artistId` with server/payment fields
+    //   - Age-verified authenticated update restricted to `clientId` or `artistId` with server/payment fields
     //     immutable: ['clientId', 'artistId', 'createdAt', 'status', 'escrowStatus', 'paymentStatus',
     //     'depositAmount', 'depositCents', 'depositAmountCents', 'totalAmount', 'totalPriceCents',
     //     'platformFeeCents', 'totalChargeCents', 'artistPayoutCents', 'promoFeeWaived',
@@ -76,36 +87,39 @@ service cloud.firestore {
     //   - Subcollection: private_location/{docId}
     //       * Authenticated read for parent booking's `artistId`, OR `clientId` strictly when
     //         parent booking `status in ['deposit_confirmed', 'confirmed', 'completed']`.
-    //       * Create/Update/Delete restricted to parent booking's authenticated `artistId`.
+    //       * Create/Update restricted to parent booking's age-verified authenticated `artistId`;
+    //         Delete restricted to parent booking's authenticated `artistId`.
     //
     // Collection: appointments/{appointmentId}
     //   - Authenticated read restricted to `clientId` or `artistId`.
-    //   - Create restricted to verified artist owner (`request.auth.token.isArtist == true`
-    //     and `artistId == request.auth.uid`, `clientId is string`).
-    //   - Update freezes ['clientId', 'artistId', 'createdAt']; artist owner can manage
+    //   - Create restricted to age-verified artist owner (`isAgeVerified()`,
+    //     `request.auth.token.isArtist == true`, `artistId == request.auth.uid`, `clientId is string`).
+    //   - Age-verified update freezes ['clientId', 'artistId', 'createdAt']; artist owner can manage
     //     appointment, while client is restricted strictly to ['notes', 'status', 'updatedAt']
     //     with status changes permitted ONLY to `'cancelled'`.
     //   - Client delete denied.
     //
     // Collection: custom_requests/{requestId}
     //   - Authenticated read restricted to `clientId` or `artistId`.
-    //   - Create restricted to authenticated client (`clientId == request.auth.uid`,
-    //     `artistId != request.auth.uid`, `status == 'pending'`), forbidding artist quote fields:
+    //   - Create restricted to age-verified authenticated client (`isAgeVerified()`,
+    //     `clientId == request.auth.uid`, `artistId != request.auth.uid`, `status == 'pending'`),
+    //     forbidding artist quote fields:
     //     ['deposit', 'estimatedPrice', 'durationMinutes', 'artistQuotedAt'].
-    //   - Update freezes ['clientId', 'artistId', 'createdAt']; artist may quote/update, while
+    //   - Age-verified update freezes ['clientId', 'artistId', 'createdAt']; artist may quote/update, while
     //     client cannot modify ['deposit', 'estimatedPrice', 'durationMinutes', 'artistQuotedAt', 'status'].
     //   - Client delete denied.
     //
     // Collection: chats/{threadId} & subcollection messages/{messageId}
-    //   - Authenticated participant access only (non-anonymous).
-    //   - Thread create requires 2 distinct participants matching `clientId`/`artistId`,
+    //   - Authenticated participant access only (non-anonymous); all thread and message writes require `isAgeVerified()`.
+    //   - Thread create requires `isAgeVerified()`, 2 distinct participants matching `clientId`/`artistId`,
     //     valid canonical `dm_*` thread ID, valid unread counters, AND either:
     //       (a) verified artist owner (`request.auth.token.isArtist == true && artistId == request.auth.uid`), OR
     //       (b) an existing deposit-confirmed/confirmed/completed booking (`bookingId`) linking both participants.
-    //   - Thread update freezes ['participants', 'clientId', 'artistId', 'bookingId', 'createdAt']
+    //   - Thread update requires `isAgeVerified()`, freezes ['participants', 'clientId', 'artistId', 'bookingId', 'createdAt']
     //     and validates unread counters. Delete denied.
-    //   - Messages subcollection: authenticated participant read/create (`senderId == request.auth.uid`,
-    //     optional `text` must be string <= 2000 chars); update/delete denied.
+    //   - Messages subcollection: authenticated participant read; age-verified participant create
+    //     (`isAgeVerified()`, `senderId == request.auth.uid`, optional `text` must be string <= 2000 chars);
+    //     update/delete denied.
     //
     // Collection: notifications/{notificationId}
     //   - Authenticated read/delete restricted to `recipientId == request.auth.uid`.
@@ -134,6 +148,19 @@ service cloud.firestore {
     function isAuthenticatedUser() {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isAgeVerified() {
+      return isAuthenticatedUser()
+        && !('ageBlocked' in request.auth.token && request.auth.token.ageBlocked == true)
+        && (
+          ('ageVerified' in request.auth.token && request.auth.token.ageVerified == true)
+          || (
+            exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('ageVerified', false) == true
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('ageBlocked', false) != true
+          )
+        );
     }
 
     function isOwner(userId) {
@@ -289,7 +316,9 @@ service cloud.firestore {
         && isValidOptionalString(data, 'pendingBackupEmail', 254)
         && isValidOptionalString(data, 'phoneNumber', 32)
         && isValidOptionalString(data, 'streetAddress', 300)
-        && isValidOptionalList(data, 'waitlistEntries', 500);
+        && isValidOptionalList(data, 'waitlistEntries', 500)
+        && isValidOptionalString(data, 'flashBookingConfirmationMessage', 1000)
+        && (!('flashBookingConfirmationEnabled' in data) || data.flashBookingConfirmationEnabled is bool);
     }
 
     function isValidArtistScheduleDoc(artistId, data) {
@@ -514,6 +543,7 @@ service cloud.firestore {
           'ageBlockedAt'
         ]);
       allow update: if isUserWriteOwner(userId)
+        && resource.data.get('ageBlocked', false) != true
         && isValidUserDoc(userId, request.resource.data)
         && areImmutableFieldsUnchanged([
           'uid',
@@ -543,6 +573,7 @@ service cloud.firestore {
     match /artists/{artistId} {
       allow read: if true;
       allow create: if isAuthenticatedOwner(artistId)
+        && isAgeVerified()
         && isValidArtistPublicDoc(artistId, request.resource.data)
         && request.resource.data.isBooksOpen == false
         && request.resource.data.profileCompleted == false
@@ -555,6 +586,7 @@ service cloud.firestore {
           'rating'
         ]);
       allow update: if isAuthenticatedOwner(artistId)
+        && isAgeVerified()
         && isValidArtistPublicDoc(artistId, request.resource.data)
         && areImmutableFieldsUnchanged([
           'id',
@@ -583,9 +615,11 @@ service cloud.firestore {
       match /private/{docId} {
         allow read: if isAuthenticatedOwner(artistId);
         allow create: if isAuthenticatedOwner(artistId)
+          && isAgeVerified()
           && isValidArtistPrivateDoc(docId, request.resource.data)
           && !request.resource.data.keys().hasAny(['stripeAccountId', 'payoutSchedule']);
         allow update: if isAuthenticatedOwner(artistId)
+          && isAgeVerified()
           && isValidArtistPrivateDoc(docId, request.resource.data)
           && areImmutableFieldsUnchanged(['stripeAccountId', 'payoutSchedule']);
         allow delete: if isAuthenticatedOwner(artistId)
@@ -599,6 +633,7 @@ service cloud.firestore {
     match /artist_schedules/{artistId} {
       allow read: if true;
       allow create, update: if isAuthenticatedOwner(artistId)
+        && isAgeVerified()
         && isValidArtistScheduleDoc(artistId, request.resource.data);
       allow delete: if isAuthenticatedOwner(artistId);
     }
@@ -610,7 +645,7 @@ service cloud.firestore {
       allow read: if isAuthenticatedUser()
         && (resource.data.clientId == request.auth.uid || resource.data.artistId == request.auth.uid);
       allow create: if false;
-      allow update: if isAuthenticatedUser()
+      allow update: if isAgeVerified()
         && isValidBookingUpdate(request.resource.data)
         && (resource.data.clientId == request.auth.uid || resource.data.artistId == request.auth.uid)
         && areImmutableFieldsUnchanged([
@@ -650,7 +685,7 @@ service cloud.firestore {
               ]
             )
           );
-        allow create, update: if isAuthenticatedUser()
+        allow create, update: if isAgeVerified()
           && exists(/databases/$(database)/documents/bookings/$(bookingId))
           && get(/databases/$(database)/documents/bookings/$(bookingId)).data.artistId == request.auth.uid
           && isValidPrivateLocationDoc(request.resource.data);
@@ -666,11 +701,11 @@ service cloud.firestore {
     match /appointments/{appointmentId} {
       allow read: if isAuthenticatedUser()
         && (resource.data.clientId == request.auth.uid || resource.data.artistId == request.auth.uid);
-      allow create: if isAuthenticatedUser()
+      allow create: if isAgeVerified()
         && isValidAppointmentDoc(request.resource.data)
         && request.resource.data.artistId == request.auth.uid
         && request.auth.token.isArtist == true;
-      allow update: if isAuthenticatedUser()
+      allow update: if isAgeVerified()
         && isValidAppointmentDoc(request.resource.data)
         && areImmutableFieldsUnchanged(['clientId', 'artistId', 'createdAt'])
         && (
@@ -693,7 +728,7 @@ service cloud.firestore {
     match /custom_requests/{requestId} {
       allow read: if isAuthenticatedUser()
         && (resource.data.clientId == request.auth.uid || resource.data.artistId == request.auth.uid);
-      allow create: if isAuthenticatedUser()
+      allow create: if isAgeVerified()
         && isValidCustomRequestDoc(request.resource.data)
         && request.resource.data.clientId == request.auth.uid
         && request.resource.data.status == 'pending'
@@ -703,7 +738,7 @@ service cloud.firestore {
           'durationMinutes',
           'artistQuotedAt'
         ]);
-      allow update: if isAuthenticatedUser()
+      allow update: if isAgeVerified()
         && isValidCustomRequestDoc(request.resource.data)
         && areImmutableFieldsUnchanged(['clientId', 'artistId', 'createdAt'])
         && (
@@ -732,7 +767,7 @@ service cloud.firestore {
       );
       allow list: if isAuthenticatedUser()
         && request.auth.uid in resource.data.participants;
-      allow create: if isAuthenticatedUser()
+      allow create: if isAgeVerified()
         && isValidChatDoc(request.resource.data)
         && request.auth.uid in request.resource.data.participants
         && (
@@ -745,7 +780,7 @@ service cloud.firestore {
           || hasConfirmedBookingForChat(request.resource.data)
         )
         && areChatUnreadCountersValidOnCreate();
-      allow update: if isAuthenticatedUser()
+      allow update: if isAgeVerified()
         && isValidChatDoc(request.resource.data)
         && request.auth.uid in resource.data.participants
         && areImmutableFieldsUnchanged(['participants', 'clientId', 'artistId', 'bookingId', 'createdAt'])
@@ -756,7 +791,7 @@ service cloud.firestore {
         allow read: if isAuthenticatedUser()
           && exists(/databases/$(database)/documents/chats/$(threadId))
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(threadId)).data.participants;
-        allow create: if isAuthenticatedUser()
+        allow create: if isAgeVerified()
           && isValidChatMessage(request.resource.data)
           && exists(/databases/$(database)/documents/chats/$(threadId))
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(threadId)).data.participants;

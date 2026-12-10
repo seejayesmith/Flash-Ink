@@ -93,8 +93,6 @@ class FeaturedArtistSpotlight extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              const Icon(Icons.verified, color: AppTheme.gold, size: 16),
                             ],
                           ),
                           const SizedBox(height: 2),

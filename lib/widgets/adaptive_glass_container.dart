@@ -217,11 +217,15 @@ class AdaptiveGlassContainer extends StatelessWidget {
               child: child,
             ),
           ),
-          // Subtle hairline accent divider visually separating sheet content from keyboard
-          Container(
-            key: const Key('sheet_keyboard_hairline_divider'),
-            height: 1.0,
-            color: const Color(0xFF2E3232),
+          // Subtle hairline accent divider visually separating sheet content from keyboard,
+          // inset horizontally so it stops before rounded iOS keyboard corners.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppRadius.radiusSheet),
+            child: Container(
+              key: const Key('sheet_keyboard_hairline_divider'),
+              height: 1.0,
+              color: const Color(0xFF2E3232),
+            ),
           ),
           // Spacer extending behind the software keyboard, filled with surface background
           SizedBox(

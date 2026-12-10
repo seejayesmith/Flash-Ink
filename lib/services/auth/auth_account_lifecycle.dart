@@ -13,6 +13,61 @@ import 'email_link_storage.dart';
 class AuthAccountLifecycle {
   const AuthAccountLifecycle._();
 
+  static const Duration guestSessionTtl = Duration(days: 30);
+
+  /// Best-effort server cleanup for an anonymous guest session before sign-out
+  /// or switching into an existing permanent account.
+  ///
+  /// Invokes the `deleteGuestSession` Cloud Function (or deletes directly when
+  /// running against `FakeFirebaseFirestore` in unit tests). Failures are
+  /// intentionally swallowed so offline sign-out never blocks the user; any
+  /// uncleaned guest record is still swept by `cleanupStaleGuestSessions`.
+  static Future<void> cleanupGuestSession({
+    required FirebaseAuth auth,
+    required FirebaseFirestore firestore,
+    FirebaseFunctions? functions,
+  }) async {
+    User? user;
+    try {
+      user = auth.currentUser;
+    } catch (_) {
+      return;
+    }
+    if (user == null) return;
+
+    bool isAnonymous = false;
+    try {
+      isAnonymous = user.isAnonymous;
+    } catch (_) {
+      return;
+    }
+    if (!isAnonymous) return;
+
+    final uid = user.uid;
+    final isFakeFirestore =
+        firestore.runtimeType.toString().contains('Fake');
+    final useServerCleanup = functions != null || !isFakeFirestore;
+
+    if (useServerCleanup) {
+      try {
+        final callable =
+            (functions ?? FirebaseFunctions.instance).httpsCallable(
+          'deleteGuestSession',
+        );
+        await callable.call().timeout(const Duration(seconds: 6));
+      } catch (_) {}
+      return;
+    }
+
+    // Unit/widget test fallback using FakeFirebaseFirestore
+    try {
+      await firestore.collection('users').doc(uid).delete();
+    } catch (_) {}
+    try {
+      await user.delete();
+    } catch (_) {}
+  }
+
   static Future<void> sendBackupEmailVerification({
     required String email,
     required User? currentUser,
@@ -265,11 +320,13 @@ class AuthAccountLifecycle {
       final safeClientRole = role == 'artist' ? null : (role ?? 'client');
 
       if (!docSnapshot.exists) {
+        final now = DateTime.now();
         final newUser = UserProfile(
           uid: authUser.uid,
           email: authUser.email ?? '',
           displayName: authUser.displayName,
-          createdAt: DateTime.now(),
+          createdAt: now,
+          updatedAt: now,
           role: safeClientRole,
           isAnonymous: authUser.isAnonymous,
         );
@@ -281,6 +338,10 @@ class AuthAccountLifecycle {
           ..remove('claimsUpdatedAt')
           ..remove('free_bookings_remaining')
           ..remove('freeBookingsRemaining');
+
+        if (authUser.isAnonymous) {
+          payload['expiresAt'] = Timestamp.fromDate(now.add(guestSessionTtl));
+        }
 
         await userRef.set(payload);
       } else if (safeClientRole != null) {

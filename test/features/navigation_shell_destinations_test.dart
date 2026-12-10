@@ -191,8 +191,7 @@ void main() {
 
       // Verify ChatConversationScreen is opened
       expect(find.byType(ChatConversationScreen), findsOneWidget);
-      expect(find.textContaining('Regarding: '), findsOneWidget);
-      expect(find.text('Sacred Serpent & Peony'), findsOneWidget);
+      expect(find.textContaining('Regarding: '), findsNothing);
       expect(find.text('Looking forward to our session! Make sure to stay hydrated beforehand.'),
           findsOneWidget);
 

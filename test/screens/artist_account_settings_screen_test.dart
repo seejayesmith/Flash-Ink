@@ -112,6 +112,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('delete_account_confirm_button')), findsOneWidget);
+      final confirmBefore = tester.widget<ElevatedButton>(
+        find.byKey(const Key('delete_account_confirm_button')),
+      );
+      expect(confirmBefore.onPressed, isNull);
+
+      await tester.tap(find.byKey(const Key('delete_account_acknowledge_checkbox')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('delete_account_confirm_button')));
       await tester.pump();
       await tester.pump();
@@ -131,6 +138,8 @@ void main() {
       await tester.tap(find.byKey(const Key('delete_account_button')));
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const Key('delete_account_acknowledge_checkbox')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('delete_account_confirm_button')));
       await tester.pump();
       await tester.pump();
