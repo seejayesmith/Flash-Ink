@@ -33,8 +33,20 @@ class ClientAppointment {
   final bool isTouchUp;
   final String? parentAppointmentId;
   final String? healedPhotoUrl;
+  final String? bookingId;
+  final String? escrowStatus;
 
   int get balanceDue => totalPrice - depositAmount;
+
+  String get effectiveBookingId {
+    if (bookingId != null && bookingId!.trim().isNotEmpty) {
+      return bookingId!.trim();
+    }
+    return id.startsWith('cal_') ? id.substring(4) : id;
+  }
+
+  bool get isEscrowReleased =>
+      (escrowStatus ?? '').trim().toLowerCase() == 'released';
 
   /// Staged Location Disclosure Guard:
   /// Exact private studio street address and suite details are only unlocked when
@@ -81,6 +93,8 @@ class ClientAppointment {
     this.isTouchUp = false,
     this.parentAppointmentId,
     this.healedPhotoUrl,
+    this.bookingId,
+    this.escrowStatus,
   });
 
   ClientAppointment copyWith({
@@ -103,6 +117,8 @@ class ClientAppointment {
     bool? isTouchUp,
     String? parentAppointmentId,
     String? healedPhotoUrl,
+    String? bookingId,
+    String? escrowStatus,
   }) {
     return ClientAppointment(
       id: id ?? this.id,
@@ -124,6 +140,8 @@ class ClientAppointment {
       isTouchUp: isTouchUp ?? this.isTouchUp,
       parentAppointmentId: parentAppointmentId ?? this.parentAppointmentId,
       healedPhotoUrl: healedPhotoUrl ?? this.healedPhotoUrl,
+      bookingId: bookingId ?? this.bookingId,
+      escrowStatus: escrowStatus ?? this.escrowStatus,
     );
   }
 
@@ -191,6 +209,8 @@ class ClientAppointment {
       isTouchUp: isTouchUp,
       parentAppointmentId: map['parentAppointmentId']?.toString(),
       healedPhotoUrl: map['healedPhotoUrl']?.toString(),
+      bookingId: map['bookingId']?.toString(),
+      escrowStatus: map['escrowStatus']?.toString(),
     );
   }
 

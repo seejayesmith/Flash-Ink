@@ -31,3 +31,9 @@ export {
   syncArtistBookedSlotsOnBooking,
 } from './schedule';
 export { bookFreeTouchUp } from './touchups';
+export { generateCheckInCode, releaseEscrowPayout } from './escrow';
+export { cancelBookingWithRefund } from './refunds';
+export {
+  getArtistStripeEarnings,
+  createArtistInstantPayout,
+} from './earnings';

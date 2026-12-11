@@ -39,6 +39,7 @@ class ArtistEarningsScreen extends StatefulWidget {
   final VoidCallback? onBack;
   final ArtistEarningsData? earningsData;
   final VoidCallback? onNavigateToDashboard;
+  final StripeService? stripeService;
 
   const ArtistEarningsScreen({
     super.key,
@@ -48,6 +49,7 @@ class ArtistEarningsScreen extends StatefulWidget {
     this.onBack,
     this.earningsData,
     this.onNavigateToDashboard,
+    this.stripeService,
   });
 
   @override
@@ -56,8 +58,14 @@ class ArtistEarningsScreen extends StatefulWidget {
 
 class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
   late final AuthService _authService = widget.authService ?? AuthService();
+  late final StripeService _stripeService =
+      widget.stripeService ?? StripeService();
+  ArtistEarningsData? _liveStripeEarnings;
+
   ArtistEarningsData get _earningsData =>
-      widget.earningsData ?? ArtistDashboardRepository.earningsData;
+      widget.earningsData ??
+      _liveStripeEarnings ??
+      ArtistDashboardRepository.earningsData;
 
   ArtistEarningsTab _selectedTab = ArtistEarningsTab.overview;
   final TextEditingController _searchController = TextEditingController();
@@ -70,6 +78,19 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
     final uid = widget.artist?.id ?? _authService.currentUser?.uid;
     if (uid != null && uid.isNotEmpty) {
       BookingSyncService.hydrateArtistDataFromCloud(uid);
+      if (widget.earningsData == null && !MockDataConfig.isEnabled) {
+        _loadLiveStripeEarnings();
+      }
+    }
+  }
+
+  Future<void> _loadLiveStripeEarnings() async {
+    final snapshot = await _stripeService.fetchLiveEarningsSnapshot();
+    if (!mounted) return;
+    if (!snapshot.hasError && snapshot.hasAccount) {
+      setState(() {
+        _liveStripeEarnings = snapshot.toEarningsData();
+      });
     }
   }
 
@@ -640,12 +661,28 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
                 const SizedBox(height: 20),
                 AppButtons.primaryCTA(
                   key: const Key('confirm_instant_transfer_button'),
-                  onPressed: () {
+                  onPressed: () async {
+                    final hostContext = this.context;
                     Navigator.pop(sheetContext);
-                    FlashSnackBar.showSuccess(
-                      context,
-                      'Transfer of \$${netAmount.toStringAsFixed(2)} initiated via Stripe Direct Deposit.',
+                    final payoutRes = await _stripeService.initiateLiveInstantPayout(
+                      amount: nextPayout,
                     );
+                    if (!hostContext.mounted) return;
+                    if (payoutRes.initiated) {
+                      FlashSnackBar.showSuccess(
+                        hostContext,
+                        'Transfer of \$${netAmount.toStringAsFixed(2)} initiated via Stripe Direct Deposit.',
+                      );
+                      if (!MockDataConfig.isEnabled) {
+                        _loadLiveStripeEarnings();
+                      }
+                    } else {
+                      FlashSnackBar.showError(
+                        hostContext,
+                        payoutRes.errorMessage ??
+                            'Unable to initiate Stripe transfer right now.',
+                      );
+                    }
                   },
                   text: 'Transfer \$${netAmount.toStringAsFixed(2)} Now via Stripe',
                   backgroundColor: AppTheme.gold,

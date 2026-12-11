@@ -63,6 +63,135 @@ typedef PaymentSheetPresenter = Future<void> Function({
 /// Optional URL launcher override for unit/widget testing of Stripe Connect links.
 typedef StripeUrlLauncher = Future<bool> Function(Uri uri);
 
+/// Result of requesting a 6-digit mutual studio check-in code for an escrowed deposit.
+class CheckInCodeResult {
+  final bool success;
+  final String bookingId;
+  final String checkInCode;
+  final DateTime? expiresAt;
+  final bool alreadyReleased;
+  final String? errorMessage;
+  final bool isSimulated;
+
+  const CheckInCodeResult({
+    required this.success,
+    this.bookingId = '',
+    this.checkInCode = '',
+    this.expiresAt,
+    this.alreadyReleased = false,
+    this.errorMessage,
+    this.isSimulated = false,
+  });
+}
+
+/// Result of releasing an escrowed deposit to the artist's Stripe Connect account.
+class EscrowReleaseResult {
+  final bool released;
+  final bool alreadyReleased;
+  final String bookingId;
+  final String? transferId;
+  final int? amountCents;
+  final String? errorMessage;
+  final bool isSimulated;
+
+  const EscrowReleaseResult({
+    required this.released,
+    this.alreadyReleased = false,
+    this.bookingId = '',
+    this.transferId,
+    this.amountCents,
+    this.errorMessage,
+    this.isSimulated = false,
+  });
+}
+
+/// Result of cancelling a booking or marking a no-show with Stripe refund/forfeit.
+class CancellationRefundResult {
+  final bool cancelled;
+  final bool alreadyProcessed;
+  final String bookingId;
+  final String outcome; // 'full_refund_to_client' | 'forfeit_to_artist' | 'no_escrow_cancel'
+  final String? refundId;
+  final String? transferId;
+  final int? amountCents;
+  final String? errorMessage;
+  final bool isSimulated;
+
+  const CancellationRefundResult({
+    required this.cancelled,
+    this.alreadyProcessed = false,
+    this.bookingId = '',
+    this.outcome = 'no_escrow_cancel',
+    this.refundId,
+    this.transferId,
+    this.amountCents,
+    this.errorMessage,
+    this.isSimulated = false,
+  });
+
+  bool get wasRefunded => outcome == 'full_refund_to_client';
+  bool get wasForfeitedToArtist => outcome == 'forfeit_to_artist';
+}
+
+/// Live snapshot of an artist's Stripe Connect balance and released YTD/MTD earnings.
+class LiveStripeEarningsSnapshot {
+  final bool hasAccount;
+  final String stripeAccountId;
+  final int availableCents;
+  final int pendingCents;
+  final int mtdCents;
+  final int ytdCents;
+  final String ytdYear;
+  final String externalAccountLabel;
+  final String? errorMessage;
+  final bool isSimulated;
+
+  const LiveStripeEarningsSnapshot({
+    this.hasAccount = false,
+    this.stripeAccountId = '',
+    this.availableCents = 0,
+    this.pendingCents = 0,
+    this.mtdCents = 0,
+    this.ytdCents = 0,
+    this.ytdYear = '2026',
+    this.externalAccountLabel = '',
+    this.errorMessage,
+    this.isSimulated = false,
+  });
+
+  bool get hasError => errorMessage != null && errorMessage!.trim().isNotEmpty;
+
+  ArtistEarningsData toEarningsData() {
+    return ArtistEarningsData(
+      nextPayoutAmount: availableCents / 100.0,
+      mtdAmount: (mtdCents / 100.0).round(),
+      ytdAmount: (ytdCents / 100.0).round(),
+      ytdYear: ytdYear,
+    );
+  }
+}
+
+/// Result of initiating a Stripe instant or standard payout from the artist's balance.
+class InstantPayoutResult {
+  final bool initiated;
+  final String? payoutId;
+  final int? amountCents;
+  final String? method;
+  final String? status;
+  final String? errorMessage;
+  final bool isSimulated;
+
+  const InstantPayoutResult({
+    required this.initiated,
+    this.payoutId,
+    this.amountCents,
+    this.method,
+    this.status,
+    this.errorMessage,
+    this.isSimulated = false,
+  });
+}
+
 /// Snapshot of an artist's live Stripe Connect Express account verification state.
 class StripeConnectAccountStatus {
   final bool hasAccount;
@@ -166,22 +295,142 @@ class StripeService {
   FirebaseFunctions _resolveFunctions() =>
       _injectedFunctions ?? FirebaseFunctions.instance;
 
+  /// Fetches a live snapshot of the artist's Stripe Connect balance and released earnings
+  /// via the `getArtistStripeEarnings` Cloud Function.
+  Future<LiveStripeEarningsSnapshot> fetchLiveEarningsSnapshot() async {
+    if (_allowSimulatedPayments && _injectedFunctions == null) {
+      await Future.delayed(const Duration(milliseconds: 150));
+      return LiveStripeEarningsSnapshot(
+        hasAccount: true,
+        stripeAccountId: 'acct_simulated_express',
+        availableCents: (_earningsData.nextPayoutAmount * 100).round(),
+        pendingCents: 0,
+        mtdCents: _earningsData.mtdAmount * 100,
+        ytdCents: _earningsData.ytdAmount * 100,
+        ytdYear: _earningsData.ytdYear,
+        isSimulated: true,
+      );
+    }
+
+    try {
+      final callable =
+          _resolveFunctions().httpsCallable('getArtistStripeEarnings');
+      final result = await callable.call<dynamic>(const <String, dynamic>{});
+      final rawData = result.data;
+      if (rawData is! Map) {
+        return const LiveStripeEarningsSnapshot(
+          errorMessage: 'Unexpected response while fetching live Stripe balance.',
+        );
+      }
+      final data = Map<String, dynamic>.from(rawData);
+      return LiveStripeEarningsSnapshot(
+        hasAccount: data['hasAccount'] == true,
+        stripeAccountId: (data['stripeAccountId'] ?? '').toString().trim(),
+        availableCents: (data['availableCents'] as num?)?.toInt() ?? 0,
+        pendingCents: (data['pendingCents'] as num?)?.toInt() ?? 0,
+        mtdCents: (data['mtdCents'] as num?)?.toInt() ?? 0,
+        ytdCents: (data['ytdCents'] as num?)?.toInt() ?? 0,
+        ytdYear: (data['ytdYear'] ?? '${DateTime.now().year}').toString(),
+        externalAccountLabel:
+            (data['externalAccountLabel'] ?? '').toString().trim(),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      return LiveStripeEarningsSnapshot(
+        errorMessage: _mapConnectFunctionsError(e),
+      );
+    } catch (_) {
+      return const LiveStripeEarningsSnapshot(
+        errorMessage: 'Could not load live Stripe balance right now.',
+      );
+    }
+  }
+
   /// Fetches the current available balance for the connected Stripe account.
   Future<double> fetchAvailableFunds() async {
-    await Future.delayed(const Duration(milliseconds: 150));
-    return _earningsData.nextPayoutAmount;
+    if (_allowSimulatedPayments && _injectedFunctions == null) {
+      await Future.delayed(const Duration(milliseconds: 150));
+      return _earningsData.nextPayoutAmount;
+    }
+    final snapshot = await fetchLiveEarningsSnapshot();
+    if (snapshot.hasError) return _earningsData.nextPayoutAmount;
+    return snapshot.availableCents / 100.0;
   }
 
-  /// Fetches Year-To-Date (YTD) total earnings from Stripe API.
+  /// Fetches Year-To-Date (YTD) total earnings from Stripe/released bookings.
   Future<int> fetchYtdEarnings() async {
-    await Future.delayed(const Duration(milliseconds: 150));
-    return _earningsData.ytdAmount;
+    if (_allowSimulatedPayments && _injectedFunctions == null) {
+      await Future.delayed(const Duration(milliseconds: 150));
+      return _earningsData.ytdAmount;
+    }
+    final snapshot = await fetchLiveEarningsSnapshot();
+    if (snapshot.hasError) return _earningsData.ytdAmount;
+    return (snapshot.ytdCents / 100.0).round();
   }
 
-  /// Fetches Month-To-Date (MTD) total earnings from Stripe API.
+  /// Fetches Month-To-Date (MTD) total earnings from Stripe/released bookings.
   Future<int> fetchMtdEarnings() async {
-    await Future.delayed(const Duration(milliseconds: 150));
-    return _earningsData.mtdAmount;
+    if (_allowSimulatedPayments && _injectedFunctions == null) {
+      await Future.delayed(const Duration(milliseconds: 150));
+      return _earningsData.mtdAmount;
+    }
+    final snapshot = await fetchLiveEarningsSnapshot();
+    if (snapshot.hasError) return _earningsData.mtdAmount;
+    return (snapshot.mtdCents / 100.0).round();
+  }
+
+  /// Initiates a live instant (or standard) payout of available funds via
+  /// the `createArtistInstantPayout` Cloud Function.
+  Future<InstantPayoutResult> initiateLiveInstantPayout({
+    required double amount,
+    String method = 'instant',
+  }) async {
+    final amountCents = (amount * 100).round();
+    if (_allowSimulatedPayments && _injectedFunctions == null) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      return InstantPayoutResult(
+        initiated: true,
+        payoutId: 'po_simulated_instant',
+        amountCents: amountCents,
+        method: method,
+        status: 'in_transit',
+        isSimulated: true,
+      );
+    }
+
+    try {
+      final callable =
+          _resolveFunctions().httpsCallable('createArtistInstantPayout');
+      final result = await callable.call<dynamic>({
+        'amountCents': amountCents,
+        'method': method,
+      });
+      final rawData = result.data;
+      if (rawData is! Map) {
+        return const InstantPayoutResult(
+          initiated: false,
+          errorMessage: 'Unexpected response from the payout server.',
+        );
+      }
+      final data = Map<String, dynamic>.from(rawData);
+      return InstantPayoutResult(
+        initiated: data['initiated'] == true,
+        payoutId: data['payoutId']?.toString(),
+        amountCents: (data['amountCents'] as num?)?.toInt(),
+        method: data['method']?.toString(),
+        status: data['status']?.toString(),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      return InstantPayoutResult(
+        initiated: false,
+        errorMessage: _mapConnectFunctionsError(e),
+      );
+    } catch (_) {
+      return const InstantPayoutResult(
+        initiated: false,
+        errorMessage:
+            'Could not initiate payout right now. Check your connection and try again.',
+      );
+    }
   }
 
   /// Initiates an instant transfer of available funds to the artist's bank account.
@@ -189,8 +438,8 @@ class StripeService {
     required double amount,
     required String bankAccountMask,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return true;
+    final res = await initiateLiveInstantPayout(amount: amount);
+    return res.initiated;
   }
 
   /// Checks if Stripe is configured with a valid publishable key.
@@ -211,6 +460,218 @@ class StripeService {
       await callable.call<dynamic>({'bookingId': cleanBookingId});
     } catch (_) {
       // Lock also auto-expires on the server after 10 minutes.
+    }
+  }
+
+  /// Generates (or retrieves the active) 6-digit mutual check-in code for the client.
+  Future<CheckInCodeResult> generateCheckInCode({
+    required String bookingId,
+    String? appointmentId,
+  }) async {
+    final cleanBookingId = bookingId.trim();
+    if (cleanBookingId.isEmpty) {
+      return const CheckInCodeResult(
+        success: false,
+        errorMessage: 'Missing booking reference for check-in.',
+      );
+    }
+
+    if (_allowSimulatedPayments && _injectedFunctions == null) {
+      await Future.delayed(const Duration(milliseconds: 200));
+      return CheckInCodeResult(
+        success: true,
+        bookingId: cleanBookingId,
+        checkInCode: '482910',
+        expiresAt: DateTime.now().add(const Duration(hours: 24)),
+        isSimulated: true,
+      );
+    }
+
+    try {
+      final callable =
+          _resolveFunctions().httpsCallable('generateCheckInCode');
+      final result = await callable.call<dynamic>({
+        'bookingId': cleanBookingId,
+        if (appointmentId != null && appointmentId.trim().isNotEmpty)
+          'appointmentId': appointmentId.trim(),
+      });
+      final rawData = result.data;
+      if (rawData is! Map) {
+        return const CheckInCodeResult(
+          success: false,
+          errorMessage: 'Unexpected response while generating check-in code.',
+        );
+      }
+      final data = Map<String, dynamic>.from(rawData);
+      final expiresStr = data['expiresAt']?.toString();
+      return CheckInCodeResult(
+        success: true,
+        bookingId: (data['bookingId'] ?? cleanBookingId).toString(),
+        checkInCode: (data['checkInCode'] ?? '').toString().trim(),
+        expiresAt: expiresStr != null ? DateTime.tryParse(expiresStr) : null,
+        alreadyReleased: data['alreadyReleased'] == true,
+      );
+    } on FirebaseFunctionsException catch (e) {
+      return CheckInCodeResult(
+        success: false,
+        errorMessage: e.message?.trim().isNotEmpty == true
+            ? e.message!.trim()
+            : 'Unable to generate check-in code right now.',
+      );
+    } catch (_) {
+      return const CheckInCodeResult(
+        success: false,
+        errorMessage:
+            'Could not reach the server to generate your check-in code.',
+      );
+    }
+  }
+
+  /// Releases the escrowed deposit to the artist's connected Stripe account.
+  ///
+  /// Artists must pass the client's 6-digit [checkInCode]. Clients calling from
+  /// their own authenticated session may omit [checkInCode] to confirm directly.
+  Future<EscrowReleaseResult> releaseEscrowPayout({
+    required String bookingId,
+    String? appointmentId,
+    String? checkInCode,
+  }) async {
+    final cleanBookingId = bookingId.trim();
+    if (cleanBookingId.isEmpty) {
+      return const EscrowReleaseResult(
+        released: false,
+        errorMessage: 'Missing booking reference for payout release.',
+      );
+    }
+
+    if (_allowSimulatedPayments && _injectedFunctions == null) {
+      await Future.delayed(const Duration(milliseconds: 250));
+      if (checkInCode != null && checkInCode.trim().length != 6) {
+        return const EscrowReleaseResult(
+          released: false,
+          errorMessage: 'Enter a valid 6-digit check-in code.',
+          isSimulated: true,
+        );
+      }
+      return EscrowReleaseResult(
+        released: true,
+        bookingId: cleanBookingId,
+        transferId: 'tr_simulated_$cleanBookingId',
+        amountCents: 5000,
+        isSimulated: true,
+      );
+    }
+
+    try {
+      final callable =
+          _resolveFunctions().httpsCallable('releaseEscrowPayout');
+      final result = await callable.call<dynamic>({
+        'bookingId': cleanBookingId,
+        if (appointmentId != null && appointmentId.trim().isNotEmpty)
+          'appointmentId': appointmentId.trim(),
+        if (checkInCode != null && checkInCode.trim().isNotEmpty)
+          'checkInCode': checkInCode.trim(),
+      });
+      final rawData = result.data;
+      if (rawData is! Map) {
+        return const EscrowReleaseResult(
+          released: false,
+          errorMessage: 'Unexpected response from the payout server.',
+        );
+      }
+      final data = Map<String, dynamic>.from(rawData);
+      return EscrowReleaseResult(
+        released: data['released'] == true,
+        alreadyReleased: data['alreadyReleased'] == true,
+        bookingId: (data['bookingId'] ?? cleanBookingId).toString(),
+        transferId: data['transferId']?.toString(),
+        amountCents: (data['amountCents'] as num?)?.toInt(),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      return EscrowReleaseResult(
+        released: false,
+        errorMessage: e.message?.trim().isNotEmpty == true
+            ? e.message!.trim()
+            : 'Unable to release deposit right now. Please try again.',
+      );
+    } catch (_) {
+      return const EscrowReleaseResult(
+        released: false,
+        errorMessage:
+            'Could not reach the payout server. Check your connection and try again.',
+      );
+    }
+  }
+
+  /// Cancels a booking or marks a client no-show, triggering a policy-based
+  /// Stripe refund to the client or deposit forfeit transfer to the artist.
+  Future<CancellationRefundResult> cancelBookingWithRefund({
+    required String bookingId,
+    String? appointmentId,
+    String? reason,
+    bool isNoShow = false,
+  }) async {
+    final cleanBookingId = bookingId.trim();
+    if (cleanBookingId.isEmpty) {
+      return const CancellationRefundResult(
+        cancelled: false,
+        errorMessage: 'Missing booking reference for cancellation.',
+      );
+    }
+
+    if (_allowSimulatedPayments && _injectedFunctions == null) {
+      await Future.delayed(const Duration(milliseconds: 250));
+      return CancellationRefundResult(
+        cancelled: true,
+        bookingId: cleanBookingId,
+        outcome: isNoShow ? 'forfeit_to_artist' : 'full_refund_to_client',
+        refundId: isNoShow ? null : 're_simulated_$cleanBookingId',
+        transferId: isNoShow ? 'tr_simulated_forfeit_$cleanBookingId' : null,
+        amountCents: 5000,
+        isSimulated: true,
+      );
+    }
+
+    try {
+      final callable =
+          _resolveFunctions().httpsCallable('cancelBookingWithRefund');
+      final result = await callable.call<dynamic>({
+        'bookingId': cleanBookingId,
+        if (appointmentId != null && appointmentId.trim().isNotEmpty)
+          'appointmentId': appointmentId.trim(),
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+        'isNoShow': isNoShow,
+      });
+      final rawData = result.data;
+      if (rawData is! Map) {
+        return const CancellationRefundResult(
+          cancelled: false,
+          errorMessage: 'Unexpected response from the cancellation server.',
+        );
+      }
+      final data = Map<String, dynamic>.from(rawData);
+      return CancellationRefundResult(
+        cancelled: data['cancelled'] == true,
+        alreadyProcessed: data['alreadyProcessed'] == true,
+        bookingId: (data['bookingId'] ?? cleanBookingId).toString(),
+        outcome: (data['outcome'] ?? 'no_escrow_cancel').toString(),
+        refundId: data['refundId']?.toString(),
+        transferId: data['transferId']?.toString(),
+        amountCents: (data['amountCents'] as num?)?.toInt(),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      return CancellationRefundResult(
+        cancelled: false,
+        errorMessage: e.message?.trim().isNotEmpty == true
+            ? e.message!.trim()
+            : 'Unable to cancel this appointment right now. Please try again.',
+      );
+    } catch (_) {
+      return const CancellationRefundResult(
+        cancelled: false,
+        errorMessage:
+            'Could not reach the server to process cancellation. Check your connection.',
+      );
     }
   }
 

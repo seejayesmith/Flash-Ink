@@ -25,6 +25,8 @@ class DashboardAppointment {
   final String? parentAppointmentId;
   final String? parentTattooTitle;
   final String? healedPhotoUrl;
+  final String? bookingId;
+  final String? escrowStatus;
 
   const DashboardAppointment({
     required this.id,
@@ -49,6 +51,8 @@ class DashboardAppointment {
     this.parentAppointmentId,
     this.parentTattooTitle,
     this.healedPhotoUrl,
+    this.bookingId,
+    this.escrowStatus,
   });
 
   DashboardAppointment copyWith({
@@ -74,6 +78,8 @@ class DashboardAppointment {
     String? parentAppointmentId,
     String? parentTattooTitle,
     String? healedPhotoUrl,
+    String? bookingId,
+    String? escrowStatus,
   }) {
     return DashboardAppointment(
       id: id ?? this.id,
@@ -98,8 +104,21 @@ class DashboardAppointment {
       parentAppointmentId: parentAppointmentId ?? this.parentAppointmentId,
       parentTattooTitle: parentTattooTitle ?? this.parentTattooTitle,
       healedPhotoUrl: healedPhotoUrl ?? this.healedPhotoUrl,
+      bookingId: bookingId ?? this.bookingId,
+      escrowStatus: escrowStatus ?? this.escrowStatus,
     );
   }
+
+  /// Resolves the underlying Firestore booking document ID.
+  String get effectiveBookingId {
+    if (bookingId != null && bookingId!.trim().isNotEmpty) {
+      return bookingId!.trim();
+    }
+    return id.startsWith('cal_') ? id.substring(4) : id;
+  }
+
+  bool get isEscrowReleased =>
+      (escrowStatus ?? '').trim().toLowerCase() == 'released';
 
   int get balanceDue => fullPrice - depositPaid;
 
@@ -161,6 +180,9 @@ class DashboardAppointment {
         'parentTattooTitle': parentTattooTitle,
       if (healedPhotoUrl != null && healedPhotoUrl!.isNotEmpty)
         'healedPhotoUrl': healedPhotoUrl,
+      if (bookingId != null && bookingId!.isNotEmpty) 'bookingId': bookingId,
+      if (escrowStatus != null && escrowStatus!.isNotEmpty)
+        'escrowStatus': escrowStatus,
     };
   }
 
@@ -208,6 +230,8 @@ class DashboardAppointment {
       parentAppointmentId: map['parentAppointmentId']?.toString(),
       parentTattooTitle: map['parentTattooTitle']?.toString(),
       healedPhotoUrl: map['healedPhotoUrl']?.toString(),
+      bookingId: map['bookingId']?.toString(),
+      escrowStatus: map['escrowStatus']?.toString(),
       dotColor: isConsult
           ? AppTheme.navInactive
           : (detectedTouchUp ? const Color(0xFFEEC200) : const Color(0xFF22C55E)),

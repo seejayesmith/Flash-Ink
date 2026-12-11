@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../models/artist_dashboard/dashboard_appointment.dart';
 import '../../repositories/artist_dashboard_repository.dart';
 import '../../models/booking.dart';
+import '../../services/stripe_service.dart';
 import '../../theme/app_buttons.dart';
 import '../../theme/app_radius.dart';
 import '../../widgets/adaptive_glass_container.dart';
@@ -15,10 +16,12 @@ import '../../widgets/user_avatar.dart';
 /// including interactive Reschedule and Cancellation flows.
 class AppointmentDetailScreen extends StatefulWidget {
   final DashboardAppointment appointment;
+  final StripeService? stripeService;
 
   const AppointmentDetailScreen({
     super.key,
     required this.appointment,
+    this.stripeService,
   });
 
   @override
@@ -27,11 +30,168 @@ class AppointmentDetailScreen extends StatefulWidget {
 
 class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
   late DashboardAppointment _appointment;
+  late final StripeService _stripeService;
 
   @override
   void initState() {
     super.initState();
     _appointment = widget.appointment;
+    _stripeService = widget.stripeService ?? StripeService();
+  }
+
+  Future<void> _openEscrowCheckInSheet() async {
+    String enteredCode = '';
+    bool isSubmitting = false;
+    String? inlineError;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return AdaptiveGlassContainer.bottomSheet(
+              glassEnabled: true,
+              androidSurfaceColor: const Color(0xFF1A1C1E),
+              topRadius: AppRadius.radiusSheet,
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 20,
+                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'In-Person Check-In',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Ask ${_appointment.clientName} to open their Flash.Ink appointment and share their 6-digit check-in code to release the \$${_appointment.depositPaid} deposit to your Stripe account.',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: const Color(0xFF919696),
+                      fontSize: 13,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    key: const Key('escrow_checkin_code_input'),
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: Colors.white,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 8,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: '000000',
+                      hintStyle: GoogleFonts.plusJakartaSans(
+                        color: const Color(0xFF4A4F4F),
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 8,
+                      ),
+                      counterText: '',
+                      filled: true,
+                      fillColor: const Color(0xFF262929),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: Color(0xFF383C3C)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: Color(0xFFEEC200),
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                    onChanged: (value) {
+                      enteredCode = value;
+                      if (inlineError != null) {
+                        setModalState(() => inlineError = null);
+                      }
+                    },
+                  ),
+                  if (inlineError != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      inlineError!,
+                      style: GoogleFonts.plusJakartaSans(
+                        color: const Color(0xFFEF4444),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  AppButtons.primaryCTA(
+                    key: const Key('confirm_release_escrow_button'),
+                    onPressed: isSubmitting
+                        ? null
+                        : () async {
+                            final code = enteredCode.trim();
+                            if (code.length != 6 || int.tryParse(code) == null) {
+                              setModalState(() {
+                                inlineError =
+                                    'Please enter the 6-digit code from your client.';
+                              });
+                              return;
+                            }
+                            setModalState(() {
+                              isSubmitting = true;
+                              inlineError = null;
+                            });
+                            final result =
+                                await _stripeService.releaseEscrowPayout(
+                              bookingId: _appointment.effectiveBookingId,
+                              appointmentId: _appointment.id,
+                              checkInCode: code,
+                            );
+                            if (!mounted || !sheetContext.mounted) return;
+                            if (result.released) {
+                              setState(() {
+                                _appointment = _appointment.copyWith(
+                                  escrowStatus: 'released',
+                                );
+                              });
+                              Navigator.pop(sheetContext);
+                              FlashSnackBar.showSuccess(
+                                this.context,
+                                'Checked in! \$${_appointment.depositPaid} deposit transferred to your Stripe account.',
+                              );
+                            } else {
+                              setModalState(() {
+                                isSubmitting = false;
+                                inlineError = result.errorMessage ??
+                                    'Unable to release deposit. Please try again.';
+                              });
+                            }
+                          },
+                    text: isSubmitting
+                        ? 'Releasing Deposit...'
+                        : 'Verify Code & Release Deposit',
+                    backgroundColor: const Color(0xFFEEC200),
+                    foregroundColor: const Color(0xFF121414),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   String _formatShortDate(DateTime date) {
@@ -221,83 +381,147 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
     );
   }
 
-  Future<void> _openCancelConfirmationSheet() async {
+  Future<void> _openCancelConfirmationSheet({bool isNoShow = false}) async {
+    bool isSubmitting = false;
+    String? inlineError;
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        return AdaptiveGlassContainer.bottomSheet(
-          glassEnabled: true,
-          androidSurfaceColor: const Color(0xFF1A1C1E),
-          topRadius: AppRadius.radiusSheet,
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Cancel Appointment?',
-                style: GoogleFonts.plusJakartaSans(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Cancelling ${_appointment.clientName}\'s ${_appointment.serviceType} session on ${_appointment.date} at ${_appointment.time} will release the slot on your calendar and notify the client.',
-                style: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFF919696),
-                  fontSize: 13,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF262929),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.shield_outlined, color: Color(0xFFEEC200), size: 18),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Deposit Policy: \$${_appointment.depositPaid} deposit paid is recorded on the client receipt.',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return AdaptiveGlassContainer.bottomSheet(
+              glassEnabled: true,
+              androidSurfaceColor: const Color(0xFF1A1C1E),
+              topRadius: AppRadius.radiusSheet,
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isNoShow ? 'Mark Client as No-Show?' : 'Cancel Appointment?',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    isNoShow
+                        ? 'Marking ${_appointment.clientName} as a no-show records the missed session and releases their held \$${_appointment.depositPaid} deposit to your Stripe account per studio policy.'
+                        : 'Cancelling ${_appointment.clientName}\'s ${_appointment.serviceType} session on ${_appointment.date} at ${_appointment.time} will release the slot on your calendar, issue a full \$${_appointment.depositPaid} refund, and notify the client.',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: const Color(0xFF919696),
+                      fontSize: 13,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF262929),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.shield_outlined, color: Color(0xFFEEC200), size: 18),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            isNoShow
+                                ? 'No-Show Policy: \$${_appointment.depositPaid} escrowed deposit transfers to your Stripe account.'
+                                : 'Refund Policy: Artist cancellations issue a 100% refund of \$${_appointment.depositPaid} to the client.',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
+                      ],
+                    ),
+                  ),
+                  if (inlineError != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      inlineError!,
+                      style: GoogleFonts.plusJakartaSans(
+                        color: const Color(0xFFEF4444),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
-                ),
+                  const SizedBox(height: 20),
+                  AppButtons.destructiveCTA(
+                    key: Key(isNoShow
+                        ? 'confirm_no_show_appointment_button'
+                        : 'confirm_cancel_appointment_button'),
+                    onPressed: isSubmitting
+                        ? null
+                        : () async {
+                            setModalState(() {
+                              isSubmitting = true;
+                              inlineError = null;
+                            });
+                            final result =
+                                await _stripeService.cancelBookingWithRefund(
+                              bookingId: _appointment.effectiveBookingId,
+                              appointmentId: _appointment.id,
+                              reason: isNoShow
+                                  ? 'Client no-show'
+                                  : 'Artist schedule adjustment',
+                              isNoShow: isNoShow,
+                            );
+                            if (!mounted || !sheetContext.mounted) return;
+                            if (!result.cancelled) {
+                              setModalState(() {
+                                isSubmitting = false;
+                                inlineError = result.errorMessage ??
+                                    'Unable to process cancellation. Please try again.';
+                              });
+                              return;
+                            }
+                            ArtistDashboardRepository.cancelAppointment(
+                              _appointment.id,
+                              reason: isNoShow
+                                  ? 'Client no-show'
+                                  : 'Artist schedule adjustment',
+                            );
+                            Navigator.pop(sheetContext);
+                            if (result.wasForfeitedToArtist) {
+                              FlashSnackBar.showSuccess(
+                                this.context,
+                                'No-show recorded. \$${_appointment.depositPaid} deposit transferred to your Stripe account.',
+                              );
+                            } else if (result.wasRefunded) {
+                              FlashSnackBar.showSuccess(
+                                this.context,
+                                'Appointment cancelled and \$${_appointment.depositPaid} refunded to ${_appointment.clientName}.',
+                              );
+                            } else {
+                              FlashSnackBar.showError(
+                                this.context,
+                                'Appointment with ${_appointment.clientName} cancelled.',
+                              );
+                            }
+                            if (Navigator.canPop(this.context)) {
+                              Navigator.pop(this.context, true);
+                            }
+                          },
+                    text: isSubmitting
+                        ? (isNoShow ? 'Recording No-Show...' : 'Processing Refund...')
+                        : (isNoShow ? 'Confirm No-Show' : 'Confirm Cancellation & Refund'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 20),
-              AppButtons.destructiveCTA(
-                key: const Key('confirm_cancel_appointment_button'),
-                onPressed: () {
-                  ArtistDashboardRepository.cancelAppointment(
-                    _appointment.id,
-                    reason: 'Artist schedule adjustment',
-                  );
-                  Navigator.pop(sheetContext);
-                  FlashSnackBar.showError(
-                    context,
-                    'Appointment with ${_appointment.clientName} cancelled.',
-                  );
-                  if (Navigator.canPop(context)) {
-                    Navigator.pop(context, true);
-                  }
-                },
-                text: 'Confirm Cancellation',
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -683,9 +907,35 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                     isBold: true,
                     valueColor: const Color(0xFFEEC200),
                   ),
+                  if (_appointment.depositPaid > 0) ...[
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Divider(color: Color(0xFF2C2F30), height: 1),
+                    ),
+                    _buildPaymentRow(
+                      'Escrow Status',
+                      _appointment.isEscrowReleased
+                          ? 'Released to Stripe'
+                          : 'Held in Escrow',
+                      valueColor: _appointment.isEscrowReleased
+                          ? const Color(0xFF22C55E)
+                          : const Color(0xFFEEC200),
+                    ),
+                  ],
                 ],
               ),
             ),
+            if (_appointment.depositPaid > 0 && !_appointment.isEscrowReleased) ...[
+              const SizedBox(height: 16),
+              AppButtons.primaryCTA(
+                key: const Key('artist_checkin_release_escrow_button'),
+                onPressed: _openEscrowCheckInSheet,
+                icon: Icons.verified_user_outlined,
+                text: 'Check In & Release Deposit',
+                backgroundColor: const Color(0xFFEEC200),
+                foregroundColor: const Color(0xFF121414),
+              ),
+            ],
             const SizedBox(height: 28),
 
             // Secondary Action Buttons
@@ -712,19 +962,39 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Center(
-              child: TextButton(
-                key: const Key('cancel_appointment_button'),
-                onPressed: _openCancelConfirmationSheet,
-                child: Text(
-                  'Cancel Appointment',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFFEF4444),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TextButton(
+                  key: const Key('cancel_appointment_button'),
+                  onPressed: () => _openCancelConfirmationSheet(isNoShow: false),
+                  child: Text(
+                    'Cancel Appointment',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: const Color(0xFFEF4444),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
                   ),
                 ),
-              ),
+                if (_appointment.depositPaid > 0 &&
+                    !_appointment.isEscrowReleased) ...[
+                  const SizedBox(width: 12),
+                  TextButton(
+                    key: const Key('mark_no_show_button'),
+                    onPressed: () =>
+                        _openCancelConfirmationSheet(isNoShow: true),
+                    child: Text(
+                      'Mark No-Show',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: const Color(0xFFF59E0B),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
         ),

@@ -6,6 +6,7 @@ import '../../../../repositories/artist_dashboard_repository.dart';
 import '../../../../screens/booking/touch_up_booking_screen.dart';
 import '../../../../services/booking_sync_service.dart';
 import '../../../../services/scheduling/touch_up_eligibility.dart';
+import '../../../../services/stripe_service.dart';
 import '../../../../services/touch_up_service.dart';
 import '../../../../theme/app_buttons.dart';
 import '../../../../theme/app_radius.dart';
@@ -26,6 +27,7 @@ class AppointmentDetailModal extends StatefulWidget {
   final List<ClientAppointment>? allAppointmentsOverride;
   final DateTime? nowOverride;
   final TouchUpService? touchUpService;
+  final StripeService? stripeService;
 
   const AppointmentDetailModal({
     super.key,
@@ -34,6 +36,7 @@ class AppointmentDetailModal extends StatefulWidget {
     this.allAppointmentsOverride,
     this.nowOverride,
     this.touchUpService,
+    this.stripeService,
   });
 
   static Future<void> show(
@@ -43,6 +46,7 @@ class AppointmentDetailModal extends StatefulWidget {
     List<ClientAppointment>? allAppointmentsOverride,
     DateTime? nowOverride,
     TouchUpService? touchUpService,
+    StripeService? stripeService,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -54,6 +58,7 @@ class AppointmentDetailModal extends StatefulWidget {
         allAppointmentsOverride: allAppointmentsOverride,
         nowOverride: nowOverride,
         touchUpService: touchUpService,
+        stripeService: stripeService,
       ),
     );
   }
@@ -64,12 +69,20 @@ class AppointmentDetailModal extends StatefulWidget {
 
 class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
   late ArtistBooksSchedule _artistSchedule;
+  late final StripeService _stripeService;
+  String? _checkInCode;
+  bool _isLoadingCheckIn = false;
+  bool _isReleasingEscrow = false;
+  bool _isCancelling = false;
+  late bool _escrowReleased;
 
   ClientAppointment get appointment => widget.appointment;
 
   @override
   void initState() {
     super.initState();
+    _stripeService = widget.stripeService ?? StripeService();
+    _escrowReleased = appointment.isEscrowReleased;
     _artistSchedule =
         widget.artistScheduleOverride ?? ArtistDashboardRepository.booksSchedule;
     if (widget.artistScheduleOverride == null &&
@@ -132,6 +145,293 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
         duration: const Duration(seconds: 2),
       );
     }
+  }
+
+  Future<void> _handleGenerateCheckInCode() async {
+    if (_isLoadingCheckIn) return;
+    setState(() => _isLoadingCheckIn = true);
+    final result = await _stripeService.generateCheckInCode(
+      bookingId: appointment.effectiveBookingId,
+      appointmentId: appointment.id,
+    );
+    if (!mounted) return;
+    if (result.alreadyReleased) {
+      setState(() {
+        _isLoadingCheckIn = false;
+        _escrowReleased = true;
+      });
+      return;
+    }
+    if (result.success && result.checkInCode.isNotEmpty) {
+      setState(() {
+        _isLoadingCheckIn = false;
+        _checkInCode = result.checkInCode;
+      });
+    } else {
+      setState(() => _isLoadingCheckIn = false);
+      FlashSnackBar.showError(
+        context,
+        result.errorMessage ?? 'Unable to generate check-in code right now.',
+      );
+    }
+  }
+
+  Future<void> _handleDirectClientRelease() async {
+    if (_isReleasingEscrow) return;
+    setState(() => _isReleasingEscrow = true);
+    final result = await _stripeService.releaseEscrowPayout(
+      bookingId: appointment.effectiveBookingId,
+      appointmentId: appointment.id,
+    );
+    if (!mounted) return;
+    setState(() => _isReleasingEscrow = false);
+    if (result.released) {
+      setState(() => _escrowReleased = true);
+      FlashSnackBar.showSuccess(
+        context,
+        'Checked in! Your \$${appointment.depositAmount} deposit has been released to ${appointment.artistName}.',
+      );
+    } else {
+      FlashSnackBar.showError(
+        context,
+        result.errorMessage ?? 'Unable to release deposit right now.',
+      );
+    }
+  }
+
+  Future<void> _handleClientCancelAppointment() async {
+    if (_isCancelling) return;
+    final hoursUntil = appointment.dateTime.difference(DateTime.now()).inHours;
+    final isLateCancel = hoursUntil < 48;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1A1C1E),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(
+          'Cancel Appointment?',
+          style: GoogleFonts.plusJakartaSans(
+            color: Colors.white,
+            fontSize: 17,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: Text(
+          appointment.depositAmount > 0
+              ? (isLateCancel
+                  ? 'Your session is less than 48 hours away. Per studio policy, cancelling now forfeits your \$${appointment.depositAmount} deposit to ${appointment.artistName}.'
+                  : 'Cancelling more than 48 hours before your session issues a full \$${appointment.depositAmount} refund back to your original payment method.')
+              : 'Are you sure you want to cancel your session with ${appointment.artistName}?',
+          style: GoogleFonts.plusJakartaSans(
+            color: const Color(0xFF919696),
+            fontSize: 13.5,
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(
+              'Keep Session',
+              style: GoogleFonts.plusJakartaSans(color: Colors.white70),
+            ),
+          ),
+          TextButton(
+            key: const Key('client_confirm_cancel_dialog_button'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(
+              isLateCancel && appointment.depositAmount > 0
+                  ? 'Cancel & Forfeit Deposit'
+                  : 'Confirm Cancel',
+              style: GoogleFonts.plusJakartaSans(
+                color: const Color(0xFFEF4444),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    setState(() => _isCancelling = true);
+    final result = await _stripeService.cancelBookingWithRefund(
+      bookingId: appointment.effectiveBookingId,
+      appointmentId: appointment.id,
+      reason: 'Cancelled by client',
+    );
+    if (!mounted) return;
+    setState(() => _isCancelling = false);
+
+    if (!result.cancelled) {
+      FlashSnackBar.showError(
+        context,
+        result.errorMessage ?? 'Unable to cancel appointment right now.',
+      );
+      return;
+    }
+
+    Navigator.pop(context);
+    if (result.wasRefunded) {
+      FlashSnackBar.showSuccess(
+        context,
+        'Appointment cancelled. Your \$${appointment.depositAmount} refund is on the way.',
+      );
+    } else if (result.wasForfeitedToArtist) {
+      FlashSnackBar.showInfo(
+        context,
+        'Appointment cancelled. Per studio policy, the deposit was released to ${appointment.artistName}.',
+      );
+    } else {
+      FlashSnackBar.showInfo(context, 'Appointment cancelled.');
+    }
+  }
+
+  Widget _buildEscrowCheckInSection(BuildContext context) {
+    if (appointment.depositAmount <= 0 ||
+        appointment.status == AppointmentStatus.cancelled ||
+        appointment.status == AppointmentStatus.pending) {
+      return const SizedBox.shrink();
+    }
+
+    if (_escrowReleased) {
+      return Container(
+        key: const Key('client_escrow_released_banner'),
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF13261B),
+          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+          border: Border.all(color: const Color(0xFF22C55E).withAlpha(110)),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.check_circle_outline_rounded,
+              color: Color(0xFF22C55E),
+              size: 18,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Deposit Released • Checked in with ${appointment.artistName}.',
+                style: GoogleFonts.plusJakartaSans(
+                  color: const Color(0xFFBBF7D0),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (appointment.status != AppointmentStatus.confirmed) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      key: const Key('client_escrow_checkin_section'),
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1F1C12),
+        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+        border: Border.all(color: AppTheme.goldBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.shield_outlined,
+                color: AppTheme.gold,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Studio Check-In & Escrow',
+                  style: GoogleFonts.plusJakartaSans(
+                    color: AppTheme.textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Your \$${appointment.depositAmount} deposit is safely held in escrow. When you arrive at the studio, share your check-in code with ${appointment.artistName}.',
+            style: GoogleFonts.plusJakartaSans(
+              color: AppTheme.navInactive,
+              fontSize: 12,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (_checkInCode != null) ...[
+            Container(
+              key: const Key('client_checkin_code_display'),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF121414),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.goldBorder),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    'YOUR 6-DIGIT CHECK-IN CODE',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: AppTheme.navInactive,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _checkInCode!,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: AppTheme.gold,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 8,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            AppButtons.secondaryCTA(
+              key: const Key('client_direct_release_escrow_button'),
+              onPressed: _isReleasingEscrow ? null : _handleDirectClientRelease,
+              text: _isReleasingEscrow
+                  ? 'Releasing Deposit...'
+                  : 'I\'m Here — Release Deposit Now',
+              borderColor: AppTheme.goldBorder,
+              foregroundColor: AppTheme.gold,
+            ),
+          ] else
+            AppButtons.primaryCTA(
+              key: const Key('client_show_checkin_code_button'),
+              onPressed: _isLoadingCheckIn ? null : _handleGenerateCheckInCode,
+              icon: Icons.qr_code_2_rounded,
+              text: _isLoadingCheckIn
+                  ? 'Generating Code...'
+                  : 'Show Check-In Code',
+              backgroundColor: AppTheme.gold,
+              foregroundColor: AppTheme.onyxBackground,
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _buildTouchUpSection(BuildContext context) {
@@ -554,6 +854,9 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
             ),
             const SizedBox(height: 16),
 
+            // Mutual Studio Check-In & Escrow Release Section
+            _buildEscrowCheckInSection(context),
+
             // Self-Booked Touch-Up Section (Completed Original Tattoos Only)
             if (appointment.status == AppointmentStatus.completed &&
                 !appointment.isTouchUp)
@@ -601,6 +904,25 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
                 ),
               ],
             ),
+            if (appointment.status == AppointmentStatus.confirmed &&
+                !_escrowReleased) ...[
+              const SizedBox(height: 10),
+              Center(
+                child: TextButton(
+                  key: const Key('client_cancel_appointment_button'),
+                  onPressed:
+                      _isCancelling ? null : _handleClientCancelAppointment,
+                  child: Text(
+                    _isCancelling ? 'Cancelling...' : 'Cancel Appointment',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: const Color(0xFFEF4444),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
