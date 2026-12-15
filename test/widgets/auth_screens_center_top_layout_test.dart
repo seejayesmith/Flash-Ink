@@ -68,23 +68,24 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final cardFinder = find.byType(AdaptiveGlassContainer);
-      expect(cardFinder, findsOneWidget);
+      expect(find.byType(AdaptiveGlassContainer), findsNothing);
+      final contentFinder = find.byKey(const Key('phone_verification_content'));
+      expect(contentFinder, findsOneWidget);
 
-      final cardTop = tester.getTopLeft(cardFinder).dy;
-      final cardRect = tester.getRect(cardFinder);
+      final contentTop = tester.getTopLeft(contentFinder).dy;
+      final contentRect = tester.getRect(contentFinder);
 
-      // Expected card top = 100 (topInset) + 24 (AppSpacing.headerTop) = 124.
-      expect(cardTop, equals(124.0));
+      // Expected content top = 100 (topInset) + 24 (AppSpacing.headerTop) = 124.
+      expect(contentTop, equals(124.0));
 
       // Horizontally centered with 20px margin
-      expect(cardRect.left, equals(AppSpacing.screenMargin));
-      expect(cardRect.right, equals(400.0 - AppSpacing.screenMargin));
+      expect(contentRect.left, equals(AppSpacing.screenMargin));
+      expect(contentRect.right, equals(400.0 - AppSpacing.screenMargin));
 
       final ctaFinder = find.text('Verify');
       expect(ctaFinder, findsOneWidget);
       final ctaTop = tester.getTopLeft(ctaFinder).dy;
-      expect(ctaTop - cardRect.bottom, greaterThan(50.0));
+      expect(ctaTop - contentRect.bottom, greaterThan(50.0));
     });
 
     testWidgets('EmailAuthScreen: Container is positioned center-top with 24px headerTop spacing', (tester) async {
@@ -108,15 +109,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final cardFinder = find.byType(AdaptiveGlassContainer);
-      expect(cardFinder, findsOneWidget);
+      expect(find.byType(AdaptiveGlassContainer), findsNothing);
+      final contentFinder = find.byKey(const Key('email_auth_content'));
+      expect(contentFinder, findsOneWidget);
 
-      final cardTop = tester.getTopLeft(cardFinder).dy;
-      final cardRect = tester.getRect(cardFinder);
+      final contentTop = tester.getTopLeft(contentFinder).dy;
+      final contentRect = tester.getRect(contentFinder);
 
-      expect(cardTop, equals(124.0));
-      expect(cardRect.left, equals(AppSpacing.screenMargin));
-      expect(cardRect.right, equals(400.0 - AppSpacing.screenMargin));
+      expect(contentTop, equals(124.0));
+      expect(contentRect.left, equals(AppSpacing.screenMargin));
+      expect(contentRect.right, equals(400.0 - AppSpacing.screenMargin));
 
       final ctaFinder = find.text('Send Sign-In Link');
       expect(ctaFinder, findsOneWidget);
@@ -143,15 +145,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final cardFinder = find.byType(AdaptiveGlassContainer);
-      expect(cardFinder, findsOneWidget);
+      expect(find.byType(AdaptiveGlassContainer), findsNothing);
+      final contentFinder = find.byKey(const Key('email_verification_content'));
+      expect(contentFinder, findsOneWidget);
 
-      final cardTop = tester.getTopLeft(cardFinder).dy;
-      final cardRect = tester.getRect(cardFinder);
+      final contentTop = tester.getTopLeft(contentFinder).dy;
+      final contentRect = tester.getRect(contentFinder);
 
-      expect(cardTop, equals(124.0));
-      expect(cardRect.left, equals(AppSpacing.screenMargin));
-      expect(cardRect.right, equals(400.0 - AppSpacing.screenMargin));
+      expect(contentTop, equals(124.0));
+      expect(contentRect.left, equals(AppSpacing.screenMargin));
+      expect(contentRect.right, equals(400.0 - AppSpacing.screenMargin));
 
       final ctaFinder = find.text("I've Verified My Email");
       expect(ctaFinder, findsOneWidget);

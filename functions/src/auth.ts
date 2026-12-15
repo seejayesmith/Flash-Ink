@@ -550,19 +550,34 @@ export const deleteUserAccount = onCall(async (request) => {
 export const GUEST_SESSION_TTL_DAYS = 30;
 export const GUEST_SESSION_TTL_MS =
   GUEST_SESSION_TTL_DAYS * 24 * 60 * 60 * 1000;
+export const GUEST_CLEANUP_PAGE_SIZE = 200;
+export const GUEST_CLEANUP_MAX_PAGES = 25;
+
+export interface AuthUserMetadataLike {
+  creationTime?: string | null;
+  lastSignInTime?: string | null;
+  lastRefreshTime?: string | null;
+}
+
+export interface AuthUserLookupResult {
+  providerData?: Array<{ providerId?: string }>;
+  metadata?: AuthUserMetadataLike;
+}
 
 export interface DeleteGuestSessionDeps {
   firestore: admin.firestore.Firestore;
+  getAuthUser: (uid: string) => Promise<AuthUserLookupResult>;
   deleteAuthUser: (uid: string) => Promise<void>;
-  cleanupStorage: (uid: string) => Promise<void>;
 }
 
 /**
- * Deletes an active anonymous guest session's Firebase Auth user, `/users/{uid}`
- * Firestore document, and any stray Storage objects.
+ * Deletes an active anonymous guest session's Firebase Auth user and `/users/{uid}`
+ * Firestore document.
  *
- * Strictly restricted to callers authenticated via the `'anonymous'` provider
- * whose `/users/{uid}` document is not marked as a permanent account.
+ * Defense-in-depth: verifies not only the caller's JWT `sign_in_provider` and
+ * `/users/{uid}.isAnonymous`, but also queries Firebase Auth (`getAuthUser`) on
+ * the server so a recently upgraded account whose client still holds a cached
+ * `'anonymous'` ID token can never be deleted (and is healed instead).
  */
 export const executeDeleteGuestSession = async (
   authContext: DeleteUserAccountAuthContext | undefined,
@@ -593,20 +608,61 @@ export const executeDeleteGuestSession = async (
     );
   }
 
+  let authUserMissing = false;
   try {
-    await deps.deleteAuthUser(uid);
+    const authRecord = await deps.getAuthUser(uid);
+    const providers = Array.isArray(authRecord?.providerData)
+      ? authRecord.providerData
+      : [];
+    if (providers.length > 0) {
+      if (existingSnap.exists) {
+        try {
+          await userRef.set(
+            {
+              isAnonymous: false,
+              expiresAt: admin.firestore.FieldValue.delete(),
+            },
+            { merge: true }
+          );
+        } catch {
+          // Best-effort doc heal before rejecting deletion.
+        }
+      }
+      throw new HttpsError(
+        'failed-precondition',
+        'This account has already been upgraded to a permanent profile.'
+      );
+    }
   } catch (err: unknown) {
+    if (err instanceof HttpsError) {
+      throw err;
+    }
     const errorCode =
       err && typeof err === 'object' && 'code' in err
         ? String((err as { code?: unknown }).code || '')
         : '';
-    if (errorCode !== 'auth/user-not-found') {
+    if (errorCode === 'auth/user-not-found') {
+      authUserMissing = true;
+    } else {
       throw err;
     }
   }
 
+  if (!authUserMissing) {
+    try {
+      await deps.deleteAuthUser(uid);
+    } catch (err: unknown) {
+      const errorCode =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (errorCode !== 'auth/user-not-found') {
+        throw err;
+      }
+    }
+  }
+
   await userRef.delete();
-  await deps.cleanupStorage(uid);
 
   return { deleted: true, uid };
 };
@@ -620,8 +676,8 @@ export const executeDeleteGuestSession = async (
 export const deleteGuestSession = onCall(async (request) => {
   return executeDeleteGuestSession(request.auth, {
     firestore: db,
+    getAuthUser: (uid) => admin.auth().getUser(uid),
     deleteAuthUser: (uid) => admin.auth().deleteUser(uid),
-    cleanupStorage: cleanupUserStorageFiles,
   });
 });
 
@@ -647,17 +703,25 @@ const parseTimestampToMillis = (raw: unknown): number | null => {
   return null;
 };
 
-export interface AuthUserLookupResult {
-  providerData?: Array<{ providerId?: string }>;
-}
+const resolveAuthLastActivityMs = (
+  metadata?: AuthUserMetadataLike
+): number | null => {
+  if (!metadata) return null;
+  return (
+    parseTimestampToMillis(metadata.lastRefreshTime) ??
+    parseTimestampToMillis(metadata.lastSignInTime) ??
+    parseTimestampToMillis(metadata.creationTime)
+  );
+};
 
 export interface CleanupStaleGuestSessionsDeps {
   firestore: admin.firestore.Firestore;
   getAuthUser: (uid: string) => Promise<AuthUserLookupResult>;
   deleteAuthUser: (uid: string) => Promise<void>;
-  cleanupStorage: (uid: string) => Promise<void>;
   nowMs?: () => number;
   ttlMs?: number;
+  pageSize?: number;
+  maxPages?: number;
   logger?: Pick<Console, 'warn'>;
 }
 
@@ -666,16 +730,22 @@ export interface CleanupStaleGuestSessionsSummary {
   deleted: number;
   healedPermanent: number;
   skippedActive: number;
+  pagesProcessed: number;
   errors: number;
 }
 
 /**
- * Scans `/users` documents marked `isAnonymous == true` and erases sessions
- * that are expired (`expiresAt <= now`) or older than 30 days.
+ * Scans `/users` documents marked `isAnonymous == true` in bounded pages and
+ * erases sessions that have been inactive for 30+ days (or past `expiresAt`
+ * with no recent Firebase Auth token refresh).
  *
- * Safety check: verifies Firebase Auth before deleting. If the UID was
- * upgraded to a permanent provider (email/Google/Apple/phone), heals the doc
- * (`isAnonymous: false`, removes `expiresAt`) instead of deleting it.
+ * Safety & edge cases:
+ * - Verifies Firebase Auth before deleting. If `providerData` is non-empty
+ *   (upgraded to email/Google/Apple/phone), heals the doc instead of deleting.
+ * - Respects sliding inactivity: if Firebase Auth `metadata` shows token/sign-in
+ *   activity within the last 30 days, preserves the guest session.
+ * - Handles legacy guest docs that lack `expiresAt`, `updatedAt`, and `createdAt`
+ *   by falling back to Firebase Auth metadata (or deleting if orphaned).
  */
 export const executeCleanupStaleGuestSessions = async (
   deps: CleanupStaleGuestSessionsDeps
@@ -683,115 +753,144 @@ export const executeCleanupStaleGuestSessions = async (
   const nowMs = (deps.nowMs ?? (() => Date.now()))();
   const ttlMs = deps.ttlMs ?? GUEST_SESSION_TTL_MS;
   const cutoffMs = nowMs - ttlMs;
+  const pageSize = Math.max(1, deps.pageSize ?? GUEST_CLEANUP_PAGE_SIZE);
+  const maxPages = Math.max(1, deps.maxPages ?? GUEST_CLEANUP_MAX_PAGES);
   const logger = deps.logger ?? console;
 
-  const snap = await deps.firestore
-    .collection('users')
-    .where('isAnonymous', '==', true)
-    .get();
-
   const summary: CleanupStaleGuestSessionsSummary = {
-    scanned: snap.docs.length,
+    scanned: 0,
     deleted: 0,
     healedPermanent: 0,
     skippedActive: 0,
+    pagesProcessed: 0,
     errors: 0,
   };
 
-  if (snap.docs.length === 0) {
-    return summary;
-  }
-
   const refsToDelete: admin.firestore.DocumentReference[] = [];
-  const deletedUids: string[] = [];
+  let cursorDoc: admin.firestore.QueryDocumentSnapshot | null = null;
 
-  for (const doc of snap.docs) {
-    const data = (doc.data() || {}) as Record<string, unknown>;
-    const expiresAtMs = parseTimestampToMillis(data.expiresAt);
-    const lastActivityMs =
-      parseTimestampToMillis(data.updatedAt) ??
-      parseTimestampToMillis(data.createdAt);
+  for (let page = 0; page < maxPages; page++) {
+    let query: admin.firestore.Query = deps.firestore
+      .collection('users')
+      .where('isAnonymous', '==', true)
+      .orderBy(admin.firestore.FieldPath.documentId())
+      .limit(pageSize);
 
-    const isExpired =
-      expiresAtMs !== null
-        ? expiresAtMs <= nowMs
-        : lastActivityMs !== null && lastActivityMs <= cutoffMs;
-
-    if (!isExpired) {
-      summary.skippedActive += 1;
-      continue;
+    if (cursorDoc !== null) {
+      query = query.startAfter(cursorDoc);
     }
 
-    const uid = doc.id;
-    let authUserMissing = false;
-    let isUpgradedPermanent = false;
+    const snap = await query.get();
+    if (snap.docs.length === 0) {
+      break;
+    }
 
-    try {
-      const authRecord = await deps.getAuthUser(uid);
-      const providers = Array.isArray(authRecord?.providerData)
-        ? authRecord.providerData
-        : [];
-      if (providers.length > 0) {
-        isUpgradedPermanent = true;
-      }
-    } catch (err: unknown) {
-      const errorCode =
-        err && typeof err === 'object' && 'code' in err
-          ? String((err as { code?: unknown }).code || '')
-          : '';
-      if (errorCode === 'auth/user-not-found') {
-        authUserMissing = true;
-      } else {
-        summary.errors += 1;
-        logger.warn(
-          `[cleanupStaleGuestSessions] Auth lookup failed for ${uid}:`,
-          err
-        );
+    summary.pagesProcessed += 1;
+    summary.scanned += snap.docs.length;
+    cursorDoc = snap.docs[snap.docs.length - 1];
+
+    for (const doc of snap.docs) {
+      const data = (doc.data() || {}) as Record<string, unknown>;
+      const expiresAtMs = parseTimestampToMillis(data.expiresAt);
+      const docActivityMs =
+        parseTimestampToMillis(data.updatedAt) ??
+        parseTimestampToMillis(data.createdAt);
+
+      const hasDocTimestamps = expiresAtMs !== null || docActivityMs !== null;
+      const isDocExpired =
+        expiresAtMs !== null
+          ? expiresAtMs <= nowMs
+          : docActivityMs !== null && docActivityMs <= cutoffMs;
+
+      if (hasDocTimestamps && !isDocExpired) {
+        summary.skippedActive += 1;
         continue;
       }
-    }
 
-    if (isUpgradedPermanent) {
-      try {
-        await doc.ref.set(
-          {
-            isAnonymous: false,
-            expiresAt: admin.firestore.FieldValue.delete(),
-          },
-          { merge: true }
-        );
-        summary.healedPermanent += 1;
-      } catch (err) {
-        summary.errors += 1;
-        logger.warn(
-          `[cleanupStaleGuestSessions] Failed to heal upgraded user ${uid}:`,
-          err
-        );
-      }
-      continue;
-    }
+      const uid = doc.id;
+      let authUserMissing = false;
+      let isUpgradedPermanent = false;
+      let authActivityMs: number | null = null;
 
-    if (!authUserMissing) {
       try {
-        await deps.deleteAuthUser(uid);
+        const authRecord = await deps.getAuthUser(uid);
+        const providers = Array.isArray(authRecord?.providerData)
+          ? authRecord.providerData
+          : [];
+        if (providers.length > 0) {
+          isUpgradedPermanent = true;
+        }
+        authActivityMs = resolveAuthLastActivityMs(authRecord?.metadata);
       } catch (err: unknown) {
         const errorCode =
           err && typeof err === 'object' && 'code' in err
             ? String((err as { code?: unknown }).code || '')
             : '';
-        if (errorCode !== 'auth/user-not-found') {
+        if (errorCode === 'auth/user-not-found') {
+          authUserMissing = true;
+        } else {
           summary.errors += 1;
           logger.warn(
-            `[cleanupStaleGuestSessions] Failed to delete Auth user ${uid}:`,
+            `[cleanupStaleGuestSessions] Auth lookup failed for ${uid}:`,
             err
           );
           continue;
         }
       }
+
+      if (isUpgradedPermanent) {
+        try {
+          await doc.ref.set(
+            {
+              isAnonymous: false,
+              expiresAt: admin.firestore.FieldValue.delete(),
+            },
+            { merge: true }
+          );
+          summary.healedPermanent += 1;
+        } catch (err) {
+          summary.errors += 1;
+          logger.warn(
+            `[cleanupStaleGuestSessions] Failed to heal upgraded user ${uid}:`,
+            err
+          );
+        }
+        continue;
+      }
+
+      // Sliding inactivity check: if Auth shows sign-in or token refresh within
+      // the 30-day window, keep the active guest session alive (also covers
+      // legacy guest docs that had no Firestore timestamps).
+      if (!authUserMissing && authActivityMs !== null && authActivityMs > cutoffMs) {
+        summary.skippedActive += 1;
+        continue;
+      }
+
+      if (!authUserMissing) {
+        try {
+          await deps.deleteAuthUser(uid);
+        } catch (err: unknown) {
+          const errorCode =
+            err && typeof err === 'object' && 'code' in err
+              ? String((err as { code?: unknown }).code || '')
+              : '';
+          if (errorCode !== 'auth/user-not-found') {
+            summary.errors += 1;
+            logger.warn(
+              `[cleanupStaleGuestSessions] Failed to delete Auth user ${uid}:`,
+              err
+            );
+            continue;
+          }
+        }
+      }
+
+      refsToDelete.push(doc.ref);
     }
 
-    refsToDelete.push(doc.ref);
-    deletedUids.push(uid);
+    if (snap.docs.length < pageSize) {
+      break;
+    }
   }
 
   const chunkSize = 450;
@@ -803,20 +902,15 @@ export const executeCleanupStaleGuestSessions = async (
     await batch.commit();
   }
 
-  for (const uid of deletedUids) {
-    await deps.cleanupStorage(uid);
-  }
-
-  summary.deleted = deletedUids.length;
+  summary.deleted = refsToDelete.length;
   return summary;
 };
 
 /**
  * Scheduled Cloud Function: Daily Stale Guest Session Cleanup
  *
- * Runs every 24 hours to sweep abandoned anonymous guest profiles older than
- * 30 days (or past their `expiresAt` timestamp) from Firebase Auth, Firestore,
- * and Storage.
+ * Runs every 24 hours to sweep abandoned anonymous guest profiles inactive for
+ * 30+ days from Firebase Auth and Firestore.
  */
 export const cleanupStaleGuestSessions = onSchedule(
   'every 24 hours',
@@ -825,7 +919,6 @@ export const cleanupStaleGuestSessions = onSchedule(
       firestore: db,
       getAuthUser: (uid) => admin.auth().getUser(uid),
       deleteAuthUser: (uid) => admin.auth().deleteUser(uid),
-      cleanupStorage: cleanupUserStorageFiles,
     });
   }
 );

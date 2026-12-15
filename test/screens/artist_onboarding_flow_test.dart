@@ -146,17 +146,18 @@ void main() {
       // Verify unified input, primary CTA, and social auth buttons are present
       expect(find.byKey(const Key('unified_auth_input_field')), findsOneWidget);
       expect(find.byKey(const Key('unified_auth_continue_button')), findsOneWidget);
-      expect(find.byType(CircularGoogleSignInButton), findsOneWidget);
-      expect(find.byType(CircularAppleSignInButton), findsOneWidget);
+      expect(find.byType(GoogleSignInButton), findsOneWidget);
+      expect(find.byType(AppleSignInButton), findsOneWidget);
       expect(find.byKey(const Key('google_sign_in_button')), findsOneWidget);
       expect(find.byKey(const Key('apple_sign_in_button')), findsOneWidget);
+      expect(find.text('OR CONTINUE WITH'), findsNothing);
 
-      // Verify unified brand tagline copy
+      // Verify brand tagline subtext has been removed for a cleaner login screen
       expect(
         find.text(
           'Where artists keep every dime they earn—\nand clients discover and follow their next favorite.',
         ),
-        findsOneWidget,
+        findsNothing,
       );
 
       // Verify Guest Mode is NOT present for artist
@@ -181,7 +182,7 @@ void main() {
       );
       expect(find.text('Continue'), findsOneWidget);
       expect(find.byType(TattooBackgroundWrapper), findsOneWidget);
-      expect(find.byType(AdaptiveGlassContainer), findsWidgets);
+      expect(find.byType(AdaptiveGlassContainer), findsNothing);
     });
 
     testWidgets('ArtistInfoScreen displays placeholder copy @Username', (tester) async {

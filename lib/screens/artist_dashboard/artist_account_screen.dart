@@ -26,7 +26,6 @@ import 'artist_edit_profile_screen.dart';
 import 'artist_account_settings_screen.dart';
 import 'artist_manage_policies_screen.dart';
 import 'artist_booking_confirmation_message_screen.dart';
-import '../location_settings_screen.dart';
 import '../app_info_screen.dart';
 import '../main_feed_screen.dart';
 import '../splash_screen.dart';
@@ -1114,26 +1113,10 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
             const SizedBox(height: 10),
             _buildSettingsContainer([
               _buildSettingsTile(
-                key: const Key('artist_location_permissions_tile'),
-                icon: Icons.location_on_outlined,
-                title: 'Location Permissions',
-                subtitle: 'Manage app location access & device permissions',
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const LocationSettingsScreen(),
-                    ),
-                  );
-                },
-              ),
-              const Divider(color: AppTheme.darkBorder, height: 1),
-              _buildSettingsTile(
                 key: const Key('artist_account_settings_tile'),
                 icon: Icons.shield_outlined,
                 title: 'Account Settings',
-                subtitle: 'Manage security credentials, email, and delete account',
+                subtitle: 'Manage security credentials, email, location permissions, and delete account',
                 trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
                 onTap: _showAccountSettingsModal,
               ),
@@ -1166,6 +1149,7 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
   }
 
   Widget _buildProfileHeroCard() {
+    final bool hasPhoto = _photoUrl != null && _photoUrl!.trim().isNotEmpty;
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Column(
@@ -1208,7 +1192,7 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
                                         ),
                                       ),
                                     )
-                                  : (_photoUrl != null && _photoUrl!.isNotEmpty)
+                                  : hasPhoto
                                       ? FlashImage(
                                           urlOrPath: _photoUrl!,
                                           width: 76,
@@ -1259,8 +1243,10 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
                                 border: Border.all(
                                     color: AppTheme.onyxBackground, width: 2),
                               ),
-                              child: const Icon(
-                                Icons.camera_alt_outlined,
+                              child: Icon(
+                                hasPhoto
+                                    ? Icons.edit_outlined
+                                    : Icons.camera_alt_outlined,
                                 size: 13,
                                 color: AppTheme.onyxBackground,
                               ),

@@ -11,7 +11,6 @@ import '../services/auth/dev_mock_user.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_theme.dart';
-import '../widgets/adaptive_glass_container.dart';
 import '../widgets/app_underlined_field.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../widgets/flash_snack_bar.dart';
@@ -422,13 +421,10 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: AdaptiveGlassContainer(
-          useGradient: false,
-          borderRadius: 20.0,
-          padding: const EdgeInsets.all(AppSpacing.spaceLg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+            child: Column(
+              key: const Key('phone_verification_content'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               Container(
                 padding: const EdgeInsets.all(AppSpacing.spaceSm),
                 decoration: BoxDecoration(
@@ -528,7 +524,6 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
         ),
       ),
     ),
-  ),
-);
+  );
 }
 }

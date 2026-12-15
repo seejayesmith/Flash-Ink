@@ -911,45 +911,67 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
         borderRadius: BorderRadius.circular(AppRadius.radiusFull),
         border: Border.all(color: const Color(0xFF282C2C)),
       ),
-      child: TextField(
-        key: const Key('history_search_field'),
-        controller: _searchController,
-        onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-        style: GoogleFonts.plusJakartaSans(
-          color: Colors.white,
-          fontSize: 14,
-        ),
-        decoration: InputDecoration(
-          hintText: 'Search client, service, or date...',
-          hintStyle: GoogleFonts.plusJakartaSans(
-            color: const Color(0xFF8C9191),
-            fontSize: 14,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(left: 14, right: 10),
+            child: Icon(Icons.search, color: Color(0xFF8C9191), size: 20),
           ),
-          prefixIcon: const Icon(Icons.search, color: Color(0xFF8C9191), size: 20),
-          suffixIcon: _searchQuery.isNotEmpty
-              ? IconButton(
-                  key: const Key('history_search_clear_button'),
-                  tooltip: 'Clear search',
-                  icon: const Icon(Icons.clear, color: Color(0xFF8C9191), size: 18),
-                  onPressed: () {
-                    setState(() {
-                      _searchController.clear();
-                      _searchQuery = '';
-                    });
-                  },
-                )
-              : null,
-          filled: false,
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        ),
-        onChanged: (val) {
-          setState(() {
-            _searchQuery = val.trim();
-          });
-        },
+          Expanded(
+            child: TextField(
+              key: const Key('history_search_field'),
+              controller: _searchController,
+              textAlignVertical: TextAlignVertical.center,
+              onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+              style: GoogleFonts.plusJakartaSans(
+                color: Colors.white,
+                fontSize: 14,
+                height: 1.2,
+              ).copyWith(
+                leadingDistribution: TextLeadingDistribution.even,
+              ),
+              decoration: InputDecoration(
+                isCollapsed: true,
+                hintText: 'Search client, service, or date...',
+                hintStyle: GoogleFonts.plusJakartaSans(
+                  color: const Color(0xFF8C9191),
+                  fontSize: 14,
+                  height: 1.2,
+                ).copyWith(
+                  leadingDistribution: TextLeadingDistribution.even,
+                ),
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: EdgeInsets.only(
+                  bottom: 5,
+                  right: _searchQuery.isNotEmpty ? 0 : 14,
+                ),
+              ),
+              onChanged: (val) {
+                setState(() {
+                  _searchQuery = val.trim();
+                });
+              },
+            ),
+          ),
+          if (_searchQuery.isNotEmpty)
+            IconButton(
+              key: const Key('history_search_clear_button'),
+              tooltip: 'Clear search',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              icon: const Icon(Icons.clear, color: Color(0xFF8C9191), size: 18),
+              onPressed: () {
+                setState(() {
+                  _searchController.clear();
+                  _searchQuery = '';
+                });
+              },
+            ),
+        ],
       ),
     );
   }

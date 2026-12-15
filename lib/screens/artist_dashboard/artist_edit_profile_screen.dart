@@ -6,7 +6,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../providers/app_providers.dart';
 import '../../services/username_service.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/adaptive_glass_container.dart';
 import '../../widgets/app_underlined_field.dart';
 import '../../widgets/flash_glass_app_bar.dart';
 import '../../widgets/pinned_bottom_action_scaffold.dart';
@@ -193,54 +192,49 @@ class _ArtistEditProfileScreenState extends State<ArtistEditProfileScreen> {
       ctaText: 'Save Changes',
       onCtaPressed: _handleSave,
       isCtaLoading: _isSaving,
-      child: AdaptiveGlassContainer(
-        useGradient: false,
-        borderRadius: 20.0,
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const AppFieldLabel('Username / Handle'),
-            TextField(
-              key: const Key('edit_profile_username_field'),
-              controller: _usernameController,
-              inputFormatters: const [StripLeadingAtFormatter()],
-              onChanged: (val) {
-                if (_usernameError != null && val.trim().isNotEmpty) {
-                  setState(() => _usernameError = null);
-                }
-              },
-              style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 15),
-              decoration: AppInputDecoration.underlined(
-                prefixText: '@',
-                prefixStyle: GoogleFonts.plusJakartaSans(color: AppTheme.gold),
-                hintText: 'yourhandle',
-                errorText: _usernameError,
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const AppFieldLabel('Username / Handle'),
+          TextField(
+            key: const Key('edit_profile_username_field'),
+            controller: _usernameController,
+            inputFormatters: const [StripLeadingAtFormatter()],
+            onChanged: (val) {
+              if (_usernameError != null && val.trim().isNotEmpty) {
+                setState(() => _usernameError = null);
+              }
+            },
+            style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 15),
+            decoration: AppInputDecoration.underlined(
+              prefixText: '@',
+              prefixStyle: GoogleFonts.plusJakartaSans(color: AppTheme.gold),
+              hintText: 'yourhandle',
+              errorText: _usernameError,
             ),
-            const SizedBox(height: 18),
-            const AppFieldLabel('Bio'),
-            TextField(
-              key: const Key('edit_profile_bio_field'),
-              controller: _bioController,
-              maxLines: 4,
-              style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 14),
-              decoration: AppInputDecoration.underlined(
-                hintText: 'Tell clients about your style and experience...',
-              ),
+          ),
+          const SizedBox(height: 18),
+          const AppFieldLabel('Bio'),
+          TextField(
+            key: const Key('edit_profile_bio_field'),
+            controller: _bioController,
+            maxLines: 4,
+            style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 14),
+            decoration: AppInputDecoration.underlined(
+              hintText: 'Tell clients about your style and experience...',
             ),
-            const SizedBox(height: 18),
-            const AppFieldLabel('Studio & Location'),
-            TextField(
-              key: const Key('edit_profile_location_field'),
-              controller: _locationController,
-              style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 15),
-              decoration: AppInputDecoration.underlined(
-                hintText: 'OddMaree Studio • Portland, OR',
-              ),
+          ),
+          const SizedBox(height: 18),
+          const AppFieldLabel('Studio & Location'),
+          TextField(
+            key: const Key('edit_profile_location_field'),
+            controller: _locationController,
+            style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 15),
+            decoration: AppInputDecoration.underlined(
+              hintText: 'OddMaree Studio • Portland, OR',
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

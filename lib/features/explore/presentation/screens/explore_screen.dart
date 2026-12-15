@@ -5,7 +5,6 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../../../core/utils/distance_calculator.dart';
 import '../../../../models/artist.dart';
 import '../../../../providers/app_providers.dart';
-import '../../../../screens/location_settings_screen.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/google_places_service.dart';
 import '../../../../services/location_service.dart';
@@ -501,52 +500,28 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
   Widget _buildHeader(BuildContext context, String headerLocation) {
     return FlashTabHeader(
       title: 'Explore',
+      titleCrossAxisAlignment: CrossAxisAlignment.baseline,
       titleAccessory: Semantics(
-        button: true,
-        label: 'Change location, currently $headerLocation',
-        child: GestureDetector(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const LocationSettingsScreen(),
-              ),
-            );
-          },
-          behavior: HitTestBehavior.opaque,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            child: Center(
-              widthFactor: 1.0,
-              heightFactor: 1.0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppTheme.onyxContainer,
-                  borderRadius: BorderRadius.circular(AppRadius.radiusFull),
-                  border: Border.all(color: AppTheme.darkBorder),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.location_on, color: AppTheme.gold, size: 12),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        headerLocation,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.textPrimary,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
+        label: 'Current location: $headerLocation',
+        child: Text.rich(
+          TextSpan(
+            children: [
+              const WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Padding(
+                  padding: EdgeInsets.only(right: 4),
+                  child: Icon(Icons.location_on, color: AppTheme.gold, size: 12),
                 ),
               ),
-            ),
+              TextSpan(text: headerLocation),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.plusJakartaSans(
+            color: AppTheme.textPrimary,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -607,62 +582,78 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
                 borderRadius: BorderRadius.circular(AppRadius.radiusFull),
                 border: Border.all(color: AppTheme.cardBorder, width: 1.2),
               ),
-              child: TextField(
-                controller: _searchController,
-                textAlignVertical: TextAlignVertical.center,
-                textInputAction: TextInputAction.search,
-                onChanged: (val) {
-                  setState(() {
-                    _searchQuery = val;
-                  });
-                },
-                onSubmitted: (val) {
-                  final query = val.trim();
-                  if (query.isNotEmpty) {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => StudioMapScreen(
-                          initialSearchQuery: query,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(left: 14, right: 10),
+                    child: Icon(Icons.search, color: AppTheme.navInactive, size: 20),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchController,
+                      textAlignVertical: TextAlignVertical.center,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (val) {
+                        setState(() {
+                          _searchQuery = val;
+                        });
+                      },
+                      onSubmitted: (val) {
+                        final query = val.trim();
+                        if (query.isNotEmpty) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => StudioMapScreen(
+                                initialSearchQuery: query,
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppTheme.textPrimary,
+                        fontSize: 14,
+                        height: 1.2,
+                      ).copyWith(
+                        leadingDistribution: TextLeadingDistribution.even,
+                      ),
+                      decoration: InputDecoration(
+                        isCollapsed: true,
+                        hintText: 'Search artists, styles, studios...',
+                        hintStyle: GoogleFonts.plusJakartaSans(
+                          color: AppTheme.navInactive,
+                          fontSize: 14,
+                          height: 1.2,
+                        ).copyWith(
+                          leadingDistribution: TextLeadingDistribution.even,
+                        ),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                        contentPadding: EdgeInsets.only(
+                          bottom: 5,
+                          right: _searchController.text.isNotEmpty ? 0 : 14,
                         ),
                       ),
-                    );
-                  }
-                },
-                style: GoogleFonts.plusJakartaSans(
-                  color: AppTheme.textPrimary,
-                  fontSize: 14,
-                ),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: 'Search artists, styles, studios...',
-                  hintStyle: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.navInactive,
-                    fontSize: 13,
+                    ),
                   ),
-                  prefixIcon: const Icon(Icons.search, color: AppTheme.gold, size: 20),
-                  prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  suffixIcon: _searchController.text.isNotEmpty
-                      ? IconButton(
-                          tooltip: 'Clear search',
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                          icon: const Icon(Icons.close, color: AppTheme.navInactive, size: 18),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() {
-                              _searchQuery = '';
-                            });
-                          },
-                        )
-                      : null,
-                  suffixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  disabledBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
-                ),
+                  if (_searchController.text.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Clear search',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
+                      icon: const Icon(Icons.close, color: AppTheme.navInactive, size: 18),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {
+                          _searchQuery = '';
+                        });
+                      },
+                    ),
+                ],
               ),
             ),
           ),

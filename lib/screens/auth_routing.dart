@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/onboarding/shared/age_denied_screen.dart';
 import '../features/onboarding/shared/age_verification_screen.dart';
 import '../providers/app_providers.dart';
+import '../services/age_verification_service.dart';
 import '../services/auth_service.dart';
 import 'email_verification_screen.dart';
 import 'artist_dashboard/artist_dashboard_screen.dart';
@@ -23,6 +25,7 @@ class AuthRouting {
       String? defaultRole, 
       AuthService? authService,
       FirebaseFirestore? firestore,
+      FirebaseFunctions? functions,
       bool bypassEmailVerification = false,
       bool skipAgeGate = false,
     }
@@ -75,17 +78,24 @@ class AuthRouting {
     }
 
     FirebaseFirestore? providerFirestore;
+    FirebaseFunctions? providerFunctions;
     try {
-      providerFirestore = ProviderScope.containerOf(
+      final container = ProviderScope.containerOf(
         context,
         listen: false,
-      ).read(firebaseFirestoreProvider);
+      );
+      providerFirestore = container.read(firebaseFirestoreProvider);
+      providerFunctions = container.read(firebaseFunctionsProvider);
     } catch (_) {}
 
     final effectiveAuth = authService ?? AuthService();
     final verifiedRole = await effectiveAuth.getVerifiedRole(
       user: user,
       forceRefresh: true,
+    );
+    final tokenClaims = await AgeVerificationService.readTokenClaims(
+      user,
+      forceRefresh: false,
     );
 
     FirebaseFirestore? resolvedFirestore = firestore ?? providerFirestore;
@@ -102,16 +112,17 @@ class AuthRouting {
         ? const Duration(seconds: 6)
         : const Duration(milliseconds: 120);
 
-    Map<String, dynamic>? data;
-    if (resolvedFirestore != null) {
-      final userDocRef = resolvedFirestore.collection('users').doc(user.uid);
-      try {
-        final userDoc = await userDocRef.get().timeout(timeoutDuration);
-        data = userDoc.data();
-      } catch (_) {
-        data = null;
-      }
+    final ageGate = await AgeVerificationService.evaluateUserAgeGate(
+      user: user,
+      firestore: resolvedFirestore,
+      preloadedClaims: tokenClaims,
+      forceRefreshToken: true,
+      timeout: timeoutDuration,
+    );
 
+    Map<String, dynamic>? data = ageGate.userData;
+    if (resolvedFirestore != null && !ageGate.userDocFetchFailed) {
+      final userDocRef = resolvedFirestore.collection('users').doc(user.uid);
       final Map<String, dynamic> initialUpdates = {
         'uid': user.uid,
         if (data == null || data['role'] == null) 'role': 'client',
@@ -137,7 +148,7 @@ class AuthRouting {
 
     // 18+ Age Gate Enforcement (applies to all non-anonymous users: new Clients,
     // new Artists, and existing accounts that do not yet have a verified DOB).
-    if (data != null && data['ageBlocked'] == true) {
+    if (ageGate.isBlocked) {
       try {
         await effectiveAuth.signOut();
       } catch (_) {}
@@ -147,7 +158,7 @@ class AuthRouting {
         MaterialPageRoute(
           builder: (_) => AgeDeniedScreen(
             authService: authService,
-            initialEmail: email,
+            initialEmail: email ?? (data?['email'] as String?),
           ),
         ),
         (route) => false,
@@ -155,27 +166,22 @@ class AuthRouting {
       return;
     }
 
-    if (!skipAgeGate) {
-      final bool isAgeVerified = data != null &&
-          data['ageVerified'] == true &&
-          data['dateOfBirth'] is String &&
-          (data['dateOfBirth'] as String).trim().isNotEmpty;
-      if (!isAgeVerified) {
-        if (!context.mounted) return;
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            builder: (_) => AgeVerificationScreen(
-              user: user,
-              defaultRole: defaultRole,
-              authService: authService,
-              firestore: resolvedFirestore,
-            ),
+    if (!skipAgeGate && !ageGate.isVerified) {
+      if (!context.mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AgeVerificationScreen(
+            user: user,
+            defaultRole: defaultRole,
+            authService: authService,
+            firestore: resolvedFirestore,
+            functions: functions ?? providerFunctions,
           ),
-          (route) => false,
-        );
-        return;
-      }
+        ),
+        (route) => false,
+      );
+      return;
     }
 
     bool clientProfileCompleted = false;

@@ -4,10 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../screens/role_selection_screen.dart';
 import '../../../services/auth_service.dart';
 import '../../../theme/app_buttons.dart';
-import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_theme.dart';
-import '../../../widgets/adaptive_glass_container.dart';
 import '../../../widgets/fade_page_route.dart';
 import '../../../widgets/tattoo_background_wrapper.dart';
 import '../../auth/presentation/screens/support_escalation_screen.dart';
@@ -111,35 +109,27 @@ class AgeDeniedScreen extends StatelessWidget {
                           ),
                         ),
                         AppGaps.gapLg,
-                        AdaptiveGlassContainer(
-                          useGradient: false,
-                          borderRadius: AppRadius.radiusLg,
-                          blurSigma: 16,
-                          unselectedBorderColor: AppTheme.darkBorder,
-                          unselectedBorderWidth: 1.0,
-                          padding: AppPadding.card,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Why is this required?',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: AppTheme.textPrimary,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Why is this required?',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: AppTheme.textPrimary,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
                               ),
-                              AppGaps.gapXs,
-                              Text(
-                                'Tattoo bookings and studio services require legal adult eligibility and a valid 18+ government photo ID at every appointment.',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: const Color(0xFFB0B5B5),
-                                  fontSize: 14,
-                                  height: 1.45,
-                                ),
+                            ),
+                            AppGaps.gapXs,
+                            Text(
+                              'Tattoo bookings and studio services require legal adult eligibility and a valid 18+ government photo ID at every appointment.',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: const Color(0xFFB0B5B5),
+                                fontSize: 14,
+                                height: 1.45,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

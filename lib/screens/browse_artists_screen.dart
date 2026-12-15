@@ -15,6 +15,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/adaptive_glass_container.dart';
 import '../widgets/artist_card.dart';
+import '../widgets/card_expand_page_route.dart';
 import '../widgets/flash_image.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/flash_switch.dart';
@@ -301,11 +302,18 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
     );
   }
 
-  void _handleViewProfile(Artist artist) {
+  void _handleViewProfile(Artist artist, {Rect? sourceRect}) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => ArtistProfileScreen(artist: artist),
+      CardExpandPageRoute(
+        page: ArtistProfileScreen(artist: artist),
+        sourceRect: sourceRect,
+        sourceChild: ArtistCard(
+          artist: artist,
+          showOuterBorder: false,
+          onViewProfile: () {},
+          onToggleFavorite: () {},
+        ),
       ),
     );
   }
@@ -442,10 +450,21 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                             height: itemExtent,
                             child: Padding(
                               padding: const EdgeInsets.only(bottom: cardGap),
-                              child: ArtistCard(
-                                artist: artist,
-                                onViewProfile: () => _handleViewProfile(artist),
-                                onToggleFavorite: () => _toggleFavorite(artist),
+                              child: Builder(
+                                builder: (cardContext) {
+                                  return ArtistCard(
+                                    artist: artist,
+                                    onViewProfile: () => _handleViewProfile(
+                                      artist,
+                                      sourceRect:
+                                          CardExpandPageRoute.rectFromContext(
+                                        cardContext,
+                                      ),
+                                    ),
+                                    onToggleFavorite: () =>
+                                        _toggleFavorite(artist),
+                                  );
+                                },
                               ),
                             ),
                           );
@@ -570,48 +589,64 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
           borderRadius: BorderRadius.circular(AppRadius.radiusFull),
           border: Border.all(color: AppTheme.cardBorder, width: 1.2),
         ),
-        child: TextField(
-          controller: _searchController,
-          textAlignVertical: TextAlignVertical.center,
-          onChanged: (val) {
-            setState(() {
-              _searchQuery = val;
-            });
-          },
-          style: GoogleFonts.plusJakartaSans(
-            color: AppTheme.textPrimary,
-            fontSize: 14,
-          ),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: 'Search artists, studios, styles...',
-            hintStyle: GoogleFonts.plusJakartaSans(
-              color: AppTheme.navInactive,
-              fontSize: 13,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(left: 14, right: 10),
+              child: Icon(Icons.search, color: AppTheme.navInactive, size: 20),
             ),
-            prefixIcon: const Icon(Icons.search, color: AppTheme.gold, size: 20),
-            prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            suffixIcon: _searchController.text.isNotEmpty
-                ? IconButton(
-                    tooltip: 'Clear search',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                    icon: const Icon(Icons.close, color: AppTheme.navInactive, size: 18),
-                    onPressed: () {
-                      setState(() {
-                        _searchController.clear();
-                        _searchQuery = '';
-                      });
-                    },
-                  )
-                : null,
-            suffixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            disabledBorder: InputBorder.none,
-            contentPadding: EdgeInsets.zero,
-          ),
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                textAlignVertical: TextAlignVertical.center,
+                onChanged: (val) {
+                  setState(() {
+                    _searchQuery = val;
+                  });
+                },
+                style: GoogleFonts.plusJakartaSans(
+                  color: AppTheme.textPrimary,
+                  fontSize: 14,
+                  height: 1.2,
+                ).copyWith(
+                  leadingDistribution: TextLeadingDistribution.even,
+                ),
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  hintText: 'Search artists, studios, styles...',
+                  hintStyle: GoogleFonts.plusJakartaSans(
+                    color: AppTheme.navInactive,
+                    fontSize: 14,
+                    height: 1.2,
+                  ).copyWith(
+                    leadingDistribution: TextLeadingDistribution.even,
+                  ),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  contentPadding: EdgeInsets.only(
+                    bottom: 5,
+                    right: _searchController.text.isNotEmpty ? 0 : 14,
+                  ),
+                ),
+              ),
+            ),
+            if (_searchController.text.isNotEmpty)
+              IconButton(
+                tooltip: 'Clear search',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
+                icon: const Icon(Icons.close, color: AppTheme.navInactive, size: 18),
+                onPressed: () {
+                  setState(() {
+                    _searchController.clear();
+                    _searchQuery = '';
+                  });
+                },
+              ),
+          ],
         ),
       ),
     );

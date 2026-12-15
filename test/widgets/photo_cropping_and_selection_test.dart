@@ -309,8 +309,46 @@ void main() {
 
       // Check silhouette person outline icon
       expect(find.byIcon(Icons.person_outline), findsWidgets);
-      // Check avatar edit camera badge is present
-      expect(find.byKey(const Key('client_account_avatar_edit')), findsOneWidget);
+      // Check avatar edit camera badge is present when there is no photo
+      final badgeFinder = find.byKey(const Key('client_account_avatar_edit'));
+      expect(badgeFinder, findsOneWidget);
+      expect(
+        find.descendant(
+          of: badgeFinder,
+          matching: find.byIcon(Icons.camera_alt_outlined),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('ClientAccountScreen renders edit icon badge when user has a profile photo', (tester) async {
+      final fakeAuth = FakeTestAuthService(
+        testUser: MockTestUser(photoURL: 'https://example.com/client.jpg'),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ClientAccountScreen(authService: fakeAuth),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final badgeFinder = find.byKey(const Key('client_account_avatar_edit'));
+      expect(badgeFinder, findsOneWidget);
+      expect(
+        find.descendant(
+          of: badgeFinder,
+          matching: find.byIcon(Icons.edit_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: badgeFinder,
+          matching: find.byIcon(Icons.camera_alt_outlined),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('ArtistAccountScreen renders gold silhouette icon when photoURL is null', (tester) async {
@@ -327,8 +365,46 @@ void main() {
 
       // Check silhouette person outline icon
       expect(find.byIcon(Icons.person_outline), findsWidgets);
-      // Check avatar edit camera badge is present
-      expect(find.byKey(const Key('artist_account_avatar_edit')), findsOneWidget);
+      // Check avatar edit camera badge is present when there is no photo
+      final badgeFinder = find.byKey(const Key('artist_account_avatar_edit'));
+      expect(badgeFinder, findsOneWidget);
+      expect(
+        find.descendant(
+          of: badgeFinder,
+          matching: find.byIcon(Icons.camera_alt_outlined),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('ArtistAccountScreen renders edit icon badge when user has a profile photo', (tester) async {
+      final fakeAuth = FakeTestAuthService(
+        testUser: MockTestUser(photoURL: 'https://example.com/artist.jpg'),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ArtistAccountScreen(authService: fakeAuth),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final badgeFinder = find.byKey(const Key('artist_account_avatar_edit'));
+      expect(badgeFinder, findsOneWidget);
+      expect(
+        find.descendant(
+          of: badgeFinder,
+          matching: find.byIcon(Icons.edit_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: badgeFinder,
+          matching: find.byIcon(Icons.camera_alt_outlined),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('Tapping avatar edit badge on ClientAccountScreen opens PhotoSourceBottomSheet', (tester) async {

@@ -8,6 +8,7 @@ import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flash_ink/screens/artist_dashboard/artist_account_settings_screen.dart';
 import 'package:flash_ink/screens/splash_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
+import 'package:flash_ink/widgets/flash_switch.dart';
 
 class MockSettingsUser extends Fake implements User {
   @override
@@ -146,6 +147,39 @@ void main() {
 
       expect(find.text('Network error'), findsOneWidget);
       expect(find.byKey(const Key('account_settings_modal_title')), findsOneWidget);
+    });
+
+    testWidgets('Tapping Location Permissions tile toggles inline location permission switch', (tester) async {
+      await tester.pumpWidget(buildTestWidget());
+      await tester.pumpAndSettle();
+
+      final locationTile = find.byKey(const Key('artist_settings_location_permissions_tile'));
+      expect(locationTile, findsOneWidget);
+      expect(find.text('Location Permissions'), findsOneWidget);
+
+      final switchFinder = find.descendant(
+        of: locationTile,
+        matching: find.byType(FlashSwitch),
+      );
+      expect(switchFinder, findsOneWidget);
+
+      final initialValue = tester.widget<FlashSwitch>(switchFinder).value;
+
+      await tester.tap(locationTile);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<FlashSwitch>(switchFinder).value,
+        !initialValue,
+      );
+
+      await tester.tap(locationTile);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<FlashSwitch>(switchFinder).value,
+        initialValue,
+      );
     });
   });
 }

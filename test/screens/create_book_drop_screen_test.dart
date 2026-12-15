@@ -40,7 +40,7 @@ void main() {
       expect(find.text('DROP SNAPSHOT'), findsOneWidget);
 
       // Advance to Step 2
-      final continueBtn = find.text('Continue ➔');
+      final continueBtn = find.text('Continue');
       expect(continueBtn, findsOneWidget);
       await tester.tap(continueBtn);
       await tester.pumpAndSettle();
@@ -92,7 +92,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final continueBtn = find.text('Continue ➔');
+      final continueBtn = find.text('Continue');
       await tester.tap(continueBtn); // Step 1 -> 2
       await tester.pumpAndSettle();
 

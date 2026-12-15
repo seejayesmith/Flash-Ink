@@ -156,19 +156,31 @@ class _FakeArtistInfoAuthService implements AuthService {
 
 void main() {
   group('[C-10] Release safety gate (kEnableDevBypass)', () {
-    test('kEnableDevBypass is strictly gated on !kReleaseMode && !kIsProduction', () {
-      expect(kEnableDevBypass, equals(!kReleaseMode && !kIsProduction));
+    test('kEnableDevBypass is strictly gated on (!kReleaseMode || kAllowQaSkip) && !kIsProduction', () {
+      expect(kAllowQaSkip, isFalse);
+      expect(
+        kEnableDevBypass,
+        equals((!kReleaseMode || kAllowQaSkip) && !kIsProduction),
+      );
       // In flutter test (debug mode) without IS_PRODUCTION=true, bypass stays available for tests.
       expect(kReleaseMode, isFalse);
       expect(kEnableDevBypass, equals(!kIsProduction));
     });
 
-    test('dev_config.dart imports foundation and fail-closes release builds', () {
+    test('dev_config.dart imports foundation and fail-closes release builds by default', () {
       final source = File('lib/config/dev_config.dart').readAsStringSync();
       expect(source, contains("import 'package:flutter/foundation.dart';"));
       expect(
         source,
-        contains('const bool kEnableDevBypass = !kReleaseMode && !kIsProduction;'),
+        contains(
+          "const bool kAllowQaSkip = bool.fromEnvironment('ALLOW_QA_SKIP', defaultValue: false);",
+        ),
+      );
+      expect(
+        source,
+        contains(
+          'const bool kEnableDevBypass = (!kReleaseMode || kAllowQaSkip) && !kIsProduction;',
+        ),
       );
     });
   });

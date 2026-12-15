@@ -17,11 +17,16 @@ import 'animated_favorite_button.dart';
 ///    and studio sub-details.
 /// 3. Stats Row: Contained 3-column pill for Distance, Available Flash Count, and Min Deposit.
 /// 4. Action Row: Full-width "VIEW PROFILE" primary accent CTA and circular favorite heart button.
-class ArtistCard extends StatelessWidget {
+class ArtistCard extends StatefulWidget {
   final Artist artist;
   final VoidCallback? onViewProfile;
   final VoidCallback? onToggleFavorite;
   final void Function(FlashArtwork flash)? onClaimFlash;
+
+  /// Whether to paint the card's outer border and drop shadow.
+  /// Set to `false` when rendering as a transition proxy inside
+  /// `CardExpandPageRoute`, which animates the outer border itself.
+  final bool showOuterBorder;
 
   const ArtistCard({
     super.key,
@@ -29,7 +34,24 @@ class ArtistCard extends StatelessWidget {
     this.onViewProfile,
     this.onToggleFavorite,
     this.onClaimFlash,
+    this.showOuterBorder = true,
   });
+
+  @override
+  State<ArtistCard> createState() => _ArtistCardState();
+}
+
+class _ArtistCardState extends State<ArtistCard> {
+  bool _isPressed = false;
+
+  Artist get artist => widget.artist;
+  VoidCallback? get onViewProfile => widget.onViewProfile;
+  VoidCallback? get onToggleFavorite => widget.onToggleFavorite;
+
+  void _setPressed(bool pressed) {
+    if (_isPressed == pressed || !mounted) return;
+    setState(() => _isPressed = pressed);
+  }
 
   /// Resolves the preview images to display on the card (up to 4 items).
   ///
@@ -63,22 +85,27 @@ class ArtistCard extends StatelessWidget {
   Widget build(BuildContext context) {
     const cardRadius = AppRadius.radiusLg;
 
-    return Container(
+    final cardBody = Container(
       decoration: BoxDecoration(
         color: const Color(0xFF171A1A),
         borderRadius: BorderRadius.circular(cardRadius),
-        border: Border.all(
-          color: const Color(0xFF38352A), // Subtle brass/golden-tinted border
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(160),
-            blurRadius: 18,
-            spreadRadius: 1,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        border: widget.showOuterBorder
+            ? Border.all(
+                color:
+                    const Color(0xFF38352A), // Subtle brass/golden-tinted border
+                width: 1.5,
+              )
+            : null,
+        boxShadow: widget.showOuterBorder
+            ? [
+                BoxShadow(
+                  color: Colors.black.withAlpha(160),
+                  blurRadius: 18,
+                  spreadRadius: 1,
+                  offset: const Offset(0, 8),
+                ),
+              ]
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -277,6 +304,24 @@ class ArtistCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+
+    if (!widget.showOuterBorder || onViewProfile == null) {
+      return cardBody;
+    }
+
+    return GestureDetector(
+      onTapDown: (_) => _setPressed(true),
+      onTapUp: (_) => _setPressed(false),
+      onTapCancel: () => _setPressed(false),
+      onTap: onViewProfile,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedScale(
+        scale: _isPressed ? 0.975 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+        child: cardBody,
       ),
     );
   }

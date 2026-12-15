@@ -19,6 +19,9 @@ class FlashTabHeader extends StatelessWidget {
   /// Optional widget displayed immediately after the title (e.g. location badge, unread counter).
   final Widget? titleAccessory;
 
+  /// Vertical alignment between [title] and [titleAccessory]. Defaults to [CrossAxisAlignment.center].
+  final CrossAxisAlignment titleCrossAxisAlignment;
+
   /// Optional action widgets aligned on the trailing side (e.g. profile avatar, icon buttons).
   final List<Widget>? actions;
 
@@ -34,6 +37,7 @@ class FlashTabHeader extends StatelessWidget {
     required this.title,
     this.titleStyle,
     this.titleAccessory,
+    this.titleCrossAxisAlignment = CrossAxisAlignment.center,
     this.actions,
     this.action,
     this.padding = const EdgeInsets.symmetric(
@@ -61,17 +65,28 @@ class FlashTabHeader extends StatelessWidget {
                   const SizedBox(width: 8),
                 ],
                 Flexible(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: titleStyle ?? AppTypography.tabHeaderTitle,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: titleCrossAxisAlignment,
+                    textBaseline: titleCrossAxisAlignment == CrossAxisAlignment.baseline
+                        ? TextBaseline.alphabetic
+                        : null,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: titleStyle ?? AppTypography.tabHeaderTitle,
+                        ),
+                      ),
+                      if (titleAccessory != null) ...[
+                        const SizedBox(width: 10),
+                        Flexible(child: titleAccessory!),
+                      ],
+                    ],
                   ),
                 ),
-                if (titleAccessory != null) ...[
-                  const SizedBox(width: 10),
-                  Flexible(child: titleAccessory!),
-                ],
               ],
             ),
           ),

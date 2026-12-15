@@ -1387,7 +1387,7 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
               },
               text: _currentStep == 3
                   ? (_launchImmediately ? 'Commit & Launch Drop' : 'Commit & Schedule Drop')
-                  : 'Continue ➔',
+                  : 'Continue',
               backgroundColor: const Color(0xFFEEC200),
               foregroundColor: const Color(0xFF121414),
             ),

@@ -446,44 +446,29 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
             const SizedBox(height: 10),
 
             // Bio Input
-            AdaptiveGlassContainer(
-              useGradient: false,
-              borderRadius: AppRadius.radiusMd,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: TextField(
-                key: const Key('artist_bio_field'),
-                controller: _bioController,
-                keyboardType: TextInputType.text,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-                onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-                scrollPadding: EdgeInsets.only(
-                  bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
-                ),
-                maxLength: _maxBioLength,
-                maxLines: 4,
-                minLines: 3,
-                style: GoogleFonts.plusJakartaSans(
-                  color: AppTheme.textPrimary,
-                  fontSize: 14,
-                  height: 1.4,
-                ),
-                decoration: InputDecoration(
-                  hintText:
-                      'Share a brief introduction about your tattoo experience, art focus, or booking philosophy...',
-                  hintStyle: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFF6B7280),
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  counterText: '',
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero,
-                ),
+            TextField(
+              key: const Key('artist_bio_field'),
+              controller: _bioController,
+              keyboardType: TextInputType.text,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+              onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+              scrollPadding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+              ),
+              maxLength: _maxBioLength,
+              maxLines: 4,
+              minLines: 3,
+              cursorColor: AppTheme.textPrimary,
+              style: GoogleFonts.plusJakartaSans(
+                color: AppTheme.textPrimary,
+                fontSize: 14,
+                height: 1.4,
+              ),
+              decoration: AppInputDecoration.underlined(
+                hintText:
+                    'Share a brief introduction about your tattoo experience, art focus, or booking philosophy...',
+                counterText: '',
               ),
             ),
 
@@ -566,6 +551,7 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
                 child: TextField(
                   key: const Key('studio_search_field'),
                   controller: _searchController,
+                  textAlignVertical: TextAlignVertical.center,
                   keyboardType: TextInputType.text,
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
@@ -576,17 +562,25 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
                   style: GoogleFonts.plusJakartaSans(
                     color: AppTheme.textPrimary,
                     fontSize: 14,
+                    height: 1.2,
+                  ).copyWith(
+                    leadingDistribution: TextLeadingDistribution.even,
                   ),
                   decoration: InputDecoration(
+                    isCollapsed: true,
                     hintText: 'Search studio name, street, or city...',
                     hintStyle: GoogleFonts.plusJakartaSans(
                       color: const Color(0xFF6B7280),
-                      fontSize: 13,
+                      fontSize: 14,
+                      height: 1.2,
+                    ).copyWith(
+                      leadingDistribution: TextLeadingDistribution.even,
                     ),
                     filled: false,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.only(top: 10, bottom: 14),
                   ),
                 ),
               ),
@@ -776,14 +770,10 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
   }
 
   Widget _buildManualStudioSection() {
-    return AdaptiveGlassContainer(
+    return Column(
       key: const Key('manual_studio_form'),
-      useGradient: false,
-      borderRadius: AppRadius.radiusMd,
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -852,7 +842,6 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
             hintText: 'e.g. Portland, OR',
           ),
         ],
-      ),
     );
   }
 

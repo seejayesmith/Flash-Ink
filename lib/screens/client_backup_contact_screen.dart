@@ -6,7 +6,6 @@ import '../features/onboarding/shared/onboarding_step_scaffold.dart';
 import '../services/auth_service.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
-import '../widgets/adaptive_glass_container.dart';
 import '../widgets/app_underlined_field.dart';
 import '../widgets/fade_page_route.dart';
 import '../widgets/flash_glass_app_bar.dart';
@@ -466,14 +465,10 @@ class _ClientBackupContactScreenState extends State<ClientBackupContactScreen> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-          child: AdaptiveGlassContainer(
-            useGradient: false,
-            padding: const EdgeInsets.all(AppSpacing.spaceXl),
-            borderRadius: 20.0,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
                 Center(
                   child: Icon(
                     headerIcon,
@@ -560,7 +555,6 @@ class _ClientBackupContactScreenState extends State<ClientBackupContactScreen> {
                   ),
                 ],
               ],
-            ),
           ),
         ),
       ),

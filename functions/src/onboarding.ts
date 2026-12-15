@@ -396,15 +396,50 @@ export const verifyDateOfBirth = onCall(async (request) => {
 
   // 2. Already verified as 18+: date of birth is immutable once verified.
   if (
-    existingData?.ageVerified === true &&
-    typeof existingData?.dateOfBirth === 'string' &&
-    existingData.dateOfBirth.length > 0
+    existingData?.ageVerified === true ||
+    request.auth.token?.ageVerified === true
   ) {
+    const existingDob =
+      typeof existingData?.dateOfBirth === 'string' &&
+      existingData.dateOfBirth.trim().length > 0
+        ? existingData.dateOfBirth.trim()
+        : undefined;
+
+    let backfilledDob: string | undefined;
+    if (!existingDob && request.data?.dateOfBirth != null) {
+      const backfillEval = evaluateDateOfBirth(
+        request.data.dateOfBirth,
+        new Date(),
+        request.data?.timeZoneOffsetMinutes
+      );
+      if (backfillEval.isAdult) {
+        backfilledDob = backfillEval.isoDate;
+      }
+    }
+
+    if (existingData?.ageVerified !== true || backfilledDob) {
+      await userRef.set(
+        {
+          uid,
+          ageVerified: true,
+          ageBlocked: false,
+          ...(backfilledDob ? { dateOfBirth: backfilledDob } : {}),
+          ...(existingData?.ageVerifiedAt
+            ? {}
+            : { ageVerifiedAt: admin.firestore.FieldValue.serverTimestamp() }),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      );
+    }
+
     await syncAgeVerificationClaims(uid, true);
     return {
       ageVerified: true,
       ageBlocked: false,
-      dateOfBirth: existingData.dateOfBirth,
+      ...(existingDob || backfilledDob
+        ? { dateOfBirth: existingDob || backfilledDob }
+        : {}),
     };
   }
 

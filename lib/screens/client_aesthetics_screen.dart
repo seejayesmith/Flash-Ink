@@ -20,13 +20,41 @@ class ClientAestheticsScreen extends StatefulWidget {
   State<ClientAestheticsScreen> createState() => _ClientAestheticsScreenState();
 }
 
-class _ClientAestheticsScreenState extends State<ClientAestheticsScreen> {
+class _ClientAestheticsScreenState extends State<ClientAestheticsScreen>
+    with SingleTickerProviderStateMixin {
+  static const int _staggerDelayMs = 110;
+  static const int _itemDurationMs = 450;
+  static const double _driftDistancePx = 10.0;
+
+  late final AnimationController _entranceController;
+  late final List<Animation<double>> _itemAnimations;
+  bool _hasStartedEntrance = false;
   late final List<String> _selectedAesthetics;
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
+    final int itemCount = kClientAestheticOptions.length;
+    final int totalEntranceMs =
+        ((itemCount - 1) * _staggerDelayMs) + _itemDurationMs;
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: totalEntranceMs),
+    );
+    _itemAnimations = List<Animation<double>>.generate(
+      itemCount,
+      (index) {
+        final double start = (index * _staggerDelayMs) / totalEntranceMs;
+        final double end =
+            ((index * _staggerDelayMs) + _itemDurationMs) / totalEntranceMs;
+        return CurvedAnimation(
+          parent: _entranceController,
+          curve: Interval(start, end, curve: Curves.easeOutCubic),
+        );
+      },
+    );
+
     final validIds = kClientAestheticOptions.map((o) => o.id).toSet();
     final normalized = <String>[];
     for (final raw in widget.initialAesthetics) {
@@ -36,6 +64,47 @@ class _ClientAestheticsScreenState extends State<ClientAestheticsScreen> {
       }
     }
     _selectedAesthetics = normalized;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_hasStartedEntrance) {
+      _hasStartedEntrance = true;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _entranceController.value = 1.0;
+      } else {
+        _entranceController.forward();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    super.dispose();
+  }
+
+  Widget _buildStaggeredCard({
+    required int index,
+    required Widget child,
+  }) {
+    final animation = _itemAnimations[index];
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, builtChild) {
+        final double progress = animation.value;
+        return Opacity(
+          key: Key('client_aesthetics_entrance_item_$index'),
+          opacity: progress,
+          child: Transform.translate(
+            offset: Offset(0, -_driftDistancePx * (1.0 - progress)),
+            child: builtChild,
+          ),
+        );
+      },
+    );
   }
 
   void _toggleAesthetic(String id) {
@@ -186,11 +255,14 @@ class _ClientAestheticsScreenState extends State<ClientAestheticsScreen> {
                             final isSelected =
                                 _selectedAesthetics.contains(option.id);
 
-                            return AestheticStyleCard(
-                              key: Key('client_aesthetic_card_${option.id}'),
-                              option: option,
-                              isSelected: isSelected,
-                              onTap: () => _toggleAesthetic(option.id),
+                            return _buildStaggeredCard(
+                              index: index,
+                              child: AestheticStyleCard(
+                                key: Key('client_aesthetic_card_${option.id}'),
+                                option: option,
+                                isSelected: isSelected,
+                                onTap: () => _toggleAesthetic(option.id),
+                              ),
                             );
                           },
                           childCount: kClientAestheticOptions.length,

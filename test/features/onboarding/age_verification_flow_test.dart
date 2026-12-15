@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -12,9 +13,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:flash_ink/features/auth/presentation/screens/support_escalation_screen.dart';
 import 'package:flash_ink/features/onboarding/shared/age_denied_screen.dart';
 import 'package:flash_ink/features/onboarding/shared/age_verification_screen.dart';
+import 'package:flash_ink/providers/app_providers.dart';
+import 'package:flash_ink/screens/artist_dashboard/artist_dashboard_screen.dart';
 import 'package:flash_ink/screens/artist_onboarding/artist_info_screen.dart';
 import 'package:flash_ink/screens/auth_routing.dart';
 import 'package:flash_ink/screens/main_feed_screen.dart';
+import 'package:flash_ink/screens/phone_verification_screen.dart';
 import 'package:flash_ink/screens/profile_setup_screen.dart';
 import 'package:flash_ink/screens/role_selection_screen.dart';
 import 'package:flash_ink/screens/splash_screen.dart';
@@ -22,6 +26,13 @@ import 'package:flash_ink/services/age_verification_service.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/widgets/guest_auth_prompt_bottom_sheet.dart';
 import 'package:flash_ink/widgets/social_auth_buttons.dart';
+
+class _AgeGateFakeIdTokenResult extends Fake implements IdTokenResult {
+  @override
+  final Map<String, dynamic>? claims;
+
+  _AgeGateFakeIdTokenResult(this.claims);
+}
 
 class _AgeGateFakeUser extends Fake implements User {
   @override
@@ -35,16 +46,19 @@ class _AgeGateFakeUser extends Fake implements User {
   @override
   final String? displayName = 'Flash Collector';
   @override
-  final String? phoneNumber = null;
+  final String? phoneNumber;
   @override
   final List<UserInfo> providerData = const [];
+  final Map<String, dynamic>? customClaims;
 
   int refreshTokenCallCount = 0;
 
   _AgeGateFakeUser({
     required this.uid,
     this.email = 'user@flash.ink',
+    this.phoneNumber,
     this.isAnonymous = false,
+    this.customClaims,
   });
 
   @override
@@ -52,6 +66,60 @@ class _AgeGateFakeUser extends Fake implements User {
     if (forceRefresh) refreshTokenCallCount += 1;
     return 'fake_jwt_token';
   }
+
+  @override
+  Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) async {
+    return _AgeGateFakeIdTokenResult(customClaims);
+  }
+}
+
+/// Non-Fake/non-Mock class name mimicking live `FirebaseFirestore.instance`
+/// where `firestore.rules` blocks direct client writes to `ageVerified` and
+/// `dateOfBirth`.
+// ignore: subtype_of_sealed_class
+class _LiveFirestoreRulesStub implements FirebaseFirestore {
+  int writeAttempts = 0;
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String collectionPath) {
+    return _LiveCollectionStub(this);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+// ignore: subtype_of_sealed_class
+class _LiveCollectionStub implements CollectionReference<Map<String, dynamic>> {
+  final _LiveFirestoreRulesStub parentStub;
+  _LiveCollectionStub(this.parentStub);
+
+  @override
+  DocumentReference<Map<String, dynamic>> doc([String? path]) {
+    return _LiveDocStub(parentStub);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+// ignore: subtype_of_sealed_class
+class _LiveDocStub implements DocumentReference<Map<String, dynamic>> {
+  final _LiveFirestoreRulesStub parentStub;
+  _LiveDocStub(this.parentStub);
+
+  @override
+  Future<void> set(Map<String, dynamic> data, [SetOptions? options]) async {
+    parentStub.writeAttempts += 1;
+    throw FirebaseException(
+      plugin: 'cloud_firestore',
+      code: 'permission-denied',
+      message: 'Direct client writes to ageVerified/dateOfBirth are forbidden.',
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakeHttpsCallableResult<T> extends Fake
@@ -93,8 +161,13 @@ class _AgeGateFakeAuthService extends AuthService {
   User? _user;
   int signOutCallCount = 0;
   final User? upgradedUserOnGoogle;
+  final FirebaseFirestore? injectedDb;
 
-  _AgeGateFakeAuthService({User? user, this.upgradedUserOnGoogle}) {
+  _AgeGateFakeAuthService({
+    User? user,
+    this.upgradedUserOnGoogle,
+    this.injectedDb,
+  }) {
     _user = user;
   }
 
@@ -103,6 +176,27 @@ class _AgeGateFakeAuthService extends AuthService {
 
   @override
   Stream<User?> get authStateChanges => Stream.value(_user);
+
+  @override
+  Future<UserCredential> signInWithPhoneCredential({
+    required String verificationId,
+    required String smsCode,
+  }) async {
+    return _FakeUserCredential(_user);
+  }
+
+  @override
+  Future<void> updatePhoneVerificationStatus({
+    required String uid,
+    required String phoneNumber,
+  }) async {
+    if (injectedDb != null) {
+      await injectedDb!.collection('users').doc(uid).set({
+        'uid': uid,
+        'phoneNumber': phoneNumber,
+      }, SetOptions(merge: true));
+    }
+  }
 
   @override
   Future<UserCredential?> linkWithGoogle() async {
@@ -802,5 +896,219 @@ void main() {
       );
       expect(permDenied.status, AgeVerificationStatus.deniedUnderage);
     });
+
+    test(
+      'passing a live-like FirebaseFirestore instance still invokes verifyDateOfBirth Cloud Function and never silently swallows rejected fallback writes',
+      () async {
+        final user = _AgeGateFakeUser(
+          uid: 'phone_live_user',
+          email: null,
+          phoneNumber: '+15550192834',
+        );
+        final liveFirestoreStub = _LiveFirestoreRulesStub();
+        int callableInvocations = 0;
+
+        final workingService = AgeVerificationService(
+          firestore: liveFirestoreStub,
+          functions: _FakeFirebaseFunctions((name, params) async {
+            callableInvocations += 1;
+            expect(name, 'verifyDateOfBirth');
+            return {
+              'ageVerified': true,
+              'ageBlocked': false,
+              'dateOfBirth': '1991-06-15',
+            };
+          }),
+          nowProvider: () => DateTime(2026, 12, 11),
+        );
+
+        expect(
+          AgeVerificationService.isTestFirestoreDouble(liveFirestoreStub),
+          isFalse,
+        );
+
+        final verifiedResult = await workingService.submitDateOfBirth(
+          user: user,
+          birthDate: DateTime(1991, 6, 15),
+        );
+        expect(callableInvocations, 1);
+        expect(liveFirestoreStub.writeAttempts, 0);
+        expect(verifiedResult.status, AgeVerificationStatus.verified);
+        expect(verifiedResult.isoDateOfBirth, '1991-06-15');
+
+        // If Cloud Function is unreachable (no injected functions double) and
+        // live Firestore Security Rules reject direct client writes, it MUST
+        // return AgeVerificationStatus.error rather than pretending verification
+        // succeeded without persisting.
+        final unpersistedService = AgeVerificationService(
+          firestore: liveFirestoreStub,
+          nowProvider: () => DateTime(2026, 12, 11),
+        );
+        final failedResult = await unpersistedService.submitDateOfBirth(
+          user: user,
+          birthDate: DateTime(1991, 6, 15),
+        );
+        expect(failedResult.status, AgeVerificationStatus.error);
+      },
+    );
+  });
+
+  group('Established age-verified accounts re-login (Phone OTP, Claims & Firestore)', () {
+    testWidgets(
+      'Established client logging back in via PhoneVerificationScreen text OTP is NOT asked for date of birth again',
+      (tester) async {
+        AuthService.invalidateSessionState();
+        final fakeDb = FakeFirebaseFirestore();
+        final phoneUser = _AgeGateFakeUser(
+          uid: 'established_phone_client',
+          email: null,
+          phoneNumber: '+15550192834',
+        );
+        final fakeAuth = _AgeGateFakeAuthService(
+          user: phoneUser,
+          injectedDb: fakeDb,
+        );
+
+        await fakeDb.collection('users').doc(phoneUser.uid).set({
+          'uid': phoneUser.uid,
+          'role': 'client',
+          'phoneNumber': '+15550192834',
+          'profileCompleted': true,
+          'aesthetics': ['traditional', 'blackwork'],
+          'ageVerified': true,
+          'ageBlocked': false,
+          'dateOfBirth': '1991-06-15',
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              firebaseFirestoreProvider.overrideWithValue(fakeDb),
+            ],
+            child: MaterialApp(
+              home: PhoneVerificationScreen(
+                phoneNumber: '+15550192834',
+                verificationId: 'vid_established_client',
+                role: 'client',
+                authService: fakeAuth,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Enter 6-digit SMS OTP
+        await tester.enterText(find.byType(TextField), '123456');
+        await tester.pumpAndSettle();
+
+        // Must skip AgeVerificationScreen completely and land on MainFeedScreen
+        expect(find.byType(AgeVerificationScreen), findsNothing);
+        expect(find.byType(MainFeedScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Established artist logging back in via PhoneVerificationScreen text OTP skips AgeVerificationScreen and lands on ArtistDashboardScreen',
+      (tester) async {
+        AuthService.invalidateSessionState();
+        final fakeDb = FakeFirebaseFirestore();
+        final artistPhoneUser = _AgeGateFakeUser(
+          uid: 'established_phone_artist',
+          email: null,
+          phoneNumber: '+15558889999',
+        );
+        final fakeAuth = _AgeGateFakeAuthService(
+          user: artistPhoneUser,
+          injectedDb: fakeDb,
+        );
+
+        await fakeDb.collection('users').doc(artistPhoneUser.uid).set({
+          'uid': artistPhoneUser.uid,
+          'role': 'client',
+          'isArtist': true,
+          'activeMode': 'artist',
+          'phoneNumber': '+15558889999',
+          'profileCompleted': true,
+          'ageVerified': true,
+          'ageBlocked': false,
+        });
+        await fakeDb.collection('artists').doc(artistPhoneUser.uid).set({
+          'id': artistPhoneUser.uid,
+          'name': 'Saam Ink',
+          'profileCompleted': true,
+          'isBooksOpen': false,
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              firebaseFirestoreProvider.overrideWithValue(fakeDb),
+            ],
+            child: MaterialApp(
+              home: PhoneVerificationScreen(
+                phoneNumber: '+15558889999',
+                verificationId: 'vid_established_artist',
+                role: 'artist',
+                authService: fakeAuth,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField), '654321');
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AgeVerificationScreen), findsNothing);
+        expect(find.byType(ArtistDashboardScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Account with ageVerified: true in Firebase Auth Custom Claims skips AgeVerificationScreen even when Firestore dateOfBirth is absent',
+      (tester) async {
+        AuthService.invalidateSessionState();
+        final fakeDb = FakeFirebaseFirestore();
+        final claimVerifiedUser = _AgeGateFakeUser(
+          uid: 'claim_verified_client',
+          email: null,
+          phoneNumber: '+15557776666',
+          customClaims: const {'ageVerified': true, 'ageBlocked': false},
+        );
+        final fakeAuth = _AgeGateFakeAuthService(user: claimVerifiedUser);
+
+        await fakeDb.collection('users').doc(claimVerifiedUser.uid).set({
+          'uid': claimVerifiedUser.uid,
+          'role': 'client',
+          'profileCompleted': true,
+          'aesthetics': ['fineline'],
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () {
+                  AuthRouting.routeUserAfterAuth(
+                    context,
+                    claimVerifiedUser,
+                    defaultRole: 'client',
+                    authService: fakeAuth,
+                    firestore: fakeDb,
+                  );
+                },
+                child: const Text('Login With Claim'),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Login With Claim'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AgeVerificationScreen), findsNothing);
+        expect(find.byType(MainFeedScreen), findsOneWidget);
+      },
+    );
   });
 }

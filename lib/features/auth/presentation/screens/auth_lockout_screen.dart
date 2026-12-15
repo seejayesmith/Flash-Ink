@@ -126,42 +126,30 @@ class _AuthLockoutScreenState extends ConsumerState<AuthLockoutScreen> {
           title: Text('Security Notice'),
           showBackButton: true,
         ),
-        body: SingleChildScrollView(
-          physics: const ClampingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screenMargin,
-            AppSpacing.headerTop,
-            AppSpacing.screenMargin,
-            AppSpacing.ctaBottomPadding,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Warning indicator icon
-              Center(
-                child: Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: AppTheme.goldContainer,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppTheme.gold,
-                      width: 2.0,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.screenMargin,
+                      vertical: AppSpacing.spaceLg,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppTheme.gold.withAlpha(50),
-                        blurRadius: 24,
-                        spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.lock_clock_rounded,
-                    color: AppTheme.gold,
-                    size: 36,
-                  ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+              // Warning indicator icon
+              const Center(
+                child: Icon(
+                  Icons.lock_clock_rounded,
+                  color: AppTheme.gold,
+                  size: 48,
                 ),
               ),
               AppGaps.gapLg,
@@ -183,7 +171,7 @@ class _AuthLockoutScreenState extends ConsumerState<AuthLockoutScreen> {
                   color: AppTheme.navInactive,
                 ),
               ),
-              AppGaps.gapLg,
+              AppGaps.gapXl,
 
               // Live MM:SS Countdown Container
               Container(
@@ -242,7 +230,7 @@ class _AuthLockoutScreenState extends ConsumerState<AuthLockoutScreen> {
               ),
               AppGaps.gapLg,
 
-              // Retry Action (if countdown has ended)
+              // Retry & Social Sign-In Actions (only shown once cooldown expires)
               if (!isCountdownActive) ...[
                 AppButtons.primaryCTA(
                   key: const Key('auth_lockout_retry_button'),
@@ -258,36 +246,30 @@ class _AuthLockoutScreenState extends ConsumerState<AuthLockoutScreen> {
                   },
                 ),
                 AppGaps.gapLg,
-              ],
-
-              // Secondary Fallback Bypass via Social Auth
-              const SocialAuthDivider(
-                label: 'OR BYPASS WITH LINKED ACCOUNT',
-              ),
-              AppGaps.gapMd,
-              Text(
-                'If you have already linked Google or Apple to this profile, you can sign in directly without an SMS code.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
-                  color: AppTheme.navInactive,
-                  fontSize: 12,
-                  height: 1.4,
+                Text(
+                  'If you have already linked Google or Apple to this profile, you can sign in directly without an SMS code.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: AppTheme.navInactive,
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
                 ),
-              ),
-              AppGaps.gapMd,
-              SocialAuthRow(
-                key: const Key('auth_lockout_social_bypass_row'),
-                onGooglePressed: _handleGoogleBypass,
-                onApplePressed: _handleAppleBypass,
-                isGoogleLoading: _isGoogleLoading,
-                isAppleLoading: _isAppleLoading,
-                isLoading: _isSocialLoading,
-              ),
-              AppGaps.gapLg,
+                AppGaps.gapMd,
+                SocialAuthButtons(
+                  key: const Key('auth_lockout_social_bypass_row'),
+                  onGooglePressed: _handleGoogleBypass,
+                  onApplePressed: _handleAppleBypass,
+                  isGoogleLoading: _isGoogleLoading,
+                  isAppleLoading: _isAppleLoading,
+                  isLoading: _isSocialLoading,
+                ),
+                AppGaps.gapLg,
+              ],
 
               // Support Escalation Action
               Center(
-                child: TextButton.icon(
+                child: TextButton(
                   key: const Key('auth_lockout_contact_support_button'),
                   onPressed: () {
                     Navigator.of(context).push(
@@ -296,12 +278,7 @@ class _AuthLockoutScreenState extends ConsumerState<AuthLockoutScreen> {
                       ),
                     );
                   },
-                  icon: const Icon(
-                    Icons.support_agent_rounded,
-                    color: AppTheme.gold,
-                    size: 18,
-                  ),
-                  label: Text(
+                  child: Text(
                     'Still having trouble? Contact Support',
                     style: GoogleFonts.plusJakartaSans(
                       color: AppTheme.gold,
@@ -311,7 +288,12 @@ class _AuthLockoutScreenState extends ConsumerState<AuthLockoutScreen> {
                   ),
                 ),
               ),
-            ],
+                    ],
+                  ),
+                ),
+              ),
+            );
+            },
           ),
         ),
       ),

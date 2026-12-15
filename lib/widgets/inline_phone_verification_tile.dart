@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/auth_service.dart';
 import '../theme/app_buttons.dart';
-import '../theme/app_radius.dart';
 import '../theme/app_theme.dart';
 import 'app_underlined_field.dart';
 import 'flash_snack_bar.dart';
@@ -396,14 +395,9 @@ class _InlinePhoneVerificationTileState
   }
 
   Widget _buildExpandedForm({required bool hasVerifiedPhone}) {
-    return Container(
+    return Padding(
       key: const Key('inline_phone_expansion_container'),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E2121),
-        borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-        border: Border.all(color: AppTheme.darkBorder),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

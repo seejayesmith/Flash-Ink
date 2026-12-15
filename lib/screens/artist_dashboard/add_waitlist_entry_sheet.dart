@@ -459,12 +459,26 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
         const SizedBox(height: 8),
         TextField(
           controller: _searchController,
+          textAlignVertical: TextAlignVertical.center,
           onChanged: (val) => setState(() {}),
-          style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 13),
+          style: GoogleFonts.plusJakartaSans(
+            color: Colors.white,
+            fontSize: 13,
+            height: 1.2,
+          ).copyWith(
+            leadingDistribution: TextLeadingDistribution.even,
+          ),
           decoration: InputDecoration(
+            isDense: true,
             hintText: 'Search by client name or @handle...',
-            hintStyle: GoogleFonts.plusJakartaSans(color: const Color(0xFF6B7272), fontSize: 13),
-            prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFFEEC200), size: 20),
+            hintStyle: GoogleFonts.plusJakartaSans(
+              color: const Color(0xFF6B7272),
+              fontSize: 13,
+              height: 1.2,
+            ).copyWith(
+              leadingDistribution: TextLeadingDistribution.even,
+            ),
+            prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF919696), size: 20),
             filled: true,
             fillColor: const Color(0xFF1B1E1E),
             border: OutlineInputBorder(
@@ -479,7 +493,7 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
               borderRadius: BorderRadius.circular(AppRadius.radiusFull),
               borderSide: const BorderSide(color: Color(0xFFEEC200), width: 1.2),
             ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
           ),
         ),
         const SizedBox(height: 10),

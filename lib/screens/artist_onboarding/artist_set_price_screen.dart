@@ -5,7 +5,6 @@ import '../../models/artist.dart';
 import '../../models/studio_information.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_spacing.dart';
-import '../../widgets/adaptive_glass_container.dart';
 import '../../widgets/fade_page_route.dart';
 import '../../widgets/flow_page_layout.dart';
 import '../../widgets/tattoo_background_wrapper.dart';
@@ -131,14 +130,27 @@ class _ArtistSetPriceScreenState extends State<ArtistSetPriceScreen> {
           button: true,
           label:
               'Minimum deposit amount, ${hasInput ? _controller.text : '100'} dollars. Tap to edit.',
-          child: AdaptiveGlassContainer(
-            useGradient: false,
+          child: GestureDetector(
             key: const Key('price_display_card'),
-          borderRadius: 16,
-          isSelected: _isFocused,
-          onTap: () => _focusNode.requestFocus(),
-          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: AppSpacing.cardPadding),
-          child: Stack(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _focusNode.requestFocus(),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(
+                vertical: 24,
+                horizontal: AppSpacing.cardPadding,
+              ),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: _isFocused
+                        ? const Color(0xFFEEC200)
+                        : const Color(0xFF383C3C),
+                    width: _isFocused ? 2.0 : 1.5,
+                  ),
+                ),
+              ),
+              child: Stack(
             alignment: Alignment.center,
             children: [
               Row(
@@ -194,6 +206,7 @@ class _ArtistSetPriceScreenState extends State<ArtistSetPriceScreen> {
         ),
       ),
     ),
+  ),
   );
   }
 }

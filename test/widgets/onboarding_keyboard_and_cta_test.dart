@@ -106,7 +106,8 @@ void main() {
       final ctaFinder = find.byKey(const Key('continue_artist_info_button'));
       expect(ctaFinder, findsOneWidget);
 
-      final formFinder = find.byType(AdaptiveGlassContainer);
+      expect(find.byType(AdaptiveGlassContainer), findsNothing);
+      final formFinder = find.byType(Form);
       expect(formFinder, findsOneWidget);
 
       final ctaRect = tester.getRect(ctaFinder);

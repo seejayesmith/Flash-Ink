@@ -54,17 +54,9 @@ class BookingStepConfirmation extends StatelessWidget {
         Container(
           width: 80,
           height: 80,
-          decoration: BoxDecoration(
+          decoration: const BoxDecoration(
             shape: BoxShape.circle,
             color: AppTheme.goldBadgeBackground,
-            border: Border.all(color: AppTheme.gold, width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.gold.withAlpha(40),
-                blurRadius: 20,
-                spreadRadius: 4,
-              ),
-            ],
           ),
           child: const Center(
             child: Icon(Icons.check, color: AppTheme.gold, size: 44),

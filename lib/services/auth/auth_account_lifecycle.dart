@@ -3,6 +3,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import '../../models/user.dart';
+import '../age_verification_service.dart';
 import '../notification_service.dart';
 import 'auth_exceptions.dart';
 import 'auth_formatters.dart';
@@ -14,6 +15,47 @@ class AuthAccountLifecycle {
   const AuthAccountLifecycle._();
 
   static const Duration guestSessionTtl = Duration(days: 30);
+
+  /// Extends an active anonymous guest's `expiresAt` sliding window by 30 days.
+  ///
+  /// Best-effort and non-blocking: skips permanent accounts, skips widget tests
+  /// without an injected [firestoreOverride] (to avoid leaking timers), and
+  /// swallows offline errors.
+  static Future<void> refreshGuestSessionExpiry({
+    required User? user,
+    FirebaseFirestore? firestoreOverride,
+    DateTime? nowOverride,
+  }) async {
+    if (user == null || user is DevMockUser) return;
+    bool isAnonymous = false;
+    try {
+      isAnonymous = user.isAnonymous;
+    } catch (_) {
+      return;
+    }
+    if (!isAnonymous) return;
+
+    final isWidgetTest =
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    if (isWidgetTest && firestoreOverride == null) {
+      return;
+    }
+
+    try {
+      final db = firestoreOverride ?? FirebaseFirestore.instance;
+      final userRef = db.collection('users').doc(user.uid);
+      final snap = await userRef.get().timeout(const Duration(seconds: 4));
+      if (!snap.exists || snap.data()?['isAnonymous'] != true) {
+        return;
+      }
+      final now = nowOverride ?? DateTime.now();
+      await userRef.set({
+        'isAnonymous': true,
+        'updatedAt': Timestamp.fromDate(now),
+        'expiresAt': Timestamp.fromDate(now.add(guestSessionTtl)),
+      }, SetOptions(merge: true)).timeout(const Duration(seconds: 4));
+    } catch (_) {}
+  }
 
   /// Best-effort server cleanup for an anonymous guest session before sign-out
   /// or switching into an existing permanent account.
@@ -316,7 +358,23 @@ class AuthAccountLifecycle {
   }) async {
     try {
       final userRef = firestore.collection('users').doc(authUser.uid);
-      final docSnapshot = await userRef.get();
+      var docSnapshot = await userRef.get();
+      final bool isHeadlessWidgetTest =
+          WidgetsBinding.instance.runtimeType.toString().contains('Test');
+      if (!docSnapshot.exists &&
+          !AgeVerificationService.isTestFirestoreDouble(firestore) &&
+          !isHeadlessWidgetTest) {
+        bool fromCache = false;
+        try {
+          fromCache = docSnapshot.metadata.isFromCache;
+        } catch (_) {}
+        if (fromCache) {
+          try {
+            docSnapshot =
+                await userRef.get(const GetOptions(source: Source.server));
+          } catch (_) {}
+        }
+      }
       final safeClientRole = role == 'artist' ? null : (role ?? 'client');
 
       if (!docSnapshot.exists) {
@@ -343,14 +401,22 @@ class AuthAccountLifecycle {
           payload['expiresAt'] = Timestamp.fromDate(now.add(guestSessionTtl));
         }
 
-        await userRef.set(payload);
-      } else if (safeClientRole != null) {
+        await userRef.set(payload, SetOptions(merge: true));
+      } else {
         final data = docSnapshot.data();
-        if (data == null || data['role'] == null) {
-          await userRef.set({
-            'uid': authUser.uid,
-            'role': safeClientRole,
-          }, SetOptions(merge: true));
+        final updates = <String, dynamic>{};
+        if (safeClientRole != null && (data == null || data['role'] == null)) {
+          updates['uid'] = authUser.uid;
+          updates['role'] = safeClientRole;
+        }
+        if (authUser.isAnonymous && data?['isAnonymous'] == true) {
+          final now = DateTime.now();
+          updates['isAnonymous'] = true;
+          updates['updatedAt'] = Timestamp.fromDate(now);
+          updates['expiresAt'] = Timestamp.fromDate(now.add(guestSessionTtl));
+        }
+        if (updates.isNotEmpty) {
+          await userRef.set(updates, SetOptions(merge: true));
         }
       }
       if (!authUser.isAnonymous && !hasMockSession) {

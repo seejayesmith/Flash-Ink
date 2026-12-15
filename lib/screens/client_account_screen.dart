@@ -1088,6 +1088,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
 
   /// Open Profile Header with avatar, user identity, collector label, and hairline-framed stats
   Widget _buildProfileHeroCard() {
+    final bool hasPhoto = _photoUrl != null && _photoUrl!.trim().isNotEmpty;
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Column(
@@ -1131,7 +1132,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                                         ),
                                       ),
                                     )
-                                  : (_photoUrl != null && _photoUrl!.isNotEmpty)
+                                  : hasPhoto
                                       ? Image.network(
                                           _photoUrl!,
                                           fit: BoxFit.cover,
@@ -1189,8 +1190,10 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                                     width: 2,
                                   ),
                                 ),
-                                child: const Icon(
-                                  Icons.camera_alt_outlined,
+                                child: Icon(
+                                  hasPhoto
+                                      ? Icons.edit_outlined
+                                      : Icons.camera_alt_outlined,
                                   size: 13,
                                   color: AppTheme.onyxBackground,
                                 ),

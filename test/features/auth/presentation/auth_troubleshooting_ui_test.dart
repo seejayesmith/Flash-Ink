@@ -319,14 +319,34 @@ void main() {
         expect(find.byKey(const Key('auth_lockout_countdown_text')), findsOneWidget);
         expect(find.text('01:25'), findsOneWidget);
 
-        // Social auth row for bypass
-        expect(find.byKey(const Key('auth_lockout_social_bypass_row')), findsOneWidget);
+        // Social auth buttons remain hidden while lockout countdown is active
+        expect(find.byKey(const Key('auth_lockout_social_bypass_row')), findsNothing);
         expect(find.byKey(const Key('auth_lockout_contact_support_button')), findsOneWidget);
 
         // Tap contact support -> navigates to SupportEscalationScreen
         await tester.tap(find.byKey(const Key('auth_lockout_contact_support_button')));
         await tester.pumpAndSettle();
         expect(find.byType(SupportEscalationScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'AuthLockoutScreen: Reveals Retry and Google/Apple buttons once cooldown expires',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestableWidget(
+            overrides: [
+              authTroubleshootingControllerProvider.overrideWith(
+                () => FakeLockoutController(remainingSeconds: 0),
+              ),
+            ],
+            child: const AuthLockoutScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('auth_lockout_retry_button')), findsOneWidget);
+        expect(find.byKey(const Key('auth_lockout_social_bypass_row')), findsOneWidget);
       },
     );
 

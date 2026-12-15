@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/app_spacing.dart';
@@ -8,12 +10,13 @@ import '../../widgets/adaptive_glass_container.dart';
 import '../../widgets/delete_account_confirmation_dialog.dart';
 import '../../widgets/flash_glass_app_bar.dart';
 import '../../widgets/flash_snack_bar.dart';
+import '../../widgets/flash_switch.dart';
 import '../../widgets/inline_email_verification_tile.dart';
 import '../../widgets/reauthentication_bottom_sheet.dart';
 import '../../services/auth_service.dart';
 import '../../services/auth/auth_exceptions.dart';
+import '../../services/location_service.dart';
 import '../../providers/app_providers.dart';
-import '../location_settings_screen.dart';
 import '../splash_screen.dart';
 
 class ArtistAccountSettingsScreen extends StatefulWidget {
@@ -38,6 +41,156 @@ class _ArtistAccountSettingsScreenState extends State<ArtistAccountSettingsScree
   late String _email = _resolveInitialEmail();
   late bool _emailVerified = _readInitialEmailVerified();
   String? _pendingBackupEmail;
+  String _locationPermissionSummary = 'Manage app location access';
+  bool _locationPermissionEnabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkLocationPermission();
+  }
+
+  bool _readLiveLocationPreference() {
+    if (!mounted) return true;
+    try {
+      return ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(useLiveLocationPreferenceProvider);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  void _setLiveLocationPreference(bool enabled) {
+    if (!mounted) return;
+    try {
+      ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(useLiveLocationPreferenceProvider.notifier).setEnabled(enabled);
+    } catch (_) {}
+  }
+
+  Future<void> _checkLocationPermission() async {
+    try {
+      final enabled = await LocationService.isLocationServiceEnabled();
+      if (!enabled) {
+        if (mounted) {
+          setState(() {
+            _locationPermissionEnabled = false;
+            _locationPermissionSummary = 'Location services disabled';
+          });
+        }
+        return;
+      }
+      final perm = await LocationService.checkPermission();
+      final granted = perm == LocationPermission.whileInUse ||
+          perm == LocationPermission.always;
+      final useLive = _readLiveLocationPreference();
+      if (mounted) {
+        setState(() {
+          _locationPermissionEnabled = enabled && granted && useLive;
+          if (granted && useLive) {
+            _locationPermissionSummary = 'Allowed while using app';
+          } else if (perm == LocationPermission.deniedForever) {
+            _locationPermissionSummary = 'Disabled in device settings';
+          } else {
+            _locationPermissionSummary = 'Location access off';
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _handleLocationPermissionToggle(bool val) async {
+    if (!val) {
+      _setLiveLocationPreference(false);
+      if (mounted) {
+        setState(() {
+          _locationPermissionEnabled = false;
+          _locationPermissionSummary = 'Location access off';
+        });
+      }
+      return;
+    }
+
+    try {
+      final serviceEnabled = await LocationService.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        await LocationService.openLocationSettings();
+        if (mounted) {
+          FlashSnackBar.showInfo(
+            context,
+            'Enable location services in your device settings.',
+          );
+          setState(() {
+            _locationPermissionEnabled = false;
+            _locationPermissionSummary = 'Location services disabled';
+          });
+        }
+        return;
+      }
+
+      var perm = await LocationService.checkPermission();
+      if (perm == LocationPermission.deniedForever) {
+        await LocationService.openAppSettings();
+        if (mounted) {
+          FlashSnackBar.showInfo(
+            context,
+            'Location access is blocked in device settings.',
+          );
+          setState(() {
+            _locationPermissionEnabled = false;
+            _locationPermissionSummary = 'Disabled in device settings';
+          });
+        }
+        return;
+      }
+
+      if (perm != LocationPermission.whileInUse &&
+          perm != LocationPermission.always) {
+        perm = await LocationService.requestPermission();
+      }
+
+      final granted = perm == LocationPermission.whileInUse ||
+          perm == LocationPermission.always;
+      if (granted) {
+        _setLiveLocationPreference(true);
+        if (mounted) {
+          setState(() {
+            _locationPermissionEnabled = true;
+            _locationPermissionSummary = 'Allowed while using app';
+          });
+        }
+      } else {
+        _setLiveLocationPreference(false);
+        if (mounted) {
+          setState(() {
+            _locationPermissionEnabled = false;
+            _locationPermissionSummary =
+                perm == LocationPermission.deniedForever
+                    ? 'Disabled in device settings'
+                    : 'Permission denied';
+          });
+          if (perm == LocationPermission.deniedForever) {
+            FlashSnackBar.showInfo(
+              context,
+              'Location access is blocked in device settings.',
+            );
+          }
+        }
+      }
+    } catch (_) {
+      _setLiveLocationPreference(true);
+      if (mounted) {
+        setState(() {
+          _locationPermissionEnabled = true;
+          _locationPermissionSummary = 'Allowed while using app';
+        });
+      }
+    }
+  }
 
   String _resolveInitialEmail() {
     if (widget.email.trim().isNotEmpty) {
@@ -290,21 +443,17 @@ class _ArtistAccountSettingsScreenState extends State<ArtistAccountSettingsScree
                             ),
                           ),
                           subtitle: Text(
-                            'Manage device location permissions and map preferences',
+                            _locationPermissionSummary,
                             style: GoogleFonts.plusJakartaSans(
                               color: const Color(0xFF919696),
                               fontSize: 13,
                             ),
                           ),
-                          trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const LocationSettingsScreen(),
-                              ),
-                            );
-                          },
+                          trailing: FlashSwitch(
+                            value: _locationPermissionEnabled,
+                            onChanged: _handleLocationPermissionToggle,
+                          ),
+                          onTap: () => _handleLocationPermissionToggle(!_locationPermissionEnabled),
                         ),
                       ],
                     ),

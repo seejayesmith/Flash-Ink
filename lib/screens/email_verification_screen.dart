@@ -6,7 +6,6 @@ import '../config/dev_config.dart';
 import '../services/auth_service.dart';
 import '../services/auth/dev_mock_user.dart';
 import '../theme/app_spacing.dart';
-import '../widgets/adaptive_glass_container.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/pinned_bottom_action_scaffold.dart';
@@ -211,40 +210,36 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-          child: AdaptiveGlassContainer(
-            useGradient: false,
-            padding: const EdgeInsets.all(AppSpacing.spaceXl),
-            borderRadius: 20.0,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.mark_email_unread_outlined,
-                  size: 64,
-                  color: Color(0xFFEEC200),
+          child: Column(
+            key: const Key('email_verification_content'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.mark_email_unread_outlined,
+                size: 64,
+                color: Color(0xFFEEC200),
+              ),
+              AppGaps.gapLg,
+              Text(
+                'Verify your email',
+                style: GoogleFonts.plusJakartaSans(
+                  color: const Color(0xFFF9FAFA),
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                  height: 1.15,
                 ),
-                AppGaps.gapLg,
-                Text(
-                  'Verify your email',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFFF9FAFA),
-                    fontSize: 34,
-                    fontWeight: FontWeight.w800,
-                    height: 1.15,
-                  ),
+              ),
+              AppGaps.gapSm,
+              Text(
+                'We sent a verification link to:\n${user?.email ?? "your email"}',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.plusJakartaSans(
+                  color: const Color(0xFF919696),
+                  fontSize: 15,
+                  height: 1.4,
                 ),
-                AppGaps.gapSm,
-                Text(
-                  'We sent a verification link to:\n${user?.email ?? "your email"}',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFF919696),
-                    fontSize: 15,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

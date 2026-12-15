@@ -179,7 +179,9 @@ class OnboardingStepScaffold extends StatelessWidget {
             Expanded(
               child: CustomScrollView(
                 physics: scrollable
-                    ? const BouncingScrollPhysics()
+                    ? const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
+                      )
                     : const NeverScrollableScrollPhysics(),
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [

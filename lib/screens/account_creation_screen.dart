@@ -21,7 +21,6 @@ import '../theme/app_theme.dart';
 import 'email_auth_screen.dart';
 import 'phone_verification_screen.dart';
 import 'aesthetics_selection_screen.dart';
-import '../widgets/adaptive_glass_container.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/flow_page_layout.dart';
@@ -538,41 +537,18 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
           ),
           FlowPageLayout(
             crossAxisAlignment: CrossAxisAlignment.center,
-            headerWidget: Column(
-              children: [
-                const FlashLogo(
-                  fontSize: 64,
-                ),
-                AppGaps.headerTitleSubtitle,
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'Where artists keep every dime they earn—\nand clients discover and follow their next favorite.',
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    style: GoogleFonts.plusJakartaSans(
-                      color: const Color(0xFFD8DDDD),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      height: 1.45,
-                    ),
-                  ),
-                ),
-              ],
+            headerWidget: const FlashLogo(
+              fontSize: 64,
             ),
             child: Column(
               children: [
-                // Unified Email/Phone Input & Primary CTA within Liquid Glass Container
-                AdaptiveGlassContainer(
-                  useGradient: false,
-                  borderRadius: 20.0,
-                  padding: AppPadding.card,
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        UnifiedAuthInputField(
+                // Unified Email/Phone Input & Primary CTA
+                Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      UnifiedAuthInputField(
                           controller: _identifierController,
                           enabled: !_isLoading,
                           onChanged: (_) {
@@ -636,7 +612,6 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
                         AppButtons.primaryCTA(
                           key: const Key('unified_auth_continue_button'),
                           text: 'Continue',
-                          icon: Icons.arrow_forward,
                           isLoading: _isLoading,
                           onPressed: _isLoading ? null : _handleUnifiedContinue,
                           backgroundColor: AppTheme.gold,
@@ -644,14 +619,10 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
                         ),
                       ],
                     ),
-                  ),
                 ),
                 AppGaps.gapLg,
-                // Visual Divider with "OR CONTINUE WITH"
-                const SocialAuthDivider(),
-                AppGaps.gapMd,
-                // Circular Google & Apple buttons
-                SocialAuthRow(
+                // Full-width Google & Apple sign-in buttons
+                SocialAuthButtons(
                   onGooglePressed: () => _handleOAuth(
                     _authService.signInWithGoogle,
                     isGoogle: true,

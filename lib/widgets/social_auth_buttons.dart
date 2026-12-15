@@ -1,10 +1,16 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_buttons.dart';
+import '../theme/app_spacing.dart';
 
-/// Pixel-perfect vector painter for the official 4-color Google "G" logo.
+/// Pixel-perfect vector painter for the Google "G" logo.
+///
+/// Renders in a single monochrome [color] when provided, or the official
+/// 4-color palette when [color] is null.
 class GoogleLogoPainter extends CustomPainter {
-  const GoogleLogoPainter();
+  final Color? color;
+
+  const GoogleLogoPainter({this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -17,7 +23,7 @@ class GoogleLogoPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     // Red (Top arc)
-    paint.color = const Color(0xFFEA4335);
+    paint.color = color ?? const Color(0xFFEA4335);
     final Path redPath = Path()
       ..moveTo(24, 9.5)
       ..cubicTo(27.54, 9.5, 30.71, 10.72, 33.21, 13.1)
@@ -30,7 +36,7 @@ class GoogleLogoPainter extends CustomPainter {
     canvas.drawPath(redPath, paint);
 
     // Blue (Horizontal bar and right quadrant)
-    paint.color = const Color(0xFF4285F4);
+    paint.color = color ?? const Color(0xFF4285F4);
     final Path bluePath = Path()
       ..moveTo(46.98, 24.55)
       ..cubicTo(46.98, 22.98, 46.83, 21.46, 46.6, 20)
@@ -44,7 +50,7 @@ class GoogleLogoPainter extends CustomPainter {
     canvas.drawPath(bluePath, paint);
 
     // Yellow (Bottom-left curve)
-    paint.color = const Color(0xFFFBBC05);
+    paint.color = color ?? const Color(0xFFFBBC05);
     final Path yellowPath = Path()
       ..moveTo(10.53, 28.59)
       ..cubicTo(10.05, 27.14, 9.77, 25.6, 9.77, 24)
@@ -57,7 +63,7 @@ class GoogleLogoPainter extends CustomPainter {
     canvas.drawPath(yellowPath, paint);
 
     // Green (Bottom arc)
-    paint.color = const Color(0xFF34A853);
+    paint.color = color ?? const Color(0xFF34A853);
     final Path greenPath = Path()
       ..moveTo(24, 48)
       ..cubicTo(30.48, 48, 35.93, 45.87, 39.89, 42.19)
@@ -71,245 +77,215 @@ class GoogleLogoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant GoogleLogoPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// A standalone Google Logo widget rendered at the specified size.
 class GoogleLogo extends StatelessWidget {
   final double size;
+  final Color? color;
 
-  const GoogleLogo({super.key, this.size = 24});
+  const GoogleLogo({super.key, this.size = 24, this.color});
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: size,
       height: size,
-      child: const CustomPaint(
-        painter: GoogleLogoPainter(),
+      child: CustomPaint(
+        painter: GoogleLogoPainter(color: color),
       ),
     );
   }
 }
 
-/// Standard circular icon button base for OAuth providers.
-class CircularSocialIconButton extends StatelessWidget {
+/// Full-width brand-styled pill button base for OAuth providers.
+class SocialAuthPillButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget icon;
+  final String label;
   final Color backgroundColor;
+  final Color foregroundColor;
   final Color borderColor;
-  final double size;
   final bool isLoading;
   final Color loadingColor;
   final String semanticsLabel;
-  final String tooltip;
   final Key? buttonKey;
 
-  const CircularSocialIconButton({
+  const SocialAuthPillButton({
     super.key,
     required this.onPressed,
     required this.icon,
+    required this.label,
     required this.backgroundColor,
+    required this.foregroundColor,
     this.borderColor = Colors.transparent,
-    this.size = 44.0,
     this.isLoading = false,
-    this.loadingColor = Colors.white,
+    required this.loadingColor,
     required this.semanticsLabel,
-    required this.tooltip,
     this.buttonKey,
   });
 
   @override
   Widget build(BuildContext context) {
     final bool disabled = onPressed == null || isLoading;
-    final double effectiveHitSize = math.max(size, 48.0);
 
     return Semantics(
       button: true,
       label: semanticsLabel,
       enabled: !disabled,
-      child: Tooltip(
-        message: tooltip,
-        child: SizedBox(
-          width: effectiveHitSize,
-          height: effectiveHitSize,
-          child: Material(
-            key: buttonKey,
-            type: MaterialType.transparency,
-            shape: const CircleBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: disabled ? null : onPressed,
-              customBorder: const CircleBorder(),
-              child: Center(
-                child: Container(
-                  width: size,
-                  height: size,
-                  decoration: BoxDecoration(
-                    color: backgroundColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: borderColor,
-                      width: 1.0,
+      child: OutlinedButton(
+        key: buttonKey,
+        onPressed: disabled ? null : onPressed,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: backgroundColor,
+          foregroundColor: foregroundColor,
+          disabledBackgroundColor: backgroundColor,
+          disabledForegroundColor: foregroundColor.withAlpha(140),
+          overlayColor: const Color(0x14FFFFFF),
+          minimumSize: const Size(double.infinity, AppButtons.ctaHeightPrimary),
+          maximumSize: const Size(double.infinity, AppButtons.ctaHeightPrimary),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          side: BorderSide(
+            color: disabled ? borderColor.withAlpha(70) : borderColor,
+            width: 1.0,
+          ),
+          shape: const StadiumBorder(),
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppButtons.ctaHorizontalPadding,
+          ),
+        ),
+        child: isLoading
+            ? SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.0,
+                  valueColor: AlwaysStoppedAnimation<Color>(loadingColor),
+                ),
+              )
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    icon,
+                    const SizedBox(width: 10),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: GoogleFonts.plusJakartaSans(
+                        color: foregroundColor,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.2,
+                        height: 1.2,
+                      ),
                     ),
-                  ),
-                  child: Center(
-                    child: isLoading
-                        ? SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.0,
-                              valueColor: AlwaysStoppedAnimation<Color>(loadingColor),
-                            ),
-                          )
-                        : icon,
-                  ),
+                  ],
                 ),
               ),
-            ),
-          ),
-        ),
       ),
     );
   }
 }
 
-/// Industry-standard circular Google sign-in button.
-class CircularGoogleSignInButton extends StatelessWidget {
+/// Full-width transparent outlined Google sign-in pill button.
+class GoogleSignInButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
-  final double size;
 
-  const CircularGoogleSignInButton({
+  const GoogleSignInButton({
     super.key,
     required this.onPressed,
     this.isLoading = false,
-    this.size = 44.0,
   });
 
   @override
   Widget build(BuildContext context) {
-    return CircularSocialIconButton(
+    return SocialAuthPillButton(
       buttonKey: const Key('google_sign_in_button'),
       onPressed: onPressed,
-      size: size,
       isLoading: isLoading,
-      backgroundColor: Colors.white,
-      borderColor: const Color(0xFFD6DADA),
-      loadingColor: const Color(0xFF4285F4),
-      semanticsLabel: 'Sign in with Google',
-      tooltip: 'Continue with Google',
-      icon: const GoogleLogo(size: 20),
+      backgroundColor: Colors.transparent,
+      foregroundColor: const Color(0xFFF9FAFA),
+      borderColor: const Color(0x38FFFFFF),
+      loadingColor: const Color(0xFFF9FAFA),
+      semanticsLabel: 'Continue with Google',
+      label: 'Continue with Google',
+      icon: const GoogleLogo(size: 18, color: Color(0xFFF9FAFA)),
     );
   }
 }
 
-/// Industry-standard circular Apple sign-in button.
-class CircularAppleSignInButton extends StatelessWidget {
+/// Full-width transparent outlined Apple sign-in pill button.
+class AppleSignInButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
-  final double size;
 
-  const CircularAppleSignInButton({
+  const AppleSignInButton({
     super.key,
     required this.onPressed,
     this.isLoading = false,
-    this.size = 44.0,
   });
 
   @override
   Widget build(BuildContext context) {
-    return CircularSocialIconButton(
+    return SocialAuthPillButton(
       buttonKey: const Key('apple_sign_in_button'),
       onPressed: onPressed,
-      size: size,
       isLoading: isLoading,
-      backgroundColor: const Color(0xFF000000),
-      borderColor: const Color(0xFF383C3C),
-      loadingColor: Colors.white,
-      semanticsLabel: 'Sign in with Apple',
-      tooltip: 'Continue with Apple',
+      backgroundColor: Colors.transparent,
+      foregroundColor: const Color(0xFFF9FAFA),
+      borderColor: const Color(0x38FFFFFF),
+      loadingColor: const Color(0xFFF9FAFA),
+      semanticsLabel: 'Continue with Apple',
+      label: 'Continue with Apple',
       icon: const Icon(
         Icons.apple,
-        color: Colors.white,
-        size: 22,
+        color: Color(0xFFF9FAFA),
+        size: 20,
       ),
     );
   }
 }
 
-/// Visual divider separating standard form/auth and social sign-in.
-class SocialAuthDivider extends StatelessWidget {
-  final String label;
-
-  const SocialAuthDivider({
-    super.key,
-    this.label = 'OR CONTINUE WITH',
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        const Expanded(child: Divider(color: Color(0xFF2B2E2E), thickness: 1)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Text(
-            label,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.2,
-              color: const Color(0xFF6C7272),
-            ),
-          ),
-        ),
-        const Expanded(child: Divider(color: Color(0xFF2B2E2E), thickness: 1)),
-      ],
-    );
-  }
-}
-
-/// Centered row containing both circular Google and Apple sign-in buttons.
-class SocialAuthRow extends StatelessWidget {
+/// Stacked full-width Google and Apple sign-in buttons.
+class SocialAuthButtons extends StatelessWidget {
   final VoidCallback? onGooglePressed;
   final VoidCallback? onApplePressed;
   final bool isGoogleLoading;
   final bool isAppleLoading;
   final bool isLoading;
   final double gap;
-  final double buttonSize;
 
-  const SocialAuthRow({
+  const SocialAuthButtons({
     super.key,
     required this.onGooglePressed,
     required this.onApplePressed,
     this.isGoogleLoading = false,
     this.isAppleLoading = false,
     this.isLoading = false,
-    this.gap = 20.0,
-    this.buttonSize = 44.0,
+    this.gap = AppSpacing.spaceSm,
   });
 
   @override
   Widget build(BuildContext context) {
-    final extraHitPadding = math.max(0.0, 48.0 - buttonSize);
-    final effectiveGap = math.max(0.0, gap - extraHitPadding);
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        CircularGoogleSignInButton(
+        GoogleSignInButton(
           onPressed: isLoading ? null : onGooglePressed,
           isLoading: isGoogleLoading,
-          size: buttonSize,
         ),
-        SizedBox(width: effectiveGap),
-        CircularAppleSignInButton(
+        SizedBox(height: gap),
+        AppleSignInButton(
           onPressed: isLoading ? null : onApplePressed,
           isLoading: isAppleLoading,
-          size: buttonSize,
         ),
       ],
     );

@@ -18,7 +18,6 @@ import '../services/username_service.dart';
 import '../theme/app_buttons.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
-import '../widgets/adaptive_glass_container.dart';
 import '../widgets/app_underlined_field.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../widgets/flash_snack_bar.dart';
@@ -415,20 +414,12 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       title: 'Add a username',
       subtitle: 'You can change this later',
       ctaText: 'Continue',
-      ctaIcon: Icons.arrow_forward_rounded,
       onCtaPressed: _nextStep,
-      child: AdaptiveGlassContainer(
-        useGradient: false,
-        borderRadius: 16,
-        blurSigma: 16,
-        unselectedBorderColor: const Color(0x33EEC200),
-        unselectedBorderWidth: 1.0,
-        padding: AppPadding.card,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const AppFieldLabel('Username'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const AppFieldLabel('Username'),
             TextField(
               key: const Key('username_input_field'),
               controller: _usernameController,
@@ -535,7 +526,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               ],
             ),
           ],
-        ),
       ),
     );
   }

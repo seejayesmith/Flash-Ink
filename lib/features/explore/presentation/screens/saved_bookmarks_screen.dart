@@ -11,6 +11,7 @@ import '../../../../theme/app_radius.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../widgets/artist_card.dart';
+import '../../../../widgets/card_expand_page_route.dart';
 import '../../../../widgets/client_empty_state.dart';
 import '../../../../widgets/flash_card.dart';
 import '../../../../widgets/flash_tab_header.dart';
@@ -302,19 +303,31 @@ class _SavedBookmarksScreenContentState
         final artist = savedArtists[index];
         return SizedBox(
           height: 480,
-          child: ArtistCard(
-            artist: artist,
-            onViewProfile: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ArtistProfileScreen(
-                    artist: artist,
-                  ),
-                ),
+          child: Builder(
+            builder: (cardContext) {
+              return ArtistCard(
+                artist: artist,
+                onViewProfile: () {
+                  Navigator.push(
+                    context,
+                    CardExpandPageRoute(
+                      page: ArtistProfileScreen(
+                        artist: artist,
+                      ),
+                      sourceRect:
+                          CardExpandPageRoute.rectFromContext(cardContext),
+                      sourceChild: ArtistCard(
+                        artist: artist,
+                        showOuterBorder: false,
+                        onViewProfile: () {},
+                        onToggleFavorite: () {},
+                      ),
+                    ),
+                  );
+                },
+                onToggleFavorite: () => _removeArtist(artist),
               );
             },
-            onToggleFavorite: () => _removeArtist(artist),
           ),
         );
       },

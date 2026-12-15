@@ -353,16 +353,9 @@ class _InlineEmailVerificationTileState
                     )),
         ),
         if (_isExpanded)
-          Container(
+          Padding(
             key: const Key('inline_email_expansion_container'),
-            width: double.infinity,
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.black.withAlpha(80),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.darkBorder),
-            ),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             child: _awaitingLinkConfirmation
                 ? _buildWaitingForVerificationContent(
                     pendingEmail ?? trimmedEmail,

@@ -231,37 +231,53 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   borderRadius: BorderRadius.circular(AppRadius.radiusFull),
                   border: Border.all(color: AppTheme.cardBorder, width: 1.2),
                 ),
-                child: TextField(
-                  controller: _searchController,
-                  focusNode: _searchFocusNode,
-                  onTapOutside: (_) => _dismissKeyboard(),
-                  textAlignVertical: TextAlignVertical.center,
-                  onChanged: (val) {
-                    setState(() {
-                      _query = val;
-                    });
-                  },
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppTheme.textPrimary,
-                    fontSize: 14,
-                  ),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: 'Search conversations...',
-                    hintStyle: GoogleFonts.plusJakartaSans(
-                      color: AppTheme.navInactive,
-                      fontSize: 13,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(left: 14, right: 10),
+                      child: Icon(Icons.search, color: AppTheme.navInactive, size: 20),
                     ),
-                    prefixIcon: const Icon(Icons.search,
-                        color: AppTheme.gold, size: 20),
-                    prefixIconConstraints:
-                        const BoxConstraints(minWidth: 48, minHeight: 48),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    disabledBorder: InputBorder.none,
-                    contentPadding: const EdgeInsets.only(right: 16),
-                  ),
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        focusNode: _searchFocusNode,
+                        onTapOutside: (_) => _dismissKeyboard(),
+                        textAlignVertical: TextAlignVertical.center,
+                        onChanged: (val) {
+                          setState(() {
+                            _query = val;
+                          });
+                        },
+                        style: GoogleFonts.plusJakartaSans(
+                          color: AppTheme.textPrimary,
+                          fontSize: 14,
+                          height: 1.2,
+                        ).copyWith(
+                          leadingDistribution: TextLeadingDistribution.even,
+                        ),
+                        decoration: InputDecoration(
+                          isCollapsed: true,
+                          hintText: 'Search conversations...',
+                          hintStyle: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.navInactive,
+                            fontSize: 14,
+                            height: 1.2,
+                          ).copyWith(
+                            leadingDistribution: TextLeadingDistribution.even,
+                          ),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          contentPadding: const EdgeInsets.only(
+                            bottom: 5,
+                            right: 16,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

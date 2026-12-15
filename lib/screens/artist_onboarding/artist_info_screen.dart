@@ -10,8 +10,6 @@ import '../../providers/app_providers.dart';
 import '../../services/auth_service.dart';
 import '../../services/auth/dev_mock_user.dart';
 import '../../services/username_service.dart';
-import '../../theme/app_spacing.dart';
-import '../../widgets/adaptive_glass_container.dart';
 import '../../widgets/app_underlined_field.dart';
 import '../../widgets/fade_page_route.dart';
 import '../../widgets/flash_snack_bar.dart';
@@ -429,7 +427,19 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
       if (enteredFormattedPhone.isNotEmpty) {
         await _authService.verifyPhoneNumber(
           phoneNumber: enteredFormattedPhone,
-          onVerificationCompleted: (_) async {
+          onVerificationCompleted: (credential) async {
+            final current = _authService.currentUser;
+            if (current != null) {
+              try {
+                await current.linkWithCredential(credential);
+              } catch (_) {}
+              try {
+                await _authService.updatePhoneVerificationStatus(
+                  uid: current.uid,
+                  phoneNumber: enteredFormattedPhone,
+                );
+              } catch (_) {}
+            }
             if (!mounted) return;
             setState(() => _isLoading = false);
             FocusManager.instance.primaryFocus?.unfocus();
@@ -630,7 +640,6 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
         title: 'Artist Profile',
         subtitle: _subtitle,
         ctaText: 'Continue',
-        ctaIcon: Icons.arrow_forward,
         ctaKey: const Key('continue_artist_info_button'),
         isCtaLoading: _isLoading,
         onCtaPressed: _isLoading ? null : _handleContinue,
@@ -644,14 +653,10 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
           renderInternalHeaderAndCTA: false,
           child: Form(
             key: _formKey,
-            child: AdaptiveGlassContainer(
-              useGradient: false,
-              padding: AppPadding.card,
-              borderRadius: 16,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Name
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Name
                   _buildTextField(
                     key: const Key('artist_name_handle_field'),
                     label: 'Name or Artist Handle',
@@ -791,7 +796,6 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
                     ],
                   ),
                 ],
-              ),
             ),
           ),
         ),

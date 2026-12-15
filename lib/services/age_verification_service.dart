@@ -3,6 +3,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../config/dev_config.dart';
 import '../core/utils/age_validator.dart';
@@ -32,9 +33,25 @@ class AgeVerificationResult {
   });
 }
 
+/// Snapshot of a user's 18+ age-gate status resolved across Firebase Auth
+/// Custom Claims and `/users/{uid}` in Firestore.
+class AgeGateEvaluation {
+  final bool isVerified;
+  final bool isBlocked;
+  final Map<String, dynamic>? userData;
+  final bool userDocFetchFailed;
+
+  const AgeGateEvaluation({
+    required this.isVerified,
+    required this.isBlocked,
+    this.userData,
+    this.userDocFetchFailed = false,
+  });
+}
+
 /// Handles server-authoritative 18+ age verification via the `verifyDateOfBirth`
 /// Cloud Function, with a deterministic fallback for local dev bypass and
-/// injected-Firestore widget tests.
+/// in-memory `FakeFirebaseFirestore` widget tests.
 class AgeVerificationService {
   final FirebaseFirestore? firestore;
   final FirebaseFunctions? functions;
@@ -45,6 +62,186 @@ class AgeVerificationService {
     this.functions,
     DateTime Function()? nowProvider,
   }) : _nowProvider = nowProvider ?? DateTime.now;
+
+  /// Returns `true` only when [db] is an in-memory unit/widget test double
+  /// (such as `FakeFirebaseFirestore` or `MockFirebaseFirestore`), and `false`
+  /// for live `FirebaseFirestore.instance`.
+  static bool isTestFirestoreDouble(FirebaseFirestore? db) {
+    if (db == null) return false;
+    final typeName = db.runtimeType.toString();
+    return typeName.contains('Fake') || typeName.contains('Mock');
+  }
+
+  /// Safely reads server-minted Firebase Auth Custom Claims from [user].
+  static Future<Map<String, dynamic>?> readTokenClaims(
+    User? user, {
+    bool forceRefresh = false,
+  }) async {
+    if (user == null || user is DevMockUser) return null;
+    try {
+      final tokenResult = await user.getIdTokenResult(forceRefresh);
+      return tokenResult.claims;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Returns `true` if either Firestore `/users/{uid}` or server-minted Auth
+  /// Custom Claims mark the account as underage-restricted (`ageBlocked`).
+  static bool isAccountAgeBlocked({
+    Map<String, dynamic>? userData,
+    Map<String, dynamic>? claims,
+  }) {
+    if (userData != null && userData['ageBlocked'] == true) {
+      return true;
+    }
+    if (claims != null && claims['ageBlocked'] == true) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Returns `true` when an account has already completed 18+ age verification
+  /// via Firebase Auth Custom Claims (`ageVerified: true`), Firestore
+  /// `/users/{uid}.ageVerified == true`, or a persisted adult `dateOfBirth`.
+  static bool isAccountAgeVerified({
+    Map<String, dynamic>? userData,
+    Map<String, dynamic>? claims,
+    DateTime? now,
+  }) {
+    if (isAccountAgeBlocked(userData: userData, claims: claims)) {
+      return false;
+    }
+    if (claims != null && claims['ageVerified'] == true) {
+      return true;
+    }
+    if (userData == null) {
+      return false;
+    }
+    if (userData['ageVerified'] == true) {
+      return true;
+    }
+    if (userData['ageVerified'] == false) {
+      return false;
+    }
+
+    final rawDob = userData['dateOfBirth'];
+    if (rawDob is String && rawDob.trim().isNotEmpty) {
+      final parsed = AgeValidator.parseIsoDate(rawDob);
+      if (parsed != null &&
+          AgeValidator.calculateAge(parsed, now: now) >=
+              AgeValidator.minimumAgeYears) {
+        return true;
+      }
+    } else if (rawDob is Timestamp) {
+      final parsed = rawDob.toDate();
+      if (AgeValidator.calculateAge(parsed, now: now) >=
+          AgeValidator.minimumAgeYears) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Evaluates a signed-in user's 18+ age verification state across refreshed
+  /// Firebase Auth Custom Claims and `/users/{uid}` in Firestore.
+  ///
+  /// When running against live Firestore (`!isTestFirestoreDouble`), bypasses
+  /// stale local offline cache via `Source.server` before concluding that an
+  /// established account lacks age verification.
+  static Future<AgeGateEvaluation> evaluateUserAgeGate({
+    required User user,
+    FirebaseFirestore? firestore,
+    Map<String, dynamic>? preloadedClaims,
+    bool forceRefreshToken = false,
+    Duration timeout = const Duration(seconds: 6),
+    DateTime? now,
+  }) async {
+    final claims = preloadedClaims ??
+        await readTokenClaims(user, forceRefresh: forceRefreshToken);
+
+    Map<String, dynamic>? data;
+    bool fetchFailed = false;
+    bool fromCache = false;
+
+    if (firestore != null) {
+      final userDocRef = firestore.collection('users').doc(user.uid);
+      try {
+        final doc = await userDocRef.get().timeout(timeout);
+        data = doc.data();
+        try {
+          fromCache = doc.metadata.isFromCache;
+        } catch (_) {}
+      } catch (_) {
+        fetchFailed = true;
+      }
+
+      final bool provisionallyVerified = isAccountAgeVerified(
+        userData: data,
+        claims: claims,
+        now: now,
+      );
+      final bool provisionallyBlocked = isAccountAgeBlocked(
+        userData: data,
+        claims: claims,
+      );
+
+      // If local cache missed, returned a stale pre-verification snapshot, or
+      // the initial read failed on live Firestore, query the server directly
+      // before deciding to prompt an established user for DOB again.
+      final bool isHeadlessWidgetTest =
+          WidgetsBinding.instance.runtimeType.toString().contains('Test');
+      if (!isTestFirestoreDouble(firestore) &&
+          !isHeadlessWidgetTest &&
+          !provisionallyBlocked &&
+          (fetchFailed || fromCache || !provisionallyVerified)) {
+        try {
+          final serverDoc = await userDocRef
+              .get(const GetOptions(source: Source.server))
+              .timeout(timeout);
+          data = serverDoc.data();
+          fetchFailed = false;
+        } catch (_) {
+          // Retain cached `data` (if any) and `claims` when offline.
+        }
+      }
+    }
+
+    // If neither cached Firestore nor token claims yet show verification on a
+    // live user and claims were not force-refreshed yet, refresh claims once
+    // in case verification completed on another device/session.
+    Map<String, dynamic>? effectiveClaims = claims;
+    if (!forceRefreshToken &&
+        !isAccountAgeBlocked(userData: data, claims: effectiveClaims) &&
+        !isAccountAgeVerified(
+          userData: data,
+          claims: effectiveClaims,
+          now: now,
+        )) {
+      final refreshedClaims =
+          await readTokenClaims(user, forceRefresh: true);
+      if (refreshedClaims != null) {
+        effectiveClaims = refreshedClaims;
+      }
+    }
+
+    final isBlocked = isAccountAgeBlocked(
+      userData: data,
+      claims: effectiveClaims,
+    );
+    final isVerified = isAccountAgeVerified(
+      userData: data,
+      claims: effectiveClaims,
+      now: now,
+    );
+
+    return AgeGateEvaluation(
+      isVerified: isVerified,
+      isBlocked: isBlocked,
+      userData: data,
+      userDocFetchFailed: fetchFailed,
+    );
+  }
 
   /// Verifies [birthDate] for [user], persists the outcome, and returns whether
   /// the user is allowed to proceed or must be denied access.
@@ -58,13 +255,14 @@ class AgeVerificationService {
     final localIsAdult = localAge >= AgeValidator.minimumAgeYears;
 
     final bool isMockUser = user == null || user is DevMockUser;
-    final bool hasInjectedFirestore = firestore != null;
+    final bool isTestFirestore = isTestFirestoreDouble(firestore);
     final bool hasInjectedFunctions = functions != null;
 
     // 1. Prefer server-authoritative Cloud Function when explicitly injected or
-    //    when running with a live Firebase Auth user and no injected test Firestore.
+    //    when running with a live Firebase Auth user against live Firestore
+    //    (even when callers pass `FirebaseFirestore.instance` explicitly).
     if (hasInjectedFunctions ||
-        (!isMockUser && !hasInjectedFirestore && Firebase.apps.isNotEmpty)) {
+        (!isMockUser && !isTestFirestore && Firebase.apps.isNotEmpty)) {
       try {
         final resolvedFunctions = functions ?? FirebaseFunctions.instance;
         final callable = resolvedFunctions.httpsCallable('verifyDateOfBirth');
@@ -88,7 +286,7 @@ class AgeVerificationService {
         }
 
         // Refresh ID token so custom claims (`ageVerified: true`) are immediately
-        // available to Firestore Security Rules on subsequent writes.
+        // available to Firestore Security Rules and subsequent sign-in checks.
         if (user != null) {
           try {
             await user.getIdToken(true);
@@ -97,7 +295,7 @@ class AgeVerificationService {
 
         return AgeVerificationResult(
           status: AgeVerificationStatus.verified,
-          isoDateOfBirth: isoDob,
+          isoDateOfBirth: (data['dateOfBirth'] as String?) ?? isoDob,
         );
       } on FirebaseFunctionsException catch (e) {
         if (e.code == 'invalid-argument') {
@@ -130,8 +328,8 @@ class AgeVerificationService {
       }
     }
 
-    // 2. Fallback path for DevMockUser, injected FakeFirebaseFirestore tests,
-    //    or debug environments without deployed Cloud Functions.
+    // 2. Fallback path for DevMockUser, in-memory FakeFirebaseFirestore tests,
+    //    or local emulator environments without deployed Cloud Functions.
     final resolvedDb = _resolveFirestore();
     if (resolvedDb != null && user != null) {
       try {
@@ -151,8 +349,10 @@ class AgeVerificationService {
             .timeout(const Duration(seconds: 6));
       } catch (_) {
         // Never report verified when a live Firestore fallback write is rejected
-        // (e.g., by Firestore Security Rules in debug mode).
-        if (!isMockUser && !hasInjectedFirestore) {
+        // (e.g., by Firestore Security Rules in debug mode) — otherwise the user
+        // enters the app without their age verification being persisted and gets
+        // re-prompted on every subsequent login.
+        if (!isMockUser && !isTestFirestore) {
           return const AgeVerificationResult(
             status: AgeVerificationStatus.error,
             message:

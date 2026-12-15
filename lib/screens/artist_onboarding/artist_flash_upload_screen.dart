@@ -625,13 +625,9 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
   Widget _buildItemDetailsCard() {
     final styleOptions = ['TRADITIONAL', 'BLACKWORK', 'NEO-TRAD', 'JAPANESE', '+ CUSTOM'];
 
-    return AdaptiveGlassContainer(
-      useGradient: false,
-      borderRadius: 16,
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
           Center(
             child: Text(
               'Upload Flash: Item Details',
@@ -926,7 +922,6 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
             foregroundColor: const Color(0xFF121414),
           ),
         ],
-      ),
     );
   }
 

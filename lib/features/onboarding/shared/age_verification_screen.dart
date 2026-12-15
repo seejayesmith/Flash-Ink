@@ -1,10 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/utils/age_validator.dart';
+import '../../../providers/app_providers.dart';
 import '../../../screens/auth_routing.dart';
 import '../../../screens/role_selection_screen.dart';
 import '../../../services/age_verification_service.dart';
@@ -27,6 +30,7 @@ class AgeVerificationScreen extends StatefulWidget {
   final String? defaultRole;
   final AuthService? authService;
   final FirebaseFirestore? firestore;
+  final FirebaseFunctions? functions;
   final AgeVerificationService? ageVerificationService;
   final DateTime Function()? nowProvider;
   final VoidCallback? onVerified;
@@ -38,6 +42,7 @@ class AgeVerificationScreen extends StatefulWidget {
     this.defaultRole,
     this.authService,
     this.firestore,
+    this.functions,
     this.ageVerificationService,
     this.nowProvider,
     this.onVerified,
@@ -54,8 +59,20 @@ class _AgeVerificationScreenState extends State<AgeVerificationScreen> {
       widget.ageVerificationService ??
           AgeVerificationService(
             firestore: widget.firestore,
+            functions: widget.functions ?? _readProviderFunctions(),
             nowProvider: widget.nowProvider,
           );
+
+  FirebaseFunctions? _readProviderFunctions() {
+    try {
+      return ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(firebaseFunctionsProvider);
+    } catch (_) {
+      return null;
+    }
+  }
 
   final _monthController = TextEditingController();
   final _dayController = TextEditingController();
@@ -488,7 +505,6 @@ class _AgeVerificationScreenState extends State<AgeVerificationScreen> {
               subtitle:
                   'Flash.Ink is for adults 18 and older. Enter your date of birth to continue.',
               ctaText: 'Continue',
-              ctaIcon: Icons.arrow_forward_rounded,
               ctaKey: const Key('dob_continue_button'),
               isCtaLoading: _isSubmitting,
               onCtaPressed: _handleSubmit,

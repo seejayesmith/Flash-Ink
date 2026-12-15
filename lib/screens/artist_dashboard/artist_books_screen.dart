@@ -3079,24 +3079,11 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
 
   /// Location / Guest spot note
   Widget _buildLocationCard() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E2121),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF282C2C)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppUnderlinedTextField(
-            key: const Key('books_location_field'),
-            label: 'Studio or Guest Spot Location',
-            controller: _locationController,
-            hintText: 'e.g. OddMaree Studio • Portland, OR',
-          ),
-        ],
-      ),
+    return AppUnderlinedTextField(
+      key: const Key('books_location_field'),
+      label: 'Studio or Guest Spot Location',
+      controller: _locationController,
+      hintText: 'e.g. OddMaree Studio • Portland, OR',
     );
   }
 

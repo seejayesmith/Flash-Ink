@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/age_verification_service.dart';
+import '../services/auth/auth_account_lifecycle.dart';
 import '../services/auth/email_link_coordinator.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
@@ -93,6 +95,12 @@ class _SplashScreenState extends State<SplashScreen> {
       if (user != null) {
         // Anonymous guests bypass profile setup directly to MainFeed
         if (user.isAnonymous) {
+          unawaited(
+            AuthAccountLifecycle.refreshGuestSessionExpiry(
+              user: user,
+              firestoreOverride: widget.firestore,
+            ),
+          );
           nextScreen = const MainFeedScreen();
         } else {
           // Check for unverified email accounts
@@ -128,7 +136,39 @@ class _SplashScreenState extends State<SplashScreen> {
               .doc(user.uid)
               .get()
               .timeout(const Duration(seconds: 6));
-          final data = doc.data();
+          Map<String, dynamic>? data = doc.data();
+          final tokenClaims = await AgeVerificationService.readTokenClaims(
+            user,
+            forceRefresh: false,
+          );
+
+          bool fromCache = false;
+          try {
+            fromCache = doc.metadata.isFromCache;
+          } catch (_) {}
+
+          final bool isHeadlessWidgetTest =
+              WidgetsBinding.instance.runtimeType.toString().contains('Test');
+          if (!AgeVerificationService.isTestFirestoreDouble(firestore) &&
+              !isHeadlessWidgetTest &&
+              !AgeVerificationService.isAccountAgeBlocked(
+                userData: data,
+                claims: tokenClaims,
+              ) &&
+              (fromCache ||
+                  !AgeVerificationService.isAccountAgeVerified(
+                    userData: data,
+                    claims: tokenClaims,
+                  ))) {
+            try {
+              final serverDoc = await firestore
+                  .collection('users')
+                  .doc(user.uid)
+                  .get(const GetOptions(source: Source.server))
+                  .timeout(const Duration(seconds: 6));
+              data = serverDoc.data();
+            } catch (_) {}
+          }
 
           // 18+ Age Gate Enforcement on cold-start session restoration.
           String? sessionEmail;
@@ -137,7 +177,10 @@ class _SplashScreenState extends State<SplashScreen> {
           } catch (_) {}
           sessionEmail ??= data?['email'] as String?;
 
-          if (data != null && data['ageBlocked'] == true) {
+          if (AgeVerificationService.isAccountAgeBlocked(
+            userData: data,
+            claims: tokenClaims,
+          )) {
             try {
               await effectiveAuth.signOut();
             } catch (_) {}
@@ -149,10 +192,11 @@ class _SplashScreenState extends State<SplashScreen> {
             return;
           }
 
-          final bool isAgeVerified = data != null &&
-              data['ageVerified'] == true &&
-              data['dateOfBirth'] is String &&
-              (data['dateOfBirth'] as String).trim().isNotEmpty;
+          final bool isAgeVerified =
+              AgeVerificationService.isAccountAgeVerified(
+            userData: data,
+            claims: tokenClaims,
+          );
           if (!isAgeVerified) {
             final intendedRole = (data?['activeMode'] as String?) ??
                 (data?['onboardingRole'] as String?);
@@ -166,7 +210,7 @@ class _SplashScreenState extends State<SplashScreen> {
             return;
           }
 
-          final profileCompleted = data['profileCompleted'] == true;
+          final profileCompleted = data?['profileCompleted'] == true;
 
           // Check if artist document exists and whether artist onboarding is completed
           bool isArtistDoc = false;
@@ -184,13 +228,14 @@ class _SplashScreenState extends State<SplashScreen> {
           } catch (_) {}
 
           final bool hasLegacyOrClaimArtist = verifiedRole == 'artist' ||
-              ((data['isArtist'] == true || data['role'] == 'artist') &&
+              (data != null &&
+                  (data['isArtist'] == true || data['role'] == 'artist') &&
                   profileCompleted);
           final bool isArtistOnboarded =
               artistDocCompleted || (!isArtistDoc && hasLegacyOrClaimArtist);
 
           // If role was missing in Firestore and not an artist, backfill default 'client' role
-          if (!isArtistOnboarded && data['role'] == null) {
+          if (!isArtistOnboarded && data != null && data['role'] == null) {
             try {
               await firestore
                   .collection('users')
@@ -203,8 +248,8 @@ class _SplashScreenState extends State<SplashScreen> {
           }
 
           final String? persistedMode = AuthService.activeAppMode ??
-              (data['activeMode'] as String?) ??
-              (data['onboardingRole'] as String?);
+              (data?['activeMode'] as String?) ??
+              (data?['onboardingRole'] as String?);
           final String effectiveMode =
               persistedMode ?? (isArtistOnboarded ? 'artist' : 'client');
           AuthService.activeAppMode = effectiveMode;
@@ -216,18 +261,18 @@ class _SplashScreenState extends State<SplashScreen> {
             try {
               displayName = user.displayName;
             } catch (_) {}
-            displayName ??= (data['username'] as String?) ??
-                (data['displayName'] as String?);
+            displayName ??= (data?['username'] as String?) ??
+                (data?['displayName'] as String?);
             String? phoneNumber;
             try {
               phoneNumber = user.phoneNumber;
             } catch (_) {}
-            phoneNumber ??= data['phoneNumber'] as String?;
+            phoneNumber ??= data?['phoneNumber'] as String?;
             String? userEmail;
             try {
               userEmail = user.email;
             } catch (_) {}
-            userEmail ??= data['email'] as String?;
+            userEmail ??= data?['email'] as String?;
             nextScreen = ArtistInfoScreen(
               authService: widget.authService,
               initialName: displayName,
@@ -235,7 +280,7 @@ class _SplashScreenState extends State<SplashScreen> {
               initialPhone: phoneNumber,
             );
           } else {
-            final aesthetics = data['aesthetics'];
+            final aesthetics = data?['aesthetics'];
             final hasAesthetics = aesthetics is List && aesthetics.isNotEmpty;
             final hasBasicProfile = profileCompleted || isArtistOnboarded;
 

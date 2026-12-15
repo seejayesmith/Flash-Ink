@@ -158,19 +158,13 @@ class GuestAuthPromptBottomSheet extends StatefulWidget {
       } catch (_) {}
     }
 
-    Map<String, dynamic>? data;
-    if (resolvedDb != null) {
-      try {
-        final doc = await resolvedDb
-            .collection('users')
-            .doc(user.uid)
-            .get()
-            .timeout(const Duration(seconds: 6));
-        data = doc.data();
-      } catch (_) {
-        data = null;
-      }
-    }
+    final ageGate = await AgeVerificationService.evaluateUserAgeGate(
+      user: user,
+      firestore: resolvedDb,
+      timeout: const Duration(seconds: 6),
+      now: nowProvider?.call(),
+    );
+    final Map<String, dynamic>? data = ageGate.userData;
 
     if (!context.mounted) return false;
 
@@ -178,8 +172,9 @@ class GuestAuthPromptBottomSheet extends StatefulWidget {
     try {
       email = user.email;
     } catch (_) {}
+    email ??= data?['email'] as String?;
 
-    if (data != null && data['ageBlocked'] == true) {
+    if (ageGate.isBlocked) {
       try {
         await authService.signOut();
       } catch (_) {}
@@ -197,11 +192,7 @@ class GuestAuthPromptBottomSheet extends StatefulWidget {
       return false;
     }
 
-    final bool isAgeVerified = data != null &&
-        data['ageVerified'] == true &&
-        data['dateOfBirth'] is String &&
-        (data['dateOfBirth'] as String).trim().isNotEmpty;
-    if (isAgeVerified) {
+    if (ageGate.isVerified) {
       return true;
     }
 
@@ -418,17 +409,6 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: const Color(0xFFEEC200).withAlpha(30),
-                      border: Border.all(
-                        color: const Color(0xFFEEC200).withAlpha(120),
-                        width: 1.5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFEEC200).withAlpha(25),
-                          blurRadius: 16,
-                          spreadRadius: 2,
-                        ),
-                      ],
                     ),
                     child: Icon(
                       widget.actionType.icon,
@@ -493,8 +473,8 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
                   AppGaps.gapMd,
                 ],
 
-                // Social Auth Row (Google & Apple)
-                SocialAuthRow(
+                // Full-width Social Auth Buttons (Google & Apple)
+                SocialAuthButtons(
                   onGooglePressed: () => _handleOAuth(
                     _authService.linkWithGoogle,
                     isGoogle: true,
@@ -507,11 +487,7 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
                   isGoogleLoading: _isGoogleLoading,
                   isAppleLoading: _isAppleLoading,
                 ),
-                AppGaps.gapMd,
-
-                // Divider
-                const SocialAuthDivider(),
-                AppGaps.gapMd,
+                AppGaps.gapLg,
 
                 // Expandable Email Auth Section
                 if (!_showEmailFields)

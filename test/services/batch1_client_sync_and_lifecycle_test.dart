@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -24,25 +25,63 @@ class _FakeDeleteAuthUser extends Fake implements User {
   @override
   final bool isAnonymous;
   bool deleteCalled = false;
+  FirebaseAuthException? linkExceptionToThrow;
 
   _FakeDeleteAuthUser({
     this.uid = 'user_delete_test_1',
     this.email = 'user@example.com',
     this.displayName = 'Test User',
     this.isAnonymous = false,
+    this.linkExceptionToThrow,
   });
 
   @override
   Future<void> delete() async {
     deleteCalled = true;
   }
+
+  @override
+  Future<UserCredential> linkWithCredential(AuthCredential credential) async {
+    if (linkExceptionToThrow != null) {
+      throw linkExceptionToThrow!;
+    }
+    return _FakeUserCredential(this);
+  }
+}
+
+class _FakeUserCredential extends Fake implements UserCredential {
+  @override
+  final User? user;
+
+  _FakeUserCredential(this.user);
 }
 
 class _FakeDeleteFirebaseAuth extends Fake implements FirebaseAuth {
   @override
-  final User? currentUser;
+  User? currentUser;
+  bool signOutCalled = false;
+  User? signInWithEmailLinkUser;
 
-  _FakeDeleteFirebaseAuth(this.currentUser);
+  _FakeDeleteFirebaseAuth(this.currentUser, {this.signInWithEmailLinkUser});
+
+  @override
+  Future<void> signOut() async {
+    signOutCalled = true;
+    currentUser = null;
+  }
+
+  @override
+  bool isSignInWithEmailLink(String emailLink) =>
+      emailLink.contains('oobCode=');
+
+  @override
+  Future<UserCredential> signInWithEmailLink({
+    required String email,
+    required String emailLink,
+  }) async {
+    currentUser = signInWithEmailLinkUser;
+    return _FakeUserCredential(signInWithEmailLinkUser);
+  }
 }
 
 class _FakeDeleteAccountFunctions extends Fake implements FirebaseFunctions {
@@ -732,6 +771,139 @@ void main() {
             await fakeDb.collection('users').doc(guestUser.uid).get();
         expect(doc.exists, isFalse);
         expect(guestUser.deleteCalled, isTrue);
+      },
+    );
+
+    test(
+      'refreshGuestSessionExpiry slides expiresAt forward by 30 days for active guests and ignores permanent users',
+      () async {
+        final fakeDb = FakeFirebaseFirestore();
+        final initialExpiry = DateTime.utc(2026, 12, 15);
+        final refreshedNow = DateTime.utc(2026, 12, 10);
+
+        await fakeDb.collection('users').doc('guest_slide_1').set({
+          'uid': 'guest_slide_1',
+          'isAnonymous': true,
+          'expiresAt': Timestamp.fromDate(initialExpiry),
+        });
+        await fakeDb.collection('users').doc('perm_slide_1').set({
+          'uid': 'perm_slide_1',
+          'isAnonymous': false,
+        });
+
+        await AuthAccountLifecycle.refreshGuestSessionExpiry(
+          user: _FakeDeleteAuthUser(
+            uid: 'guest_slide_1',
+            email: null,
+            isAnonymous: true,
+          ),
+          firestoreOverride: fakeDb,
+          nowOverride: refreshedNow,
+        );
+        await AuthAccountLifecycle.refreshGuestSessionExpiry(
+          user: _FakeDeleteAuthUser(
+            uid: 'perm_slide_1',
+            email: 'perm@example.com',
+            isAnonymous: false,
+          ),
+          firestoreOverride: fakeDb,
+          nowOverride: refreshedNow,
+        );
+
+        final guestSnap =
+            await fakeDb.collection('users').doc('guest_slide_1').get();
+        final updatedExpiry =
+            (guestSnap.data()?['expiresAt'] as Timestamp).toDate().toUtc();
+        expect(
+          updatedExpiry,
+          refreshedNow.add(AuthAccountLifecycle.guestSessionTtl),
+        );
+
+        final permSnap =
+            await fakeDb.collection('users').doc('perm_slide_1').get();
+        expect(permSnap.data()?.containsKey('expiresAt'), isFalse);
+      },
+    );
+
+    test(
+      'AuthService.signOut invokes deleteGuestSession for anonymous sessions but not permanent sessions',
+      () async {
+        final fakeDb = FakeFirebaseFirestore();
+        final guestFunctions = _FakeDeleteAccountFunctions();
+        final guestAuth = _FakeDeleteFirebaseAuth(
+          _FakeDeleteAuthUser(
+            uid: 'guest_so_1',
+            email: null,
+            isAnonymous: true,
+          ),
+        );
+        final guestService = AuthService(
+          auth: guestAuth,
+          firestore: fakeDb,
+          functions: guestFunctions,
+        );
+
+        await guestService.signOut();
+        expect(guestFunctions.calledNames, ['deleteGuestSession']);
+        expect(guestAuth.signOutCalled, isTrue);
+
+        final permFunctions = _FakeDeleteAccountFunctions();
+        final permAuth = _FakeDeleteFirebaseAuth(
+          _FakeDeleteAuthUser(
+            uid: 'perm_so_1',
+            email: 'perm@example.com',
+            isAnonymous: false,
+          ),
+        );
+        final permService = AuthService(
+          auth: permAuth,
+          firestore: fakeDb,
+          functions: permFunctions,
+        );
+
+        await permService.signOut();
+        expect(permFunctions.calledNames, isEmpty);
+        expect(permAuth.signOutCalled, isTrue);
+      },
+    );
+
+    test(
+      'AuthService.completeSignInWithEmailLink cleans up abandoned guest session on email-already-in-use collision',
+      () async {
+        final fakeDb = FakeFirebaseFirestore();
+        final fakeFunctions = _FakeDeleteAccountFunctions();
+        final collidingGuest = _FakeDeleteAuthUser(
+          uid: 'guest_collision_1',
+          email: null,
+          isAnonymous: true,
+          linkExceptionToThrow: FirebaseAuthException(
+            code: 'email-already-in-use',
+            message: 'Email already belongs to another account.',
+          ),
+        );
+        final existingPermUser = _FakeDeleteAuthUser(
+          uid: 'existing_perm_1',
+          email: 'existing@example.com',
+          isAnonymous: false,
+        );
+        final fakeAuth = _FakeDeleteFirebaseAuth(
+          collidingGuest,
+          signInWithEmailLinkUser: existingPermUser,
+        );
+        final authService = AuthService(
+          auth: fakeAuth,
+          firestore: fakeDb,
+          functions: fakeFunctions,
+        );
+
+        final cred = await authService.completeSignInWithEmailLink(
+          email: 'existing@example.com',
+          emailLink:
+              'https://flash-ink-app.firebaseapp.com/finishSignIn?mode=signIn&oobCode=test123',
+        );
+
+        expect(fakeFunctions.calledNames, ['deleteGuestSession']);
+        expect(cred.user?.uid, 'existing_perm_1');
       },
     );
   });

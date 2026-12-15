@@ -719,80 +719,95 @@ class _StudioMapScreenContentState
                           border:
                               Border.all(color: AppTheme.darkBorder, width: 1.2),
                         ),
-                        child: TextField(
-                          key: const Key('studio_map_search_field'),
-                          controller: _searchController,
-                          textInputAction: TextInputAction.search,
-                          textAlignVertical: TextAlignVertical.center,
-                          onChanged: _onSearchInputChanged,
-                          onSubmitted: _submitTextSearch,
-                          style: GoogleFonts.plusJakartaSans(
-                            color: AppTheme.textPrimary,
-                            fontSize: 14,
-                          ),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: 'Search tattoo shops or cities...',
-                            hintStyle: GoogleFonts.plusJakartaSans(
-                              color: AppTheme.navInactive,
-                              fontSize: 13,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(left: 14, right: 10),
+                              child: Icon(
+                                Icons.search_rounded,
+                                color: AppTheme.navInactive,
+                                size: 20,
+                              ),
                             ),
-                            prefixIcon: const Icon(
-                              Icons.search_rounded,
-                              color: AppTheme.gold,
-                              size: 20,
+                            Expanded(
+                              child: TextField(
+                                key: const Key('studio_map_search_field'),
+                                controller: _searchController,
+                                textInputAction: TextInputAction.search,
+                                textAlignVertical: TextAlignVertical.center,
+                                onChanged: _onSearchInputChanged,
+                                onSubmitted: _submitTextSearch,
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: AppTheme.textPrimary,
+                                  fontSize: 14,
+                                  height: 1.2,
+                                ).copyWith(
+                                  leadingDistribution:
+                                      TextLeadingDistribution.even,
+                                ),
+                                decoration: InputDecoration(
+                                  isCollapsed: true,
+                                  hintText: 'Search tattoo shops or cities...',
+                                  hintStyle: GoogleFonts.plusJakartaSans(
+                                    color: AppTheme.navInactive,
+                                    fontSize: 14,
+                                    height: 1.2,
+                                  ).copyWith(
+                                    leadingDistribution:
+                                        TextLeadingDistribution.even,
+                                  ),
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  disabledBorder: InputBorder.none,
+                                  contentPadding: EdgeInsets.only(
+                                    bottom: 5,
+                                    right: (_isAutocompleteLoading ||
+                                            _isLoadingPlaces ||
+                                            _searchController.text.isNotEmpty)
+                                        ? 0
+                                        : 14,
+                                  ),
+                                ),
+                              ),
                             ),
-                            prefixIconConstraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            suffixIcon: (_isAutocompleteLoading ||
-                                    _isLoadingPlaces)
-                                ? const Padding(
-                                    padding: EdgeInsets.all(13),
-                                    child: SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: AppTheme.gold,
-                                      ),
-                                    ),
-                                  )
-                                : (_searchController.text.isNotEmpty
-                                    ? IconButton(
-                                        key: const Key(
-                                          'studio_map_clear_search_button',
-                                        ),
-                                        tooltip: 'Clear search',
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(
-                                          minWidth: 48,
-                                          minHeight: 48,
-                                        ),
-                                        icon: const Icon(
-                                          Icons.close_rounded,
-                                          color: AppTheme.navInactive,
-                                          size: 18,
-                                        ),
-                                        onPressed: () {
-                                          _searchController.clear();
-                                          setState(() {
-                                            _predictions = const [];
-                                          });
-                                        },
-                                      )
-                                    : null),
-                            suffixIconConstraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            disabledBorder: InputBorder.none,
-                            contentPadding: EdgeInsets.zero,
-                          ),
+                            if (_isAutocompleteLoading || _isLoadingPlaces)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 14),
+                                child: SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppTheme.gold,
+                                  ),
+                                ),
+                              )
+                            else if (_searchController.text.isNotEmpty)
+                              IconButton(
+                                key: const Key(
+                                  'studio_map_clear_search_button',
+                                ),
+                                tooltip: 'Clear search',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 44,
+                                  minHeight: 48,
+                                ),
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  color: AppTheme.navInactive,
+                                  size: 18,
+                                ),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() {
+                                    _predictions = const [];
+                                  });
+                                },
+                              ),
+                          ],
                         ),
                       ),
                     ),

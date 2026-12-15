@@ -606,24 +606,48 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
               borderRadius: BorderRadius.circular(AppRadius.radiusFull),
               border: Border.all(color: const Color(0xFF2A2E2E)),
             ),
-            child: TextField(
-              controller: _searchController,
-              onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-              onChanged: (val) => setState(() => _searchQuery = val),
-              style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 13),
-              decoration: InputDecoration(
-                hintText: 'Search by client, concept, tag...',
-                hintStyle: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFF6B7272),
-                  fontSize: 12.5,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(left: 14, right: 10),
+                  child: Icon(Icons.search_rounded, color: Color(0xFF8C9191), size: 18),
                 ),
-                prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF8C9191), size: 18),
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              ),
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    textAlignVertical: TextAlignVertical.center,
+                    onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+                    onChanged: (val) => setState(() => _searchQuery = val),
+                    style: GoogleFonts.plusJakartaSans(
+                      color: Colors.white,
+                      fontSize: 13,
+                      height: 1.2,
+                    ).copyWith(
+                      leadingDistribution: TextLeadingDistribution.even,
+                    ),
+                    decoration: InputDecoration(
+                      isCollapsed: true,
+                      hintText: 'Search by client, concept, tag...',
+                      hintStyle: GoogleFonts.plusJakartaSans(
+                        color: const Color(0xFF6B7272),
+                        fontSize: 13,
+                        height: 1.2,
+                      ).copyWith(
+                        leadingDistribution: TextLeadingDistribution.even,
+                      ),
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: const EdgeInsets.only(
+                        bottom: 5,
+                        right: 16,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

@@ -7,7 +7,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../features/auth/presentation/screens/account_recovery_hub_screen.dart';
 import '../../features/auth/presentation/sheets/delivery_troubleshooting_sheet.dart';
 import '../../services/auth_service.dart';
-import '../../widgets/adaptive_glass_container.dart';
 import '../../widgets/fade_page_route.dart';
 import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/tattoo_background_wrapper.dart';
@@ -275,19 +274,22 @@ class _ArtistPhoneVerificationScreenState extends State<ArtistPhoneVerificationS
 
     return Expanded(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
           height: 58,
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E2020),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: (isFocused || hasText) ? const Color(0xFFEEC200) : const Color(0xFF383C3C),
-          width: (isFocused || hasText) ? 2.0 : 1.0,
-        ),
-      ),
-      alignment: Alignment.center,
-      child: TextField(
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: (isFocused || hasText)
+                    ? const Color(0xFFEEC200)
+                    : const Color(0xFF383C3C),
+                width: (isFocused || hasText) ? 2.0 : 1.5,
+              ),
+            ),
+          ),
+          alignment: Alignment.center,
+          child: TextField(
         controller: _controllers[index],
         focusNode: _focusNodes[index],
         keyboardType: TextInputType.number,
@@ -354,14 +356,8 @@ class _ArtistPhoneVerificationScreenState extends State<ArtistPhoneVerificationS
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          AdaptiveGlassContainer(
-            useGradient: false,
-            borderRadius: 16,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            child: Column(
-              children: [
-                const SizedBox(height: 12),
-                // SMS Chat Icon Badge
+          const SizedBox(height: 12),
+          // SMS Chat Icon Badge
                 Container(
                   width: 64,
                   height: 64,
@@ -501,9 +497,6 @@ class _ArtistPhoneVerificationScreenState extends State<ArtistPhoneVerificationS
                   ),
                 ),
               ],
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -582,9 +582,22 @@ class AuthService {
         phoneNumber: formattedPhoneNumber,
         forceResendingToken: forceResendingToken ?? _resendToken,
         verificationCompleted: (PhoneAuthCredential credential) async {
+          // Only sign in directly when there is no permanent user session active.
+          // When an already-authenticated user is linking or re-authenticating a
+          // phone number, calling `signInWithCredential` would replace their
+          // established session with a separate phone-only account.
+          bool shouldSignInDirectly = true;
           try {
-            await signInWithPhoneAuthCredential(credential);
+            final existing = _auth.currentUser;
+            if (existing != null && !existing.isAnonymous) {
+              shouldSignInDirectly = false;
+            }
           } catch (_) {}
+          if (shouldSignInDirectly) {
+            try {
+              await signInWithPhoneAuthCredential(credential);
+            } catch (_) {}
+          }
           if (onVerificationCompleted != null) {
             onVerificationCompleted(credential);
           }
@@ -617,7 +630,45 @@ class AuthService {
     PhoneAuthCredential credential,
   ) async {
     try {
-      final userCredential = await _auth.signInWithCredential(credential);
+      UserCredential userCredential;
+      User? existingUser;
+      try {
+        existingUser = _auth.currentUser;
+      } catch (_) {}
+
+      if (existingUser != null && existingUser.isAnonymous) {
+        try {
+          userCredential = await existingUser.linkWithCredential(credential);
+          try {
+            await _firestore.collection('users').doc(existingUser.uid).set({
+              'isAnonymous': false,
+              if (userCredential.user?.phoneNumber != null &&
+                  userCredential.user!.phoneNumber!.isNotEmpty)
+                'phoneNumber': userCredential.user!.phoneNumber,
+              'expiresAt': FieldValue.delete(),
+            }, SetOptions(merge: true));
+          } catch (_) {}
+        } on FirebaseAuthException catch (e) {
+          if (e.code == 'credential-already-in-use' ||
+              e.code == 'account-exists-with-different-credential') {
+            await AuthAccountLifecycle.cleanupGuestSession(
+              auth: _auth,
+              firestore: _firestore,
+              functions: _functionsInstance,
+            );
+            userCredential = await _auth.signInWithCredential(credential);
+          } else {
+            rethrow;
+          }
+        } on UnimplementedError {
+          userCredential = await _auth.signInWithCredential(credential);
+        } on NoSuchMethodError {
+          userCredential = await _auth.signInWithCredential(credential);
+        }
+      } else {
+        userCredential = await _auth.signInWithCredential(credential);
+      }
+
       if (userCredential.user != null) {
         await syncUserToFirestore(userCredential.user!);
       }

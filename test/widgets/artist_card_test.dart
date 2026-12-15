@@ -187,6 +187,33 @@ void main() {
       expect(favoriteTapped, isTrue);
     });
 
+    testWidgets('Tapping the card body opens profile without toggling favorite', (tester) async {
+      int profileTaps = 0;
+      int favoriteTaps = 0;
+
+      final artist = createTestArtist(
+        availablePieces: 2,
+        images: [
+          'assets/images/flash_traditional_dagger.jpg',
+          'assets/images/flash_blackwork_skull.jpg',
+        ],
+      );
+
+      await tester.pumpWidget(
+        buildCard(
+          artist,
+          onViewProfile: () => profileTaps++,
+          onToggleFavorite: () => favoriteTaps++,
+        ),
+      );
+
+      await tester.tap(find.text('Ink Artist'));
+      await tester.pump();
+
+      expect(profileTaps, 1);
+      expect(favoriteTaps, 0);
+    });
+
     testWidgets('Distance stats pill: Omits "away" suffix from distance text', (tester) async {
       final artist = createTestArtist(
         availablePieces: 4,
