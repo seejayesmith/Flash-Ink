@@ -6,6 +6,7 @@ import 'package:flash_ink/models/studio_information.dart';
 import 'package:flash_ink/screens/artist_onboarding/artist_policies_screen.dart';
 import 'package:flash_ink/screens/artist_onboarding/artist_set_price_screen.dart';
 import 'package:flash_ink/widgets/flash_switch.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -321,7 +322,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Refund Policy'), findsOneWidget);
-      expect(find.byIcon(Icons.currency_exchange_outlined), findsOneWidget);
+      expect(find.byIcon(AppIcons.currencyExchange), findsOneWidget);
     });
   });
 }

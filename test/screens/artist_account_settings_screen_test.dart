@@ -1,3 +1,4 @@
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -6,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core_platform_interface/test.dart';
 
 import 'package:flash_ink/screens/artist_dashboard/artist_account_settings_screen.dart';
+import 'package:flash_ink/screens/artist_onboarding/artist_info_screen.dart';
 import 'package:flash_ink/screens/splash_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/widgets/flash_switch.dart';
@@ -60,12 +62,14 @@ void main() {
   Widget buildTestWidget({
     String email = 'artist@flash.ink',
     AuthService? authService,
+    FakeFirebaseFirestore? firestore,
     Future<void> Function()? onDeleteAccount,
   }) {
     return MaterialApp(
       home: ArtistAccountSettingsScreen(
         email: email,
         authService: authService ?? FakeSettingsAuthService(),
+        firestore: firestore,
         onDeleteAccount: onDeleteAccount,
       ),
     );
@@ -180,6 +184,132 @@ void main() {
         tester.widget<FlashSwitch>(switchFinder).value,
         initialValue,
       );
+    });
+
+    testWidgets('Displays and updates private Real Name without writing to public /artists doc', (tester) async {
+      final fakeDb = FakeFirebaseFirestore();
+      await fakeDb
+          .collection('artists')
+          .doc('artist_test_uid')
+          .collection('private')
+          .doc('settings')
+          .set({
+        'firstName': 'Elena',
+        'lastName': 'Vance',
+      });
+      await fakeDb.collection('artists').doc('artist_test_uid').set({
+        'id': 'artist_test_uid',
+        'name': '@inkmaster',
+        'username': 'inkmaster',
+      });
+
+      await tester.pumpWidget(buildTestWidget(firestore: fakeDb));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Real Name'), findsOneWidget);
+      expect(find.text('Elena Vance'), findsOneWidget);
+      expect(find.text('Private — not shown to clients'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('artist_settings_edit_name_button')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('artist_settings_first_name_input')),
+        'Maya',
+      );
+      await tester.enterText(
+        find.byKey(const Key('artist_settings_last_name_input')),
+        'Lin',
+      );
+      await tester.tap(find.byKey(const Key('artist_settings_save_name_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Maya Lin'), findsOneWidget);
+
+      final userDoc =
+          await fakeDb.collection('users').doc('artist_test_uid').get();
+      expect(userDoc.data()?['firstName'], equals('Maya'));
+      expect(userDoc.data()?['lastName'], equals('Lin'));
+
+      final privateDoc = await fakeDb
+          .collection('artists')
+          .doc('artist_test_uid')
+          .collection('private')
+          .doc('settings')
+          .get();
+      expect(privateDoc.data()?['firstName'], equals('Maya'));
+      expect(privateDoc.data()?['lastName'], equals('Lin'));
+
+      // Public artist profile must NEVER contain firstName or lastName
+      final publicArtistDoc =
+          await fakeDb.collection('artists').doc('artist_test_uid').get();
+      expect(publicArtistDoc.data()?.containsKey('firstName'), isFalse);
+      expect(publicArtistDoc.data()?.containsKey('lastName'), isFalse);
+    });
+
+    testWidgets('ArtistInfoScreen requires First & Last Name and stores them privately', (tester) async {
+      final fakeDb = FakeFirebaseFirestore();
+      final fakeAuth = FakeSettingsAuthService();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ArtistInfoScreen(
+            authService: fakeAuth,
+            firestore: fakeDb,
+            signInMethod: ArtistSignInMethod.oauth,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('artist_first_name_field')), findsOneWidget);
+      expect(find.byKey(const Key('artist_last_name_field')), findsOneWidget);
+      expect(find.byKey(const Key('artist_name_privacy_note')), findsOneWidget);
+
+      // Submit without first/last name -> shows validation errors
+      await tester.enterText(
+        find.byKey(const Key('artist_name_handle_field')),
+        '@privatetattooer',
+      );
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('continue_artist_info_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Please enter your first name'), findsOneWidget);
+      expect(find.text('Please enter your last name'), findsOneWidget);
+
+      // Fill private first and last name -> persists privately, never on public /artists doc
+      await tester.enterText(
+        find.byKey(const Key('artist_first_name_field')),
+        'Elena',
+      );
+      await tester.enterText(
+        find.byKey(const Key('artist_last_name_field')),
+        'Vance',
+      );
+      await tester.tap(find.byKey(const Key('continue_artist_info_button')));
+      await tester.pumpAndSettle();
+
+      final userDoc =
+          await fakeDb.collection('users').doc('artist_test_uid').get();
+      expect(userDoc.data()?['firstName'], equals('Elena'));
+      expect(userDoc.data()?['lastName'], equals('Vance'));
+
+      final privateDoc = await fakeDb
+          .collection('artists')
+          .doc('artist_test_uid')
+          .collection('private')
+          .doc('settings')
+          .get();
+      expect(privateDoc.data()?['firstName'], equals('Elena'));
+      expect(privateDoc.data()?['lastName'], equals('Vance'));
+
+      final publicArtistDoc =
+          await fakeDb.collection('artists').doc('artist_test_uid').get();
+      expect(publicArtistDoc.data()?.containsKey('firstName'), isFalse);
+      expect(publicArtistDoc.data()?.containsKey('lastName'), isFalse);
+      expect(publicArtistDoc.data()?['username'], equals('privatetattooer'));
     });
   });
 }

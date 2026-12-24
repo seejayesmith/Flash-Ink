@@ -4,10 +4,11 @@ import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flash_ink/core/mock/mock_data_config.dart';
 import 'package:flash_ink/features/messages/domain/models/message_thread.dart';
 import 'package:flash_ink/features/messages/presentation/screens/chat_conversation_screen.dart';
+import 'package:flash_ink/features/messages/presentation/screens/messages_screen.dart';
 import 'package:flash_ink/features/messages/presentation/widgets/booking_receipt_message_tile.dart';
 import 'package:flash_ink/features/referrals/domain/models/client_referral_summary.dart';
 import 'package:flash_ink/features/referrals/presentation/screens/client_referral_hub_screen.dart';
-import 'package:flash_ink/features/referrals/presentation/widgets/chat_referral_prompt_card.dart';
+import 'package:flash_ink/features/referrals/presentation/widgets/messages_referral_promo_card.dart';
 import 'package:flash_ink/features/referrals/presentation/widgets/signup_referral_section.dart';
 import 'package:flash_ink/models/artist.dart';
 import 'package:flash_ink/models/user.dart';
@@ -250,7 +251,7 @@ void main() {
     });
   });
 
-  group('ChatConversationScreen & ChatReferralPromptCard tests', () {
+  group('ChatConversationScreen & MessagesScreen referral placement tests', () {
     MessageThread buildBookedThread() {
       return MessageThread(
         id: 'thread_ref_test',
@@ -302,19 +303,19 @@ void main() {
     );
 
     testWidgets(
-        'shows ChatReferralPromptCard in client view with clean header, no receipt shadow, and dismiss action',
+        'ChatConversationScreen hides referral promo card in both client and artist views',
         (tester) async {
       tester.view.physicalSize = const Size(430, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
+      // Client view thread
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.darkTheme(),
           home: ChatConversationScreen(
             thread: buildBookedThread(),
             isArtistView: false,
-            referralSummaryOverride: testSummary,
           ),
         ),
       );
@@ -335,42 +336,150 @@ void main() {
       final receiptDecoration = receiptContainer.decoration! as BoxDecoration;
       expect(receiptDecoration.boxShadow, isNull);
 
-      // Referral prompt shows updated copy without footer rewards row
-      expect(find.byType(ChatReferralPromptCard), findsOneWidget);
+      // No referral promo card inside client message thread
+      expect(find.byType(MessagesReferralPromoCard), findsNothing);
       expect(
         find.text('Spread the word and we’ll cover the booking fee.'),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(
-        find.text(
-          'Every time someone uses your link, you won’t have to pay the next booking fee',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('View rewards →'), findsNothing);
-      expect(find.text('2 free bookings ready'), findsNothing);
+      expect(find.text('Invite a friend, skip the next fee'), findsNothing);
 
-      // Dismiss hides the card
-      await tester.ensureVisible(
-        find.byKey(const Key('chat_referral_dismiss_button')),
+      // Artist view thread
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme(),
+          home: ChatConversationScreen(
+            thread: buildBookedThread(),
+            isArtistView: true,
+          ),
+        ),
       );
-      await tester.tap(find.byKey(const Key('chat_referral_dismiss_button')));
       await tester.pumpAndSettle();
 
-      expect(find.byType(ChatReferralPromptCard), findsNothing);
+      expect(find.byType(MessagesReferralPromoCard), findsNothing);
+      expect(find.text('Invite a friend, skip the next fee'), findsNothing);
     });
 
-    testWidgets('hides ChatReferralPromptCard when isArtistView is true',
+    testWidgets(
+        'MessagesScreen shows minimal referral promo with collapsible code copy and share on client side',
         (tester) async {
-      tester.view.physicalSize = const Size(430, 1200);
+      String? copiedClipboardText;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            final args = call.arguments as Map<dynamic, dynamic>;
+            copiedClipboardText = args['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      tester.view.physicalSize = const Size(430, 932);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.darkTheme(),
-          home: ChatConversationScreen(
-            thread: buildBookedThread(),
+          home: MessagesScreen(
+            mockThreads: [buildBookedThread()],
+            isArtistView: false,
+            referralSummaryOverride: testSummary,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Promo card is visible and code section is collapsed by default
+      expect(find.byType(MessagesReferralPromoCard), findsOneWidget);
+      expect(find.text('Invite a friend, skip the next fee'), findsOneWidget);
+      expect(find.text('Referral code'), findsOneWidget);
+      expect(
+        find.byKey(const Key('messages_referral_code_container')),
+        findsNothing,
+      );
+      expect(find.text('MAYA-84'), findsNothing);
+
+      // Expand collapsible referral code
+      await tester.tap(
+        find.byKey(const Key('messages_referral_toggle_code_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hide code'), findsOneWidget);
+      expect(
+        find.byKey(const Key('messages_referral_code_container')),
+        findsOneWidget,
+      );
+      expect(find.text('MAYA-84'), findsOneWidget);
+
+      // Copy copies the referral code itself (not the full URL)
+      await tester.tap(
+        find.byKey(const Key('messages_referral_copy_code_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(copiedClipboardText, 'MAYA-84');
+      expect(find.text('Referral code copied to clipboard'), findsOneWidget);
+
+      // Collapse code again
+      await tester.tap(
+        find.byKey(const Key('messages_referral_toggle_code_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Referral code'), findsOneWidget);
+      expect(
+        find.byKey(const Key('messages_referral_code_container')),
+        findsNothing,
+      );
+
+      // Share button opens ReferralShareSheet
+      await tester.tap(
+        find.byKey(const Key('messages_referral_share_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Share your Flash invite'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('referral_share_cancel_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Share your Flash invite'), findsNothing);
+    });
+
+    testWidgets(
+        'MessagesScreen shows referral promo on empty client inbox and hides it on artist view',
+        (tester) async {
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      // Client empty inbox still shows the promo card
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme(),
+          home: const MessagesScreen(
+            mockThreads: [],
+            isArtistView: false,
+            referralSummaryOverride: testSummary,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MessagesReferralPromoCard), findsOneWidget);
+      expect(find.text('No Conversations Yet'), findsOneWidget);
+
+      // Artist inbox hides the promo card completely
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme(),
+          home: MessagesScreen(
+            mockThreads: [buildBookedThread()],
             isArtistView: true,
             referralSummaryOverride: testSummary,
           ),
@@ -378,7 +487,58 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(ChatReferralPromptCard), findsNothing);
+      expect(find.byType(MessagesReferralPromoCard), findsNothing);
+      expect(find.text('Invite a friend, skip the next fee'), findsNothing);
+    });
+
+    testWidgets(
+        'MessagesReferralPromoCard meets tap target, semantic label, and compact 1.5x text scale checks (collapsed & expanded)',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.reset());
+
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.darkTheme(),
+            builder: (context, child) {
+              final media = MediaQuery.of(context);
+              return MediaQuery(
+                data: media.copyWith(textScaler: const TextScaler.linear(1.5)),
+                child: child!,
+              );
+            },
+            home: const Scaffold(
+              body: SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: MessagesReferralPromoCard(summary: testSummary),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+        // Expand referral code and re-verify guidelines + zero overflow
+        await tester.tap(
+          find.byKey(const Key('messages_referral_toggle_code_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('MAYA-84'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      } finally {
+        semanticsHandle.dispose();
+      }
     });
   });
 

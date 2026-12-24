@@ -98,8 +98,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Enter username, agree to Terms, and advance to photo step
-      await tester.enterText(find.byType(TextField), 'OddMaree');
+      // Enter name, username, agree to Terms, and advance to photo step
+      await tester.enterText(
+        find.byKey(const Key('first_name_input_field')),
+        'Odd',
+      );
+      await tester.enterText(
+        find.byKey(const Key('last_name_input_field')),
+        'Maree',
+      );
+      await tester.enterText(
+        find.byKey(const Key('username_input_field')),
+        'OddMaree',
+      );
       await tester.pump();
       await tester.tap(find.byKey(const Key('client_terms_checkbox')));
       await tester.pump();

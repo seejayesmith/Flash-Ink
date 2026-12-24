@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flash_ink/widgets/profile_avatar_placeholder.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 final samplePngBytes = Uint8List.fromList([
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
@@ -40,18 +41,18 @@ void main() {
       expect(dashedCircleFinder, findsOneWidget);
 
       // Verify camera icon placeholder is present
-      expect(find.byIcon(Icons.camera_alt_outlined), findsOneWidget);
+      expect(find.byIcon(AppIcons.camera), findsOneWidget);
 
       // Verify Plus badge is present
-      expect(find.byIcon(Icons.add), findsOneWidget);
+      expect(find.byIcon(AppIcons.add), findsOneWidget);
 
       // Tap badge
-      await tester.tap(find.byIcon(Icons.add));
+      await tester.tap(find.byIcon(AppIcons.add));
       await tester.pump();
       expect(tappedBadge, isTrue);
 
       // Tap avatar area
-      await tester.tap(find.byIcon(Icons.camera_alt_outlined));
+      await tester.tap(find.byIcon(AppIcons.camera));
       await tester.pump();
       expect(tappedAvatar, isTrue);
     });
@@ -84,10 +85,10 @@ void main() {
       expect(find.byType(Image), findsOneWidget);
 
       // Verify Edit badge is rendered
-      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+      expect(find.byIcon(AppIcons.edit), findsOneWidget);
 
       // Tap badge
-      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.tap(find.byIcon(AppIcons.edit));
       await tester.pump();
       expect(tappedBadge, isTrue);
 

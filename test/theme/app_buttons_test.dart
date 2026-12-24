@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flash_ink/theme/app_buttons.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   group('AppButtons', () {
@@ -36,7 +37,7 @@ void main() {
                       width: 150,
                       child: AppButtons.destructiveCTA(
                         onPressed: () {},
-                        icon: Icons.delete_outline,
+                        icon: AppIcons.delete,
                         text: 'Cancel Appointment',
                       ),
                     ),

@@ -6,6 +6,7 @@ import 'package:flash_ink/features/explore/domain/models/explore_studio.dart';
 import 'package:flash_ink/features/explore/presentation/screens/explore_screen.dart';
 import 'package:flash_ink/features/explore/presentation/widgets/trending_studios_section.dart';
 import 'package:flash_ink/features/explore/presentation/widgets/studio_card.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -123,7 +124,7 @@ void main() {
       expect(find.text('Electric Tiger Studio'), findsNothing);
 
       // Clear search
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(find.byIcon(AppIcons.close));
       await tester.pumpAndSettle();
 
       expect(find.text('Electric Tiger Studio'), findsOneWidget);

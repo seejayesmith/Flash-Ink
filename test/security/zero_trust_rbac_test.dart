@@ -14,6 +14,8 @@ class _UnverifiedFakeUser extends Fake implements User {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('Zero-Trust RBAC & Privacy Guards', () {
     test('getVerifiedRole defaults to client when JWT custom claims lack artist role', () async {
       final fakeUser = _UnverifiedFakeUser();

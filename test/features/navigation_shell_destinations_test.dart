@@ -15,6 +15,7 @@ import 'package:flash_ink/models/nav_destination_item.dart';
 import 'package:flash_ink/screens/main_feed_screen.dart';
 import 'package:flash_ink/screens/browse_artists_screen.dart';
 import 'package:flash_ink/theme/app_spacing.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   group('Navigation Shell & 4 Primary Root Screens Tests', () {
@@ -197,7 +198,7 @@ void main() {
 
       // Type and send a new message
       await tester.enterText(find.byType(TextField), 'Sounds good! See you then.');
-      await tester.tap(find.byIcon(Icons.send));
+      await tester.tap(find.byIcon(AppIcons.send));
       await tester.pumpAndSettle();
 
       expect(find.text('Sounds good! See you then.'), findsOneWidget);

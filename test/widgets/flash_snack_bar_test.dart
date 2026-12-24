@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flash_ink/theme/app_spacing.dart';
 import 'package:flash_ink/theme/app_theme.dart';
 import 'package:flash_ink/widgets/flash_snack_bar.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   group('FlashSnackBar Widget Tests', () {
@@ -56,12 +57,12 @@ void main() {
         expect(find.text('Verification failed'), findsOneWidget);
 
         final errorIcon = tester.widget<Icon>(
-          find.byIcon(Icons.error_outline_rounded),
+          find.byIcon(AppIcons.error),
         );
         expect(errorIcon.color, FlashSnackBar.errorColor);
-        expect(find.byIcon(Icons.close), findsOneWidget);
+        expect(find.byIcon(AppIcons.close), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.close));
+        await tester.tap(find.byIcon(AppIcons.close));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 750));
 
@@ -96,7 +97,7 @@ void main() {
 
         expect(find.byType(SnackBar), findsOneWidget);
         final successIcon = tester.widget<Icon>(
-          find.byIcon(Icons.check_circle_outline_rounded),
+          find.byIcon(AppIcons.checkCircle),
         );
         expect(successIcon.color, FlashSnackBar.successColor);
         expect(find.text('Profile updated successfully'), findsOneWidget);
@@ -127,7 +128,7 @@ void main() {
 
         expect(find.byType(SnackBar), findsOneWidget);
         final infoIcon = tester.widget<Icon>(
-          find.byIcon(Icons.info_outline_rounded),
+          find.byIcon(AppIcons.info),
         );
         expect(infoIcon.color, FlashSnackBar.infoColor);
         expect(find.text('Feature coming soon'), findsOneWidget);

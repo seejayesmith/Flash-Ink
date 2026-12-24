@@ -230,6 +230,14 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(
+        find.byKey(const Key('first_name_input_field')),
+        'Alex',
+      );
+      await tester.enterText(
+        find.byKey(const Key('last_name_input_field')),
+        'Rivers',
+      );
+      await tester.enterText(
         find.byKey(const Key('username_input_field')),
         '@OddMaree',
       );
@@ -267,6 +275,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.enterText(
+        find.byKey(const Key('artist_first_name_field')),
+        'Elena',
+      );
+      await tester.enterText(
+        find.byKey(const Key('artist_last_name_field')),
+        'Vance',
+      );
       await tester.enterText(
         find.byKey(const Key('artist_name_handle_field')),
         '@InkMaster',

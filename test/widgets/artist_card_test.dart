@@ -207,7 +207,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Ink Artist'));
+      await tester.tap(find.text('@Ink Artist'));
       await tester.pump();
 
       expect(profileTaps, 1);

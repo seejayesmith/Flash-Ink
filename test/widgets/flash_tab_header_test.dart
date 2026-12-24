@@ -7,6 +7,7 @@ import 'package:flash_ink/features/explore/presentation/screens/explore_screen.d
 import 'package:flash_ink/features/messages/presentation/screens/messages_screen.dart';
 import 'package:flash_ink/screens/browse_artists_screen.dart';
 import 'package:flash_ink/widgets/flash_tab_header.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   setUp(() {
@@ -50,7 +51,7 @@ void main() {
               ),
               action: IconButton(
                 key: const Key('test_action'),
-                icon: const Icon(Icons.star),
+                icon: const Icon(AppIcons.starFilled),
                 onPressed: () {},
               ),
             ),
@@ -72,12 +73,12 @@ void main() {
               actions: [
                 IconButton(
                   key: const Key('action_1'),
-                  icon: const Icon(Icons.notifications),
+                  icon: const Icon(AppIcons.notificationsFilled),
                   onPressed: () {},
                 ),
                 IconButton(
                   key: const Key('action_2'),
-                  icon: const Icon(Icons.bookmark),
+                  icon: const Icon(AppIcons.bookmarkFilled),
                   onPressed: () {},
                 ),
               ],
@@ -188,7 +189,7 @@ void main() {
 
       final backButton = find.byKey(const Key('messages_back_button'));
       expect(backButton, findsOneWidget);
-      expect(find.byIcon(Icons.arrow_back_ios_new), findsOneWidget);
+      expect(find.byIcon(AppIcons.chevronLeft), findsOneWidget);
 
       await tester.tap(backButton);
       await tester.pumpAndSettle();

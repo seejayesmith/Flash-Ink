@@ -25,6 +25,7 @@ import 'package:flash_ink/screens/artist_onboarding/artist_share_link_screen.dar
 import 'package:flash_ink/screens/artist_dashboard/artist_dashboard_screen.dart';
 import 'package:flash_ink/widgets/social_auth_buttons.dart';
 import 'package:flash_ink/services/auth_service.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class MockUser extends Fake implements User {
   @override
@@ -266,7 +267,7 @@ void main() {
       );
 
       expect(find.text('Verify your phone\nnumber'), findsOneWidget);
-      expect(find.byIcon(Icons.chat_bubble), findsOneWidget);
+      expect(find.byIcon(AppIcons.chatFilled), findsOneWidget);
       expect(find.text('Verify'), findsOneWidget);
       expect(find.text("Didn't receive code? "), findsOneWidget);
       expect(find.byType(TextField), findsNWidgets(6));
@@ -623,9 +624,15 @@ void main() {
       expect(find.byKey(const Key('tag_Vegan Inks')), findsOneWidget);
       expect(find.byKey(const Key('tag_Queer-Owned')), findsOneWidget);
       expect(find.byKey(const Key('done_identity_button')), findsOneWidget);
+      // All chips start unchecked and Done is disabled until at least one chip is picked
+      expect(find.byIcon(AppIcons.check), findsNothing);
+      final doneButton = tester.widget<ElevatedButton>(
+        find.byKey(const Key('done_identity_button')),
+      );
+      expect(doneButton.onPressed, isNull);
     });
 
-    testWidgets('Tapping DONE navigates to ArtistChooseStyleScreen (Screen 14)', (tester) async {
+    testWidgets('Tapping DONE after selecting a tag navigates to ArtistChooseStyleScreen (Screen 14)', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: ArtistIdentityTagsScreen(
@@ -635,6 +642,10 @@ void main() {
           ),
         ),
       );
+
+      // Select a chip to enable Done
+      await tester.tap(find.byKey(const Key('tag_Vegan Inks')));
+      await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.byKey(const Key('done_identity_button')));
       await tester.tap(find.byKey(const Key('done_identity_button')));
@@ -663,9 +674,15 @@ void main() {
       expect(find.byKey(const Key('add_custom_style_trigger')), findsOneWidget);
       expect(find.byKey(const Key('done_styles_button')), findsOneWidget);
       expect(find.byKey(const Key('skip_styles_button')), findsOneWidget);
+      // All chips start unchecked and Done is disabled until at least one style is picked
+      expect(find.byIcon(AppIcons.check), findsNothing);
+      final doneButton = tester.widget<ElevatedButton>(
+        find.byKey(const Key('done_styles_button')),
+      );
+      expect(doneButton.onPressed, isNull);
     });
 
-    testWidgets('Tapping DONE navigates to ArtistStripeSetupScreen (Step 9 of 10)', (tester) async {
+    testWidgets('Tapping DONE after selecting a style navigates to ArtistStripeSetupScreen (Step 9 of 10)', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: ArtistChooseStyleScreen(
@@ -675,6 +692,10 @@ void main() {
           ),
         ),
       );
+
+      // Select a style chip to enable Done
+      await tester.tap(find.byKey(const Key('style_Traditional')));
+      await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.byKey(const Key('done_styles_button')));
       await tester.tap(find.byKey(const Key('done_styles_button')));

@@ -120,7 +120,9 @@ void main() {
       expect(find.text('Phone Number'), findsNothing);
       expect(find.text('(555) 000-0000'), findsNothing);
 
-      // Enter artist handle and agree to terms checkbox
+      // Enter private name, artist handle, and agree to terms checkbox
+      await tester.enterText(find.byKey(const Key('artist_first_name_field')), 'Ink');
+      await tester.enterText(find.byKey(const Key('artist_last_name_field')), 'Master');
       await tester.enterText(find.byKey(const Key('artist_name_handle_field')), '@GoogleArtist');
       await tester.pumpAndSettle();
       await tester.tap(find.byType(Checkbox));

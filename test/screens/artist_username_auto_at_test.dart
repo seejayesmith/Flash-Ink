@@ -115,6 +115,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.enterText(find.byKey(const Key('artist_first_name_field')), 'Odd');
+      await tester.enterText(find.byKey(const Key('artist_last_name_field')), 'Maree');
       await tester.enterText(find.byKey(const Key('artist_name_handle_field')), 'OddMaree');
       await tester.pump();
 
@@ -219,6 +221,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.enterText(find.byKey(const Key('artist_first_name_field')), 'Odd');
+      await tester.enterText(find.byKey(const Key('artist_last_name_field')), 'Maree');
       await tester.enterText(find.byKey(const Key('artist_name_handle_field')), 'OddMaree');
       await tester.pump();
       expect(find.text('@OddMaree'), findsWidgets);

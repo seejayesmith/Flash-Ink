@@ -13,6 +13,7 @@ import 'package:flash_ink/screens/client_account_screen.dart';
 import 'package:flash_ink/screens/artist_dashboard/artist_account_screen.dart';
 import 'package:flash_ink/screens/artist_onboarding/artist_flash_upload_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 final samplePngBytes = Uint8List.fromList([
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
@@ -308,14 +309,14 @@ void main() {
       await tester.pumpAndSettle();
 
       // Check silhouette person outline icon
-      expect(find.byIcon(Icons.person_outline), findsWidgets);
+      expect(find.byIcon(AppIcons.person), findsWidgets);
       // Check avatar edit camera badge is present when there is no photo
       final badgeFinder = find.byKey(const Key('client_account_avatar_edit'));
       expect(badgeFinder, findsOneWidget);
       expect(
         find.descendant(
           of: badgeFinder,
-          matching: find.byIcon(Icons.camera_alt_outlined),
+          matching: find.byIcon(AppIcons.camera),
         ),
         findsOneWidget,
       );
@@ -338,14 +339,14 @@ void main() {
       expect(
         find.descendant(
           of: badgeFinder,
-          matching: find.byIcon(Icons.edit_outlined),
+          matching: find.byIcon(AppIcons.edit),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: badgeFinder,
-          matching: find.byIcon(Icons.camera_alt_outlined),
+          matching: find.byIcon(AppIcons.camera),
         ),
         findsNothing,
       );
@@ -364,14 +365,14 @@ void main() {
       await tester.pumpAndSettle();
 
       // Check silhouette person outline icon
-      expect(find.byIcon(Icons.person_outline), findsWidgets);
+      expect(find.byIcon(AppIcons.person), findsWidgets);
       // Check avatar edit camera badge is present when there is no photo
       final badgeFinder = find.byKey(const Key('artist_account_avatar_edit'));
       expect(badgeFinder, findsOneWidget);
       expect(
         find.descendant(
           of: badgeFinder,
-          matching: find.byIcon(Icons.camera_alt_outlined),
+          matching: find.byIcon(AppIcons.camera),
         ),
         findsOneWidget,
       );
@@ -394,14 +395,14 @@ void main() {
       expect(
         find.descendant(
           of: badgeFinder,
-          matching: find.byIcon(Icons.edit_outlined),
+          matching: find.byIcon(AppIcons.edit),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: badgeFinder,
-          matching: find.byIcon(Icons.camera_alt_outlined),
+          matching: find.byIcon(AppIcons.camera),
         ),
         findsNothing,
       );

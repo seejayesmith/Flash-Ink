@@ -13,6 +13,7 @@ import 'package:flash_ink/screens/artist_dashboard/booking_request_detail_screen
 import 'package:flash_ink/screens/artist_dashboard/appointment_detail_screen.dart';
 import 'package:flash_ink/models/artist_dashboard/booking_request.dart';
 import 'package:flash_ink/models/artist_dashboard/dashboard_appointment.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class MockUser extends Fake implements User {
   @override
@@ -152,7 +153,7 @@ void main() {
       expect(find.text('TRADITIONAL'), findsOneWidget);
       expect(find.text('FINE LINE'), findsOneWidget);
       expect(find.text('BLACKWORK'), findsOneWidget);
-      expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+      expect(find.byIcon(AppIcons.checkCircleFilled), findsNWidgets(2));
 
       // CTA is pinned outside CustomScrollView (matching onboarding AestheticsSelectionScreen)
       final ctaFinder = find.byKey(const Key('account_save_aesthetics_button'));
@@ -162,7 +163,7 @@ void main() {
       // Toggle an additional aesthetic card and save
       await tester.tap(find.byKey(const Key('client_aesthetic_card_traditional')));
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.check_circle), findsNWidgets(3));
+      expect(find.byIcon(AppIcons.checkCircleFilled), findsNWidgets(3));
 
       await tester.tap(ctaFinder);
       await tester.pumpAndSettle();

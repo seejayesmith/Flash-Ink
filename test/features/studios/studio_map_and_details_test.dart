@@ -15,6 +15,7 @@ import 'package:flash_ink/providers/app_providers.dart';
 import 'package:flash_ink/services/google_places_service.dart';
 import 'package:flash_ink/models/google_place_models.dart';
 import 'package:flash_ink/services/studio_map_service.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -296,9 +297,9 @@ void main() {
         expect(find.text('4.9'), findsOneWidget);
         expect(find.text('(312 reviews)'), findsOneWidget);
         expect(find.textContaining('3100 Sunset Blvd'), findsOneWidget);
-        expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.near_me_outlined), findsOneWidget);
-        expect(find.byIcon(Icons.location_on_outlined), findsOneWidget);
+        expect(find.byIcon(AppIcons.chevronRight), findsOneWidget);
+        expect(find.byIcon(AppIcons.nearMe), findsOneWidget);
+        expect(find.byIcon(AppIcons.location), findsOneWidget);
 
         // Verify floating card decoration has full border around all sides
         final cardContainer = tester.widget<Container>(
@@ -312,7 +313,7 @@ void main() {
         expect(find.byKey(const Key('studio_map_carousel')), findsNothing);
 
         // Verify minimal card excludes verified badge, quick contact buttons, and hours accordion
-        expect(find.byIcon(Icons.verified), findsNothing);
+        expect(find.byIcon(AppIcons.verified), findsNothing);
         expect(find.text('(323) 555-0188'), findsNothing);
         expect(
           find.byKey(const Key('details_sheet_hours_toggle')),

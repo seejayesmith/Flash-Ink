@@ -12,6 +12,7 @@ import 'package:flash_ink/widgets/guest_auth_prompt_bottom_sheet.dart';
 import 'package:flash_ink/widgets/reauthentication_bottom_sheet.dart';
 import 'package:flash_ink/screens/artist_dashboard/add_waitlist_entry_sheet.dart';
 import 'package:flash_ink/screens/phone_verification_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class _FakeUserInfo extends Fake implements UserInfo {
   @override
@@ -57,7 +58,7 @@ void main() {
 
       final iconFinder = find.descendant(
         of: buttonFinder,
-        matching: find.byIcon(Icons.keyboard_hide_rounded),
+        matching: find.byIcon(AppIcons.keyboardHide),
       );
       expect(iconFinder, findsOneWidget);
 

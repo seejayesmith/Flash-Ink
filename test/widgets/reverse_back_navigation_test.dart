@@ -14,6 +14,7 @@ import 'package:flash_ink/screens/phone_verification_screen.dart';
 import 'package:flash_ink/screens/role_selection_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/widgets/reverse_slide_route.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class _FakeUser extends Fake implements User {
   @override
@@ -193,7 +194,7 @@ void main() {
         expect(find.byType(AccountCreationScreen), findsOneWidget);
 
         // Back on AccountCreationScreen pops back to RoleSelectionScreen
-        await tester.tap(find.byIcon(Icons.arrow_back));
+        await tester.tap(find.byIcon(AppIcons.arrowBack));
         await tester.pumpAndSettle();
         expect(find.byType(RoleSelectionScreen), findsOneWidget);
       },
@@ -215,7 +216,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byIcon(Icons.arrow_back));
+        await tester.tap(find.byIcon(AppIcons.arrowBack));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
@@ -249,7 +250,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byIcon(Icons.arrow_back));
+        await tester.tap(find.byIcon(AppIcons.arrowBack));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
@@ -280,7 +281,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byIcon(Icons.arrow_back));
+        await tester.tap(find.byIcon(AppIcons.arrowBack));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 

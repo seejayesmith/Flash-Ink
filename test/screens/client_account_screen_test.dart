@@ -14,6 +14,7 @@ import 'package:flash_ink/features/explore/presentation/screens/saved_bookmarks_
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flash_ink/widgets/flash_switch.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class MockTestUser extends Fake implements User {
   @override
@@ -193,7 +194,7 @@ void main() {
 
         final iconFinder = find.descendant(
           of: find.byKey(const Key('client_avatar_button')),
-          matching: find.byIcon(Icons.person),
+          matching: find.byIcon(AppIcons.personFilled),
         );
         expect(iconFinder, findsOneWidget);
       },
@@ -212,9 +213,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Check user identity (display name removed, username displayed)
-        expect(find.text('Display Name'), findsNothing);
-        expect(find.text('Alice Walker'), findsNothing);
+        // Check user identity (full name and username displayed)
+        expect(find.text('Alice Walker'), findsWidgets);
+        expect(find.byKey(const Key('account_full_name')), findsOneWidget);
+        expect(find.byKey(const Key('account_name_tile')), findsOneWidget);
         expect(find.text('@flashclient'), findsWidgets);
         expect(find.text('collector@flash.ink'), findsWidgets);
         expect(find.text('COLLECTOR'), findsOneWidget);
@@ -302,12 +304,15 @@ void main() {
         await tester.tap(find.text('Username'));
         await tester.pumpAndSettle();
 
-        // Verify bottom sheet appears
+        // Verify edit profile screen appears with first name, last name, and username inputs
         expect(find.byKey(const Key('edit_profile_sheet_title')), findsOneWidget);
+        expect(find.byKey(const Key('account_edit_first_name_input')), findsOneWidget);
+        expect(find.byKey(const Key('account_edit_last_name_input')), findsOneWidget);
         expect(find.byKey(const Key('account_edit_username_input')), findsOneWidget);
-        expect(find.byKey(const Key('account_edit_name_input')), findsNothing);
 
-        // Enter new username
+        // Enter updated name and username
+        await tester.enterText(find.byKey(const Key('account_edit_first_name_input')), 'Elena');
+        await tester.enterText(find.byKey(const Key('account_edit_last_name_input')), 'Vance');
         await tester.enterText(find.byKey(const Key('account_edit_username_input')), 'elenavance');
         await tester.pump();
 
@@ -315,8 +320,9 @@ void main() {
         await tester.tap(find.byKey(const Key('account_save_profile_button')));
         await tester.pumpAndSettle();
 
-        // Verify sheet dismissed and username updated
+        // Verify sheet dismissed and name + username updated
         expect(find.byKey(const Key('edit_profile_sheet_title')), findsNothing);
+        expect(find.text('Elena Vance'), findsWidgets);
         expect(find.text('@elenavance'), findsWidgets);
       },
     );

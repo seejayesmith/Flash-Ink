@@ -18,6 +18,7 @@ import 'package:flash_ink/services/booking_sync_service.dart';
 import 'package:flash_ink/services/stripe_service.dart';
 import 'package:flash_ink/theme/app_theme.dart';
 import 'package:flash_ink/widgets/flash_switch.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   group('Flash Booking Flow Tests', () {
@@ -750,7 +751,7 @@ void main() {
       );
       expect(find.text('Added to Calendar'), findsOneWidget);
       expect(find.text('Add to Calendar'), findsNothing);
-      expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.checkCircleFilled), findsOneWidget);
     });
 
     testWidgets('BookingReceiptMessageTile shows visual confirmation on save and preserves Add to Calendar on cancel',
@@ -821,7 +822,13 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Added to Calendar'), findsOneWidget);
-      expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('receipt_add_to_calendar_button')),
+          matching: find.byIcon(AppIcons.checkCircleFilled),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets(
@@ -916,8 +923,8 @@ void main() {
         find.text('Full refund only if the artist cancels.'),
         findsOneWidget,
       );
-      expect(find.byIcon(Icons.event_busy_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.currency_exchange_outlined), findsOneWidget);
+      expect(find.byIcon(AppIcons.eventBusy), findsOneWidget);
+      expect(find.byIcon(AppIcons.currencyExchange), findsOneWidget);
       expect(find.text('Hidden Draft Policy'), findsNothing);
     });
   });

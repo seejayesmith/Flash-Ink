@@ -100,8 +100,19 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Fill username and accept terms to reach photo step
-        await tester.enterText(find.byType(TextField), '@rapid_skipper');
+        // Fill name, username, and accept terms to reach photo step
+        await tester.enterText(
+          find.byKey(const Key('first_name_input_field')),
+          'Rapid',
+        );
+        await tester.enterText(
+          find.byKey(const Key('last_name_input_field')),
+          'Skipper',
+        );
+        await tester.enterText(
+          find.byKey(const Key('username_input_field')),
+          '@rapid_skipper',
+        );
         await tester.pump();
         await tester.tap(find.byKey(const Key('client_terms_checkbox')));
         await tester.pump();
@@ -187,8 +198,19 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Fill username and accept terms
-        await tester.enterText(find.byType(TextField), '@onboarding_skipper');
+        // Fill name, username, and accept terms
+        await tester.enterText(
+          find.byKey(const Key('first_name_input_field')),
+          'Onboarding',
+        );
+        await tester.enterText(
+          find.byKey(const Key('last_name_input_field')),
+          'Skipper',
+        );
+        await tester.enterText(
+          find.byKey(const Key('username_input_field')),
+          '@onboarding_skipper',
+        );
         await tester.pump();
         await tester.tap(find.byKey(const Key('client_terms_checkbox')));
         await tester.pump();

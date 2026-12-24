@@ -12,6 +12,7 @@ import 'package:flash_ink/screens/profile_setup_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/theme/app_typography.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Test doubles for Firebase Auth objects
 class IntegrationMockUser extends Fake implements User {
@@ -284,7 +285,7 @@ void main() {
         // 4. Verify error is visibly displayed in UI:
         // - Inline alert container displays mapped error message
         expect(find.text('Please enter a valid phone number.'), findsWidgets);
-        expect(find.byIcon(Icons.error_outline), findsWidgets);
+        expect(find.byIcon(AppIcons.error), findsWidgets);
         // - Error SnackBar is visible
         expect(find.byType(SnackBar), findsOneWidget);
 
@@ -333,7 +334,7 @@ void main() {
           find.text('SMS quota exceeded. Please try again later.'),
           findsWidgets,
         );
-        expect(find.byIcon(Icons.error_outline), findsWidgets);
+        expect(find.byIcon(AppIcons.error), findsWidgets);
         expect(find.byType(AccountCreationScreen), findsOneWidget);
         expect(find.byType(PhoneVerificationScreen), findsNothing);
       },

@@ -12,6 +12,7 @@ import 'package:flash_ink/models/nav_destination_item.dart';
 import 'package:flash_ink/screens/main_feed_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/widgets/artist_top_bar.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class MockTestUser extends Fake implements User {
   @override
@@ -169,7 +170,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.chat_bubble_outline_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.chat), findsOneWidget);
       // No badge number
       expect(find.text('1'), findsNothing);
       expect(find.text('2'), findsNothing);
@@ -202,7 +203,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.chat_bubble_outline_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.chat), findsOneWidget);
       expect(find.text('1'), findsNothing);
       expect(find.text('2'), findsNothing);
 
@@ -229,7 +230,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.chat_bubble_outline_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.chat), findsOneWidget);
       expect(find.text('4'), findsOneWidget);
     });
 

@@ -96,12 +96,25 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1. Verify username step
-        expect(find.text('Add a username'), findsOneWidget);
-        expect(find.byType(TextField), findsOneWidget);
+        // 1. Verify profile setup step (first name, last name, username)
+        expect(find.text('Set up your profile'), findsOneWidget);
+        expect(find.byKey(const Key('first_name_input_field')), findsOneWidget);
+        expect(find.byKey(const Key('last_name_input_field')), findsOneWidget);
+        expect(find.byKey(const Key('username_input_field')), findsOneWidget);
 
-        // 2. Enter valid username, agree to terms, and tap CONTINUE
-        await tester.enterText(find.byType(TextField), '@FlashClient');
+        // 2. Enter name, valid username, agree to terms, and tap CONTINUE
+        await tester.enterText(
+          find.byKey(const Key('first_name_input_field')),
+          'Flash',
+        );
+        await tester.enterText(
+          find.byKey(const Key('last_name_input_field')),
+          'Client',
+        );
+        await tester.enterText(
+          find.byKey(const Key('username_input_field')),
+          '@FlashClient',
+        );
         await tester.pump();
         await tester.tap(find.byKey(const Key('client_terms_checkbox')));
         await tester.pump();

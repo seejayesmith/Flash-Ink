@@ -287,6 +287,12 @@ void main() {
     await tester.tap(toDetails);
     await tester.pumpAndSettle();
 
+    final policyCheckbox = find.byType(Checkbox);
+    await tester.ensureVisible(policyCheckbox.first);
+    await tester.pumpAndSettle();
+    await tester.tap(policyCheckbox.first);
+    await tester.pumpAndSettle();
+
     final toPayment = find.text('Continue to Payment');
     await tester.ensureVisible(toPayment);
     await tester.pumpAndSettle();

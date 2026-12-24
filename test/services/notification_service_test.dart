@@ -8,17 +8,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:flash_ink/core/mock/mock_data_config.dart';
 import 'package:flash_ink/core/widgets/flash_bottom_nav_bar.dart';
 import 'package:flash_ink/features/artist/presentation/screens/artist_profile_screen.dart';
 import 'package:flash_ink/providers/app_providers.dart';
 import 'package:flash_ink/repositories/artist_dashboard_repository.dart';
 import 'package:flash_ink/screens/artist_dashboard/artist_account_screen.dart';
 import 'package:flash_ink/screens/artist_dashboard/artist_dashboard_screen.dart';
+import 'package:flash_ink/screens/browse_artists_screen.dart';
 import 'package:flash_ink/screens/client_account_screen.dart';
 import 'package:flash_ink/screens/main_feed_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
+import 'package:flash_ink/services/booking_sync_service.dart';
 import 'package:flash_ink/services/notification_service.dart';
 import 'package:flash_ink/widgets/flash_switch.dart';
+import 'package:flash_ink/widgets/notifications_sheet.dart';
 
 class _TestUser extends Fake implements User {
   @override
@@ -66,8 +70,12 @@ void main() {
     binding.platformDispatcher.views.first.devicePixelRatio = 1.0;
   });
 
-  tearDown(() {
+  tearDown(() async {
     NotificationService.lastTappedPayload.value = null;
+    NotificationService.debugBadgeSyncHandler = null;
+    await NotificationService.resetInMemoryState(clearBadge: false);
+    BookingSyncService.resetSyncState();
+    MockDataConfig.resetDebugOverride();
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
     binding.platformDispatcher.views.first.resetPhysicalSize();
     binding.platformDispatcher.views.first.resetDevicePixelRatio();
@@ -676,6 +684,310 @@ void main() {
         final profileWidget = tester.widget<ArtistProfileScreen>(profileFinder);
         expect(profileWidget.artist.id, 'followed_artist_99');
         expect(profileWidget.isVipEarlyAccess, isFalse);
+      },
+    );
+  });
+
+  group('App icon badge sync & notification bell UI', () {
+    test(
+      'bindNotificationsForUser clears app badge to 0 when user has no active or only read notifications',
+      () async {
+        final fakeDb = FakeFirebaseFirestore();
+        final badgeCalls = <(int, bool)>[];
+        NotificationService.debugBadgeSyncHandler =
+            (count, {required clearDelivered}) async {
+          badgeCalls.add((count, clearDelivered));
+        };
+
+        await NotificationService.bindNotificationsForUser(
+          'user_no_notifs',
+          firestore: fakeDb,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        expect(NotificationService.unreadCountNotifier.value, 0);
+        expect(NotificationService.notificationsNotifier.value, isEmpty);
+        expect(badgeCalls, isNotEmpty);
+        expect(badgeCalls.last, (0, true));
+
+        await fakeDb.collection('notifications').doc('read_only_1').set({
+          'id': 'read_only_1',
+          'recipientId': 'user_no_notifs',
+          'senderId': 'artist_1',
+          'title': 'Booking Confirmed',
+          'body': 'See you Friday',
+          'category': 'booking_confirmed',
+          'isRead': true,
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        expect(NotificationService.notificationsNotifier.value.length, 1);
+        expect(NotificationService.unreadCountNotifier.value, 0);
+        expect(badgeCalls.last, (0, true));
+      },
+    );
+
+    test(
+      'bindNotificationsForUser syncs unread count and markAsRead/markAllAsRead clear app badge to 0',
+      () async {
+        final fakeDb = FakeFirebaseFirestore();
+        final badgeCalls = <(int, bool)>[];
+        NotificationService.debugBadgeSyncHandler =
+            (count, {required clearDelivered}) async {
+          badgeCalls.add((count, clearDelivered));
+        };
+
+        await fakeDb.collection('notifications').doc('n1').set({
+          'id': 'n1',
+          'recipientId': 'user_active_1',
+          'senderId': 'artist_1',
+          'title': 'New Flash Drop',
+          'body': 'Rose flash is live',
+          'category': 'flash_drop',
+          'isRead': false,
+          'createdAt': '2026-12-21T10:00:00.000Z',
+        });
+        await fakeDb.collection('notifications').doc('n2').set({
+          'id': 'n2',
+          'recipientId': 'user_active_1',
+          'senderId': 'artist_2',
+          'title': 'Books Open',
+          'body': 'January slots open now',
+          'category': 'books_open',
+          'isRead': false,
+          'createdAt': '2026-12-21T11:00:00.000Z',
+        });
+        await fakeDb.collection('notifications').doc('n3').set({
+          'id': 'n3',
+          'recipientId': 'user_active_1',
+          'senderId': 'artist_3',
+          'title': 'Earlier Alert',
+          'body': 'Already read',
+          'category': 'booking_confirmed',
+          'isRead': true,
+          'createdAt': '2026-12-21T09:00:00.000Z',
+        });
+
+        await NotificationService.bindNotificationsForUser(
+          'user_active_1',
+          firestore: fakeDb,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        expect(NotificationService.unreadCountNotifier.value, 2);
+        expect(badgeCalls.last, (2, false));
+
+        await NotificationService.markAsRead('n1', firestore: fakeDb);
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        expect(NotificationService.unreadCountNotifier.value, 1);
+        expect(badgeCalls.last, (1, false));
+        final n1Doc = await fakeDb.collection('notifications').doc('n1').get();
+        expect(n1Doc.data()?['isRead'], isTrue);
+        expect(n1Doc.data()?['readAt'], isNotNull);
+        expect(n1Doc.data()?['updatedAt'], isNotNull);
+
+        await NotificationService.markAllAsRead(firestore: fakeDb);
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        expect(NotificationService.unreadCountNotifier.value, 0);
+        expect(badgeCalls.last, (0, true));
+        final n2Doc = await fakeDb.collection('notifications').doc('n2').get();
+        expect(n2Doc.data()?['isRead'], isTrue);
+      },
+    );
+
+    test(
+      'resetInMemoryState clears active notifications and resets app badge to 0',
+      () async {
+        final fakeDb = FakeFirebaseFirestore();
+        final badgeCalls = <(int, bool)>[];
+        NotificationService.debugBadgeSyncHandler =
+            (count, {required clearDelivered}) async {
+          badgeCalls.add((count, clearDelivered));
+        };
+
+        await fakeDb.collection('notifications').doc('n_reset').set({
+          'id': 'n_reset',
+          'recipientId': 'user_reset_1',
+          'senderId': 'artist_1',
+          'title': 'Reminder',
+          'body': 'Appointment tomorrow',
+          'category': 'client_reminder',
+          'isRead': false,
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+
+        await NotificationService.bindNotificationsForUser(
+          'user_reset_1',
+          firestore: fakeDb,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        expect(NotificationService.unreadCountNotifier.value, 1);
+
+        await NotificationService.resetInMemoryState(clearBadge: true);
+        expect(NotificationService.notificationsNotifier.value, isEmpty);
+        expect(NotificationService.unreadCountNotifier.value, 0);
+        expect(badgeCalls.last, (0, true));
+      },
+    );
+
+    testWidgets(
+      'BrowseArtistsScreen renders notification bell strictly left of user account avatar',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: BrowseArtistsScreen(
+                authService: _TestAuthService(_TestUser(uid: 'client_feed_1')),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final bellFinder = find.byKey(const Key('feed_notifications_button'));
+        final avatarFinder = find.byKey(const Key('client_avatar_button'));
+        expect(bellFinder, findsOneWidget);
+        expect(avatarFinder, findsOneWidget);
+
+        final bellRect = tester.getRect(bellFinder);
+        final avatarRect = tester.getRect(avatarFinder);
+        expect(bellRect.right, lessThanOrEqualTo(avatarRect.left));
+        expect(bellRect.center.dx, lessThan(avatarRect.center.dx));
+      },
+    );
+
+    testWidgets(
+      'ArtistDashboardScreen renders notification bell strictly left of artist account avatar',
+      (WidgetTester tester) async {
+        MockDataConfig.debugOverride = true;
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: ArtistDashboardScreen(
+                authService: _TestAuthService(_TestUser(uid: 'artist_dash_1')),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final bellFinder = find.byKey(
+          const Key('dashboard_notifications_button'),
+        );
+        final avatarFinder = find.byKey(const Key('artist_avatar_button'));
+        expect(bellFinder, findsOneWidget);
+        expect(avatarFinder, findsOneWidget);
+
+        final bellRect = tester.getRect(bellFinder);
+        final avatarRect = tester.getRect(avatarFinder);
+        expect(bellRect.right, lessThanOrEqualTo(avatarRect.left));
+        expect(bellRect.center.dx, lessThan(avatarRect.center.dx));
+      },
+    );
+
+    testWidgets(
+      'Tapping notification bell opens NotificationsSheet and Mark all read clears bell and app badge',
+      (WidgetTester tester) async {
+        final fakeDb = FakeFirebaseFirestore();
+        final badgeCalls = <(int, bool)>[];
+        NotificationService.debugBadgeSyncHandler =
+            (count, {required clearDelivered}) async {
+          badgeCalls.add((count, clearDelivered));
+        };
+
+        await fakeDb.collection('notifications').doc('sheet_n1').set({
+          'id': 'sheet_n1',
+          'recipientId': 'client_sheet_1',
+          'senderId': 'artist_1',
+          'title': 'Booking Confirmed',
+          'body': 'Your session is confirmed for Friday.',
+          'category': 'booking_confirmed',
+          'isRead': false,
+          'createdAt': DateTime.now().toIso8601String(),
+        });
+        await fakeDb.collection('notifications').doc('sheet_n2').set({
+          'id': 'sheet_n2',
+          'recipientId': 'client_sheet_1',
+          'senderId': 'artist_2',
+          'title': 'New Flash Drop',
+          'body': 'Check out new botanical flash.',
+          'category': 'flash_drop',
+          'isRead': false,
+          'createdAt': DateTime.now()
+              .subtract(const Duration(minutes: 5))
+              .toIso8601String(),
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              firebaseFirestoreProvider.overrideWithValue(fakeDb),
+              activeUidProvider.overrideWithValue('client_sheet_1'),
+            ],
+            child: MaterialApp(
+              home: MainFeedScreen(
+                authService: _TestAuthService(_TestUser(uid: 'client_sheet_1')),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final bellFinder = find.byKey(const Key('feed_notifications_button'));
+        expect(bellFinder, findsOneWidget);
+        expect(
+          find.descendant(of: bellFinder, matching: find.text('2')),
+          findsOneWidget,
+        );
+        expect(badgeCalls.last, (2, false));
+
+        await tester.tap(bellFinder);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NotificationsSheet), findsOneWidget);
+        expect(find.text('Booking Confirmed'), findsOneWidget);
+        expect(find.text('New Flash Drop'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('notifications_mark_all_read')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('All caught up'), findsOneWidget);
+        expect(NotificationService.unreadCountNotifier.value, 0);
+        expect(badgeCalls.last, (0, true));
+        expect(
+          find.descendant(of: bellFinder, matching: find.text('2')),
+          findsNothing,
+        );
+
+        // Drain the 3-second hydration timeouts started by MainFeedScreen/MessagesScreen.
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pump(const Duration(seconds: 4));
+      },
+    );
+
+    testWidgets(
+      'NotificationsSheet displays empty state when user has zero notifications',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: BrowseArtistsScreen(
+                authService: _TestAuthService(_TestUser(uid: 'empty_client_1')),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('feed_notifications_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NotificationsSheet), findsOneWidget);
+        expect(find.text('No notifications yet'), findsOneWidget);
+        expect(find.byKey(const Key('notifications_mark_all_read')), findsNothing);
       },
     );
   });

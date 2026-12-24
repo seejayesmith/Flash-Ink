@@ -4,6 +4,7 @@ import 'package:flash_ink/core/mock/mock_data_config.dart';
 import 'package:flash_ink/models/artist_dashboard/book_drop.dart';
 import 'package:flash_ink/repositories/artist_dashboard_repository.dart';
 import 'package:flash_ink/screens/artist_dashboard/books_status_card.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   group('BooksStatusCard Widget Tests', () {
@@ -51,7 +52,7 @@ void main() {
 
       expect(find.text('Accepting New Appointments'), findsNothing);
       expect(find.textContaining('Clients can view available calendar dates'), findsNothing);
-      expect(find.byIcon(Icons.settings_outlined), findsNothing);
+      expect(find.byIcon(AppIcons.settings), findsNothing);
 
       // Tapping the card indicator/chevron opens Books
       await tester.tap(find.byKey(const Key('books_status_chevron')));

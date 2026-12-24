@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flash_ink/widgets/social_auth_buttons.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   group('SocialAuthButtons Widget Tests', () {
@@ -63,7 +64,7 @@ void main() {
 
       final buttonFinder = find.byKey(const Key('apple_sign_in_button'));
       expect(buttonFinder, findsOneWidget);
-      expect(find.byIcon(Icons.apple), findsOneWidget);
+      expect(find.byIcon(AppIcons.apple), findsOneWidget);
       expect(find.text('Continue with Apple'), findsOneWidget);
 
       await tester.tap(buttonFinder);

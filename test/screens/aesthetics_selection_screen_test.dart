@@ -9,6 +9,7 @@ import 'package:flash_ink/features/onboarding/shared/onboarding_step_scaffold.da
 import 'package:flash_ink/screens/aesthetics_selection_screen.dart';
 import 'package:flash_ink/screens/main_feed_screen.dart';
 import 'package:flash_ink/widgets/adaptive_glass_container.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -52,7 +53,7 @@ void main() {
         expect(find.text('WATERCOLOR'), findsOneWidget);
 
         // 2. Verify no checkmarks are present initially
-        expect(find.byIcon(Icons.check_circle), findsNothing);
+        expect(find.byIcon(AppIcons.checkCircleFilled), findsNothing);
 
         // 3. Verify all AdaptiveGlassContainers have isSelected = false
         final glassContainers = tester.widgetList<AdaptiveGlassContainer>(
@@ -91,7 +92,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Now one checkmark is present
-        expect(find.byIcon(Icons.check_circle), findsOneWidget);
+        expect(find.byIcon(AppIcons.checkCircleFilled), findsOneWidget);
 
         // CTA button is now enabled
         finishButton = tester.widget<ElevatedButton>(
@@ -104,7 +105,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // No checkmarks and CTA is disabled again
-        expect(find.byIcon(Icons.check_circle), findsNothing);
+        expect(find.byIcon(AppIcons.checkCircleFilled), findsNothing);
         finishButton = tester.widget<ElevatedButton>(
           find.widgetWithText(ElevatedButton, 'Finish'),
         );
@@ -116,7 +117,7 @@ void main() {
         await tester.tap(find.text('JAPANESE'));
         await tester.pumpAndSettle();
 
-        expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+        expect(find.byIcon(AppIcons.checkCircleFilled), findsNWidgets(2));
         finishButton = tester.widget<ElevatedButton>(
           find.widgetWithText(ElevatedButton, 'Finish'),
         );
@@ -159,7 +160,7 @@ void main() {
         // Verify back button is visible
         final backFinder = find.byKey(backButtonKey);
         expect(backFinder, findsOneWidget);
-        expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+        expect(find.byIcon(AppIcons.arrowBack), findsOneWidget);
 
         // Tap back button
         await tester.tap(backFinder);

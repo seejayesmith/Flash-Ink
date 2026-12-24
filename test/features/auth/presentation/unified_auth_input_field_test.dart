@@ -7,6 +7,7 @@ import 'package:flash_ink/screens/email_auth_screen.dart';
 import 'package:flash_ink/screens/phone_verification_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class _FakeUnifiedAuthService extends AuthService {
   int verifyPhoneCalls = 0;
@@ -94,7 +95,7 @@ void main() {
         expect(inputFinder, findsOneWidget);
 
         // Verify there is NO misleading leading '@' icon
-        expect(find.byIcon(Icons.alternate_email), findsNothing);
+        expect(find.byIcon(AppIcons.alternateEmail), findsNothing);
 
         // 1. User types 10 digits first
         await tester.enterText(inputFinder, '5551234567');

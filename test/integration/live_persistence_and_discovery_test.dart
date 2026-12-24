@@ -587,7 +587,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(ArtistCard), findsOneWidget);
-        expect(find.text('Rowan Vale'), findsOneWidget);
+        expect(find.text('@rowanvale'), findsOneWidget);
         expect(find.text('20.6 mi'), findsOneWidget);
 
         // Real-time stream verification: A 2nd Artist completes onboarding in Beaverton, OR

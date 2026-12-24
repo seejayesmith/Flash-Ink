@@ -12,6 +12,14 @@ import 'package:flash_ink/services/auth_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 // ignore: depend_on_referenced_packages
 import 'package:firebase_core_platform_interface/test.dart';
+import 'package:flash_ink/theme/app_icons.dart';
+
+class _FakeIdTokenResult extends Fake implements IdTokenResult {
+  @override
+  final Map<String, dynamic>? claims;
+
+  _FakeIdTokenResult(this.claims);
+}
 
 class MockUser extends Fake implements User {
 
@@ -21,6 +29,10 @@ class MockUser extends Fake implements User {
   final String? phoneNumber;
 
   MockUser({required this.uid, this.phoneNumber});
+
+  @override
+  Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) async =>
+      _FakeIdTokenResult(const {'ageVerified': true, 'ageBlocked': false});
 }
 
 class MockUserCredential extends Fake implements UserCredential {
@@ -522,7 +534,7 @@ void main() {
         )));
 
         // Tap back / cancel button
-        await tester.tap(find.byIcon(Icons.arrow_back));
+        await tester.tap(find.byIcon(AppIcons.arrowBack));
         await tester.pumpAndSettle();
 
         expect(authService.signOutCallCount, 1);

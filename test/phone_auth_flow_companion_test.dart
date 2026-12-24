@@ -11,6 +11,14 @@ import 'package:flash_ink/screens/phone_verification_screen.dart';
 import 'package:flash_ink/screens/profile_setup_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/theme/app_typography.dart';
+import 'package:flash_ink/theme/app_icons.dart';
+
+class _CompanionFakeIdTokenResult extends Fake implements IdTokenResult {
+  @override
+  final Map<String, dynamic>? claims;
+
+  _CompanionFakeIdTokenResult(this.claims);
+}
 
 /// Test doubles for Firebase Auth objects
 class CompanionMockUser extends Fake implements User {
@@ -26,6 +34,12 @@ class CompanionMockUser extends Fake implements User {
     this.phoneNumber,
     this.displayName,
   });
+
+  @override
+  Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) async =>
+      _CompanionFakeIdTokenResult(
+        const {'ageVerified': true, 'ageBlocked': false},
+      );
 }
 
 class CompanionMockUserCredential extends Fake implements UserCredential {
@@ -245,7 +259,7 @@ void main() {
         // 9. Verify UI correctly transitioned to ProfileSetupScreen
         expect(find.byType(PhoneVerificationScreen), findsNothing);
         expect(find.byType(ProfileSetupScreen), findsOneWidget);
-        expect(find.text('Add a username'), findsOneWidget);
+        expect(find.text('Set up your profile'), findsOneWidget);
       },
     );
 
@@ -280,7 +294,7 @@ void main() {
         // 4. Verify error is visibly displayed in UI:
         // - Inline alert container displays mapped error message
         expect(find.text('Please enter a valid phone number.'), findsWidgets);
-        expect(find.byIcon(Icons.error_outline), findsWidgets);
+        expect(find.byIcon(AppIcons.error), findsWidgets);
         // - Error SnackBar is visible
         expect(find.byType(SnackBar), findsOneWidget);
 
@@ -329,7 +343,7 @@ void main() {
           find.text('SMS quota exceeded. Please try again later.'),
           findsWidgets,
         );
-        expect(find.byIcon(Icons.error_outline), findsWidgets);
+        expect(find.byIcon(AppIcons.error), findsWidgets);
         expect(find.byType(AccountCreationScreen), findsOneWidget);
         expect(find.byType(PhoneVerificationScreen), findsNothing);
       },
@@ -399,7 +413,7 @@ void main() {
         expect(authService.updateStatusCallCount, 1);
         expect(find.byType(PhoneVerificationScreen), findsNothing);
         expect(find.byType(ProfileSetupScreen), findsOneWidget);
-        expect(find.text('Add a username'), findsOneWidget);
+        expect(find.text('Set up your profile'), findsOneWidget);
       },
     );
 

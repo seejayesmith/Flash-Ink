@@ -6,6 +6,7 @@ import 'package:flash_ink/screens/account_creation_screen.dart';
 import 'package:flash_ink/screens/phone_verification_screen.dart';
 import 'package:flash_ink/screens/role_selection_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class MockUserCredential implements UserCredential {
   @override
@@ -135,12 +136,16 @@ void main() {
         'invalid-email': 'The email address is invalid.',
         'user-disabled': 'This account has been disabled.',
         'user-not-found': 'No account found with this email.',
-        'wrong-password': 'Incorrect password or credentials.',
-        'invalid-credential': 'Incorrect password or credentials.',
+        'invalid-action-code':
+            'This sign-in link has expired or has already been used.',
+        'expired-action-code':
+            'This sign-in link has expired or has already been used.',
+        'unauthorized-continue-uri':
+            'This sign-in link domain is not authorized in Firebase Console.',
+        'invalid-credential': 'Invalid or expired credentials.',
         'email-already-in-use': 'An account already exists for this email.',
         'operation-not-allowed': 'Anonymous authentication is disabled',
         'admin-restricted-operation': 'Anonymous authentication is disabled',
-        'weak-password': 'The password provided is too weak.',
         'credential-already-in-use': 'This account is already linked to another user.',
         'network-request-failed': 'Network error. Please check your internet connection.',
       };
@@ -163,7 +168,7 @@ void main() {
         FirebaseAuthException(code: 'operation-not-allowed'),
         'email',
       );
-      expect(emailOpNotAllowed.toString(), contains('Email/Password sign-in is disabled in the Firebase Console'));
+      expect(emailOpNotAllowed.toString(), contains('Email link sign-in is disabled in the Firebase Console'));
 
       // Fallback with custom message
       final customFallback = authService.handleFirebaseAuthException(
@@ -231,7 +236,13 @@ void main() {
       expect(find.byKey(const Key('unified_auth_continue_button')), findsOneWidget);
 
       // 3. Verify error is surfaced in inline alert container
-      expect(find.byIcon(Icons.error_outline), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('account_creation_error_banner')),
+          matching: find.byIcon(AppIcons.error),
+        ),
+        findsOneWidget,
+      );
       expect(find.textContaining('SMS quota exceeded. Please try again later.'), findsWidgets);
 
       // 4. Verify floating SnackBar was surfaced
@@ -432,7 +443,7 @@ void main() {
       );
 
       // Tap back button
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.tap(find.byIcon(AppIcons.arrowBack));
       await tester.pumpAndSettle();
 
       expect(fakeAuth.signOutCallCount, 1);

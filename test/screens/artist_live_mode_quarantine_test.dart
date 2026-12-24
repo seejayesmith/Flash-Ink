@@ -18,6 +18,7 @@ import 'package:flash_ink/screens/artist_dashboard/artist_waitlist_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/services/booking_sync_service.dart';
 import 'package:flash_ink/widgets/flash_image.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class _LiveTestUser extends Fake implements User {
   @override
@@ -94,7 +95,7 @@ void main() {
       expect(find.text('Elena Rostova'), findsNothing);
 
       // Tap Messages tab (index 2) -> verify empty state and no mock threads
-      await tester.tap(find.byIcon(Icons.chat_bubble_outline_rounded));
+      await tester.tap(find.byIcon(AppIcons.chat));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('no_client_messages_empty_state')), findsOneWidget);
@@ -137,7 +138,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.chat_bubble_outline_rounded));
+      await tester.tap(find.byIcon(AppIcons.chat));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('no_client_messages_empty_state')), findsNothing);

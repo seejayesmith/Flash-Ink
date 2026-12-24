@@ -9,6 +9,7 @@ import 'package:flash_ink/providers/app_providers.dart';
 import 'package:flash_ink/widgets/outward_reveal_route.dart';
 import 'package:flash_ink/widgets/artist_card.dart';
 import 'package:flash_ink/widgets/flash_card.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   group('Explore Page Top Redesign Tests', () {
@@ -26,8 +27,8 @@ void main() {
 
         // Top right actions: Notification bell and Bookmark tab icon
         expect(find.byKey(const Key('explore_bookmark_button')), findsOneWidget);
-        expect(find.byIcon(Icons.bookmark_outline_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
+        expect(find.byIcon(AppIcons.bookmark), findsOneWidget);
+        expect(find.byIcon(AppIcons.notifications), findsOneWidget);
 
         // Previous avatar button is removed
         expect(find.byKey(const Key('discover_avatar_button')), findsNothing);
@@ -60,7 +61,7 @@ void main() {
         // Verify map icon is map_outlined and size is 28
         final mapIconFinder = find.descendant(
           of: mapButton,
-          matching: find.byIcon(Icons.map_outlined),
+          matching: find.byIcon(AppIcons.map),
         );
         expect(mapIconFinder, findsOneWidget);
         final mapIcon = tester.widget<Icon>(mapIconFinder);

@@ -16,6 +16,7 @@ import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/services/booking_sync_service.dart';
 import 'package:flash_ink/widgets/flash_image.dart';
 import 'package:flash_ink/widgets/user_avatar.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class _MockFirebaseUser extends Fake implements User {
   @override
@@ -209,7 +210,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.chat_bubble_outline_rounded));
+      await tester.tap(find.byIcon(AppIcons.chat));
       await tester.pumpAndSettle();
 
       expect(find.text('Client Messages'), findsOneWidget);

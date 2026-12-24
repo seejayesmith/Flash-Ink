@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flash_ink/core/widgets/flash_bottom_nav_bar.dart';
 import 'package:flash_ink/models/nav_destination_item.dart';
 import 'package:flash_ink/theme/app_theme.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   group('FlashBottomNavBar Widget Tests', () {
@@ -123,14 +124,14 @@ void main() {
     testWidgets('Accepts custom NavDestinationItems', (tester) async {
       final customItems = [
         const NavDestinationItem(
-          icon: Icons.star_border,
-          activeIcon: Icons.star,
+          icon: AppIcons.star,
+          activeIcon: AppIcons.starFilled,
           label: 'FAVORITES',
           key: Key('custom_fav'),
         ),
         const NavDestinationItem(
-          icon: Icons.person_outline,
-          activeIcon: Icons.person,
+          icon: AppIcons.person,
+          activeIcon: AppIcons.personFilled,
           label: 'ACCOUNT',
           key: Key('custom_account'),
           hasNotificationBadge: true,

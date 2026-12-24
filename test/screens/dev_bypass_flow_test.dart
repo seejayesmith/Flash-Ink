@@ -99,8 +99,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Verify username step has top-right Skip button
-        expect(find.text('Add a username'), findsOneWidget);
+        // Verify profile setup step has top-right Skip button
+        expect(find.text('Set up your profile'), findsOneWidget);
         final skipFinder = find.byType(SkipPillButton);
         expect(skipFinder, findsOneWidget);
         expect(find.text('Skip'), findsOneWidget);

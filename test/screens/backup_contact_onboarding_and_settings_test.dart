@@ -256,7 +256,18 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.enterText(find.byType(TextField).first, '@collector');
+        await tester.enterText(
+          find.byKey(const Key('first_name_input_field')),
+          'Alex',
+        );
+        await tester.enterText(
+          find.byKey(const Key('last_name_input_field')),
+          'Rivers',
+        );
+        await tester.enterText(
+          find.byKey(const Key('username_input_field')),
+          '@collector',
+        );
         await tester.pump();
         await tester.tap(find.byKey(const Key('client_terms_checkbox')));
         await tester.pump();
@@ -293,7 +304,18 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.enterText(find.byType(TextField).first, '@collector');
+        await tester.enterText(
+          find.byKey(const Key('first_name_input_field')),
+          'Alex',
+        );
+        await tester.enterText(
+          find.byKey(const Key('last_name_input_field')),
+          'Rivers',
+        );
+        await tester.enterText(
+          find.byKey(const Key('username_input_field')),
+          '@collector',
+        );
         await tester.pump();
         await tester.tap(find.byKey(const Key('client_terms_checkbox')));
         await tester.pump();
@@ -495,6 +517,14 @@ void main() {
         );
 
         await tester.enterText(
+          find.byKey(const Key('artist_first_name_field')),
+          'Elena',
+        );
+        await tester.enterText(
+          find.byKey(const Key('artist_last_name_field')),
+          'Vance',
+        );
+        await tester.enterText(
           find.byKey(const Key('artist_name_handle_field')),
           '@inkmaster',
         );
@@ -531,6 +561,14 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        await tester.enterText(
+          find.byKey(const Key('artist_first_name_field')),
+          'Elena',
+        );
+        await tester.enterText(
+          find.byKey(const Key('artist_last_name_field')),
+          'Vance',
+        );
         await tester.enterText(
           find.byKey(const Key('artist_name_handle_field')),
           '@inkmaster',

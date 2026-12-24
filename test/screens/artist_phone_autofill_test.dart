@@ -187,7 +187,9 @@ void main() {
         findsOneWidget,
       );
 
-      // Enter artist handle, agree to terms, and continue with optional phone left blank
+      // Enter private name, artist handle, agree to terms, and continue with optional phone left blank
+      await tester.enterText(find.byKey(const Key('artist_first_name_field')), 'Odd');
+      await tester.enterText(find.byKey(const Key('artist_last_name_field')), 'Maree');
       await tester.enterText(find.byKey(const Key('artist_name_handle_field')), '@OddMaree');
       await tester.pumpAndSettle();
       await tester.tap(find.byType(Checkbox));
@@ -218,6 +220,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.enterText(find.byKey(const Key('artist_first_name_field')), 'Odd');
+      await tester.enterText(find.byKey(const Key('artist_last_name_field')), 'Maree');
       await tester.enterText(find.byKey(const Key('artist_name_handle_field')), '@OddMaree');
       await tester.enterText(find.byKey(const Key('artist_phone_field')), '5559876543');
       await tester.pumpAndSettle();
@@ -260,6 +264,8 @@ void main() {
       expect(find.byKey(const Key('artist_backup_email_field')), findsNothing);
       expect(find.text('Enter your artist name to get set up'), findsOneWidget);
 
+      await tester.enterText(find.byKey(const Key('artist_first_name_field')), 'Apple');
+      await tester.enterText(find.byKey(const Key('artist_last_name_field')), 'Ink');
       await tester.enterText(find.byKey(const Key('artist_name_handle_field')), '@AppleInk');
       await tester.pumpAndSettle();
       await tester.tap(find.byType(Checkbox));
@@ -289,6 +295,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.enterText(find.byKey(const Key('artist_first_name_field')), 'Odd');
+      await tester.enterText(find.byKey(const Key('artist_last_name_field')), 'Maree');
       await tester.enterText(find.byKey(const Key('artist_name_handle_field')), '@OddMaree');
       await tester.pumpAndSettle();
       await tester.tap(find.byType(Checkbox));

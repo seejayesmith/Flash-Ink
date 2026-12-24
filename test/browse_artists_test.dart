@@ -6,6 +6,7 @@ import 'package:flash_ink/models/artist.dart';
 import 'package:flash_ink/models/user.dart';
 import 'package:flash_ink/providers/app_providers.dart';
 import 'package:flash_ink/screens/browse_artists_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   setUp(() {
@@ -148,25 +149,25 @@ void main() {
       expect(find.text('Search artists, studios, styles...'), findsOneWidget);
 
       // Initially first artist is present
-      expect(find.text('Oddmaree'), findsOneWidget);
+      expect(find.text('@Oddmaree'), findsOneWidget);
 
       // Enter search query for second artist
       await tester.enterText(find.byType(TextField), 'Kian');
       await tester.pumpAndSettle();
 
       // Only Kian is visible as the top matching card
-      expect(find.text('Kian Forreal'), findsOneWidget);
-      expect(find.text('Oddmaree'), findsNothing);
+      expect(find.text('@Kian Forreal'), findsOneWidget);
+      expect(find.text('@Oddmaree'), findsNothing);
 
       // Clear icon button is displayed
-      expect(find.byIcon(Icons.close), findsOneWidget);
+      expect(find.byIcon(AppIcons.close), findsOneWidget);
 
       // Tap clear icon
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(find.byIcon(AppIcons.close));
       await tester.pumpAndSettle();
 
       // First artist restored
-      expect(find.text('Oddmaree'), findsOneWidget);
+      expect(find.text('@Oddmaree'), findsOneWidget);
     });
 
     testWidgets('Searching non-matching query displays empty state and reset button clears search', (tester) async {
@@ -189,7 +190,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Search bar cleared and artists restored
-      expect(find.text('Oddmaree'), findsOneWidget);
+      expect(find.text('@Oddmaree'), findsOneWidget);
       final textField = tester.widget<TextField>(find.byType(TextField));
       expect(textField.controller?.text, '');
     });
@@ -234,15 +235,15 @@ void main() {
       await tester.pumpAndSettle();
 
       // Initially Oddmaree is visible
-      expect(find.text('Oddmaree'), findsOneWidget);
+      expect(find.text('@Oddmaree'), findsOneWidget);
 
       // Tap Female filter chip
       await tester.tap(find.byKey(const Key('filter_chip_female')));
       await tester.pumpAndSettle();
 
       // Female artists: Oddmaree and Elena Surova. Kian and Marcus are excluded.
-      expect(find.text('Oddmaree'), findsOneWidget);
-      expect(find.text('Kian Forreal'), findsNothing);
+      expect(find.text('@Oddmaree'), findsOneWidget);
+      expect(find.text('@Kian Forreal'), findsNothing);
 
       // Untoggle Female
       await tester.tap(find.byKey(const Key('filter_chip_female')));
@@ -253,8 +254,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // BIPOC artists: Kian Forreal, Elena Surova, Marcus Vex. Oddmaree is excluded.
-      expect(find.text('Oddmaree'), findsNothing);
-      expect(find.text('Kian Forreal'), findsOneWidget);
+      expect(find.text('@Oddmaree'), findsNothing);
+      expect(find.text('@Kian Forreal'), findsOneWidget);
 
       // Untoggle BIPOC
       await tester.tap(find.byKey(const Key('filter_chip_bipoc')));
@@ -268,7 +269,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Silent Appt artists: Oddmaree, Elena Surova, Marcus Vex.
-      expect(find.text('Oddmaree'), findsOneWidget);
+      expect(find.text('@Oddmaree'), findsOneWidget);
     });
 
     testWidgets(
@@ -281,7 +282,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Oddmaree'), findsOneWidget);
+        expect(find.text('@Oddmaree'), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('filter_chip_favorited')));
         await tester.pumpAndSettle();
@@ -293,7 +294,7 @@ void main() {
         await tester.tap(find.text('Reset Filters'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Oddmaree'), findsOneWidget);
+        expect(find.text('@Oddmaree'), findsOneWidget);
         expect(find.text('Filters'), findsOneWidget);
       },
     );
@@ -325,14 +326,14 @@ void main() {
         await tester.pumpAndSettle();
 
         // Initially Oddmaree is the top card
-        expect(find.text('Oddmaree'), findsOneWidget);
+        expect(find.text('@Oddmaree'), findsOneWidget);
 
         // Tap Favorited chip -> only persisted followed artist (Kian Forreal) matches
         await tester.tap(find.byKey(const Key('filter_chip_favorited')));
         await tester.pumpAndSettle();
 
-        expect(find.text(targetArtist.name), findsOneWidget);
-        expect(find.text('Oddmaree'), findsNothing);
+        expect(find.text(targetArtist.displayHandle), findsOneWidget);
+        expect(find.text('@Oddmaree'), findsNothing);
         expect(find.text('Filters (1)'), findsOneWidget);
 
         // Open Filters modal and toggle Favorited Artists Only off
@@ -348,7 +349,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // All artists restored
-        expect(find.text('Oddmaree'), findsOneWidget);
+        expect(find.text('@Oddmaree'), findsOneWidget);
         expect(find.text('Filters'), findsOneWidget);
       },
     );

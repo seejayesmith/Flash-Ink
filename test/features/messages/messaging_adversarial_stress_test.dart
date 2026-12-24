@@ -2115,10 +2115,11 @@ void main() {
       final rules = rulesFile.readAsStringSync();
 
       expect(rules, contains('match /chats/{threadId}'));
+      final normalizedRules = rules.replaceAll(RegExp(r'\s+'), ' ');
       expect(
-        rules,
+        normalizedRules,
         contains(
-          "areImmutableFieldsUnchanged(['participants', 'clientId', 'artistId', 'bookingId', 'createdAt'])",
+          "areImmutableFieldsUnchanged([ 'participants', 'clientId', 'artistId', 'bookingId', 'createdAt', 'depositConfirmed', 'status' ])",
         ),
       );
       expect(rules, contains('allow delete: if false;'));

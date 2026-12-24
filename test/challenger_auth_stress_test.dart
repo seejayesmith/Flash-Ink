@@ -162,9 +162,20 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1. Advance through username step
-        expect(find.text('Add a username'), findsOneWidget);
-        await tester.enterText(find.byType(TextField), '@OfflineTester');
+        // 1. Advance through profile setup step
+        expect(find.text('Set up your profile'), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const Key('first_name_input_field')),
+          'Offline',
+        );
+        await tester.enterText(
+          find.byKey(const Key('last_name_input_field')),
+          'Tester',
+        );
+        await tester.enterText(
+          find.byKey(const Key('username_input_field')),
+          '@OfflineTester',
+        );
         await tester.pump();
         await tester.tap(find.byKey(const Key('client_terms_checkbox')));
         await tester.pump();

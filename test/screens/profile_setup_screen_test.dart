@@ -1,3 +1,5 @@
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -7,7 +9,41 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:flash_ink/features/onboarding/shared/onboarding_step_scaffold.dart';
 import 'package:flash_ink/screens/profile_setup_screen.dart';
+import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/widgets/adaptive_glass_container.dart';
+import 'package:flash_ink/theme/app_icons.dart';
+
+class _ProfileTestUser extends Fake implements User {
+  @override
+  final String uid;
+  @override
+  final String? email = 'alex@flash.ink';
+  @override
+  String? displayName;
+  @override
+  final bool isAnonymous = false;
+  @override
+  final List<UserInfo> providerData = const [];
+
+  _ProfileTestUser({
+    required this.uid,
+    this.displayName,
+  });
+
+  @override
+  Future<void> updateDisplayName(String? name) async {
+    displayName = name;
+  }
+}
+
+class _ProfileTestAuthService extends AuthService {
+  final _ProfileTestUser user;
+
+  _ProfileTestAuthService({required this.user});
+
+  @override
+  User? get currentUser => user;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -40,7 +76,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('@yourhandle'), findsOneWidget);
-      final textField = tester.widget<TextField>(find.byType(TextField));
+      final textField = tester.widget<TextField>(
+        find.byKey(const Key('username_input_field')),
+      );
       expect(textField.controller?.text, isEmpty);
     });
 
@@ -52,10 +90,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byType(TextField));
+      await tester.tap(find.byKey(const Key('username_input_field')));
       await tester.pump();
 
-      final textField = tester.widget<TextField>(find.byType(TextField));
+      final textField = tester.widget<TextField>(
+        find.byKey(const Key('username_input_field')),
+      );
       expect(textField.controller?.text, equals('@'));
       expect(textField.controller?.selection.baseOffset, equals(1));
     });
@@ -68,10 +108,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField), 'OddMaree');
+      await tester.enterText(
+        find.byKey(const Key('username_input_field')),
+        'OddMaree',
+      );
       await tester.pump();
 
-      final textField = tester.widget<TextField>(find.byType(TextField));
+      final textField = tester.widget<TextField>(
+        find.byKey(const Key('username_input_field')),
+      );
       expect(textField.controller?.text, equals('@OddMaree'));
     });
 
@@ -83,10 +128,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField), '@OddMaree');
+      await tester.enterText(
+        find.byKey(const Key('username_input_field')),
+        '@OddMaree',
+      );
       await tester.pump();
 
-      final textField = tester.widget<TextField>(find.byType(TextField));
+      final textField = tester.widget<TextField>(
+        find.byKey(const Key('username_input_field')),
+      );
       expect(textField.controller?.text, equals('@OddMaree'));
     });
 
@@ -129,13 +179,120 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byType(TextField));
+      await tester.tap(find.byKey(const Key('username_input_field')));
       await tester.pump();
 
       await tester.tap(find.text('Continue'));
       await tester.pump();
 
+      expect(find.text('Please enter your first name'), findsOneWidget);
+      expect(find.text('Please enter your last name'), findsOneWidget);
       expect(find.text('Please enter a username'), findsOneWidget);
+    });
+
+    testWidgets('blocks advancing when First Name or Last Name is missing and advances when all fields are filled', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ProfileSetupScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Enter username and check terms, but leave first/last name empty
+      await tester.enterText(
+        find.byKey(const Key('username_input_field')),
+        'OddMaree',
+      );
+      await tester.tap(find.byKey(const Key('client_terms_checkbox')));
+      await tester.pump();
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Please enter your first name'), findsOneWidget);
+      expect(find.text('Please enter your last name'), findsOneWidget);
+      expect(find.text('Add a profile photo'), findsNothing);
+
+      // Fill only first name -> last name error remains
+      await tester.enterText(
+        find.byKey(const Key('first_name_input_field')),
+        'Alex',
+      );
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Please enter your first name'), findsNothing);
+      expect(find.text('Please enter your last name'), findsOneWidget);
+      expect(find.text('Add a profile photo'), findsNothing);
+
+      // Fill last name -> advances cleanly
+      await tester.enterText(
+        find.byKey(const Key('last_name_input_field')),
+        'Rivers',
+      );
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add a profile photo'), findsOneWidget);
+    });
+
+    testWidgets('pre-fills First Name and Last Name from OAuth displayName and persists to Firestore', (WidgetTester tester) async {
+      final fakeDb = FakeFirebaseFirestore();
+      final user = _ProfileTestUser(
+        uid: 'client_oauth_1',
+        displayName: 'Maya Lin',
+      );
+      final fakeAuth = _ProfileTestAuthService(user: user);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProfileSetupScreen(
+            authService: fakeAuth,
+            firestore: fakeDb,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final firstField = tester.widget<TextField>(
+        find.byKey(const Key('first_name_input_field')),
+      );
+      final lastField = tester.widget<TextField>(
+        find.byKey(const Key('last_name_input_field')),
+      );
+      expect(firstField.controller?.text, equals('Maya'));
+      expect(lastField.controller?.text, equals('Lin'));
+
+      // Update name and enter username
+      await tester.enterText(
+        find.byKey(const Key('first_name_input_field')),
+        'Alex',
+      );
+      await tester.enterText(
+        find.byKey(const Key('last_name_input_field')),
+        'Rivers',
+      );
+      await tester.enterText(
+        find.byKey(const Key('username_input_field')),
+        '@alexrivers',
+      );
+      await tester.tap(find.byKey(const Key('client_terms_checkbox')));
+      await tester.pump();
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add a profile photo'), findsOneWidget);
+
+      await tester.tap(find.text('Skip for Now'));
+      await tester.pumpAndSettle();
+
+      final doc = await fakeDb.collection('users').doc('client_oauth_1').get();
+      expect(doc.exists, isTrue);
+      expect(doc.data()?['firstName'], equals('Alex'));
+      expect(doc.data()?['lastName'], equals('Rivers'));
+      expect(doc.data()?['displayName'], equals('Alex Rivers'));
+      expect(doc.data()?['username'], equals('alexrivers'));
+      expect(user.displayName, equals('Alex Rivers'));
     });
 
     testWidgets('blocks advancing when Terms checkbox is unchecked and advances once checked', (WidgetTester tester) async {
@@ -146,7 +303,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField), 'OddMaree');
+      await tester.enterText(
+        find.byKey(const Key('first_name_input_field')),
+        'Alex',
+      );
+      await tester.enterText(
+        find.byKey(const Key('last_name_input_field')),
+        'Rivers',
+      );
+      await tester.enterText(
+        find.byKey(const Key('username_input_field')),
+        'OddMaree',
+      );
       await tester.pump();
       expect(find.text('@OddMaree'), findsWidgets);
 
@@ -183,10 +351,21 @@ void main() {
       expect(pills.totalSteps, equals(4));
       expect(find.byType(LinearProgressIndicator), findsNothing);
 
-      // Focus username input field
-      await tester.tap(find.byType(TextField));
+      // Fill required name fields and focus username input field
+      await tester.enterText(
+        find.byKey(const Key('first_name_input_field')),
+        'Alex',
+      );
+      await tester.enterText(
+        find.byKey(const Key('last_name_input_field')),
+        'Rivers',
+      );
+      await tester.tap(find.byKey(const Key('username_input_field')));
       await tester.pump();
-      await tester.enterText(find.byType(TextField), 'OddMaree');
+      await tester.enterText(
+        find.byKey(const Key('username_input_field')),
+        'OddMaree',
+      );
       await tester.pump();
 
       // Agree to Terms & Privacy and tap CONTINUE to advance to photo step
@@ -224,8 +403,8 @@ void main() {
       expect(find.text('Skip for Now'), findsOneWidget);
 
       // Verify camera icon and '+' badge are present
-      expect(find.byIcon(Icons.camera_alt_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.add), findsOneWidget);
+      expect(find.byIcon(AppIcons.camera), findsOneWidget);
+      expect(find.byIcon(AppIcons.add), findsOneWidget);
 
       // Verify avatar container circle exists with non-yellow border
       final avatarContainerFinder = find.byWidgetPredicate((widget) {
@@ -255,17 +434,18 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap to focus textfield
-      await tester.tap(find.byType(TextField));
+      final usernameField = find.byKey(const Key('username_input_field'));
+      await tester.tap(usernameField);
       await tester.pump();
 
-      FocusScopeNode currentScope = FocusScope.of(tester.element(find.byType(TextField)));
+      FocusScopeNode currentScope = FocusScope.of(tester.element(usernameField));
       expect(currentScope.hasFocus, isTrue);
 
       // Tap on background
       await tester.tapAt(const Offset(10, 10));
       await tester.pump();
 
-      currentScope = FocusScope.of(tester.element(find.byType(TextField)));
+      currentScope = FocusScope.of(tester.element(usernameField));
       expect(currentScope.hasFocus, isFalse);
     });
 

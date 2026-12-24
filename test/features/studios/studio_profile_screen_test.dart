@@ -19,6 +19,7 @@ import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/services/auth/dev_mock_user.dart';
 import 'package:flash_ink/services/google_places_service.dart';
 import 'package:flash_ink/services/studio_map_service.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -213,10 +214,10 @@ void main() {
         await tester.pump();
         expect(openedMap, isTrue);
 
-        expect(find.byIcon(Icons.favorite_border), findsNWidgets(2));
+        expect(find.byIcon(AppIcons.favorite), findsNWidgets(2));
         await tester.tap(find.byKey(const Key('studio_favorite_button')));
         await tester.pumpAndSettle();
-        expect(find.byIcon(Icons.favorite), findsOneWidget);
+        expect(find.byIcon(AppIcons.favoriteFilled), findsOneWidget);
 
         // Tap VIEW PROFILE on Oddmaree card
         await tester.tap(

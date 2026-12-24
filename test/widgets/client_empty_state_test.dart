@@ -4,6 +4,7 @@ import 'package:flash_ink/widgets/client_empty_state.dart';
 import 'package:flash_ink/features/appointments/presentation/screens/appointments_screen.dart';
 import 'package:flash_ink/features/messages/presentation/screens/messages_screen.dart';
 import 'package:flash_ink/theme/app_theme.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   group('ClientEmptyState Widget Tests', () {
@@ -13,7 +14,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: ClientEmptyState(
-              icon: Icons.bookmark_border_rounded,
+              icon: AppIcons.bookmark,
               title: 'Saved Flash',
               subtitle: 'Browse designs and save your favorites',
               action: ElevatedButton(
@@ -26,7 +27,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.bookmark_border_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.bookmark), findsOneWidget);
       expect(find.text('Saved Flash'), findsOneWidget);
       expect(find.text('Browse designs and save your favorites'), findsOneWidget);
       expect(find.text('EXPLORE'), findsOneWidget);
@@ -44,7 +45,7 @@ void main() {
           child: const MaterialApp(
             home: Scaffold(
               body: ClientEmptyState(
-                icon: Icons.calendar_today_outlined,
+                icon: AppIcons.calendar,
                 title: 'No Appointments',
                 subtitle: 'No appointments scheduled yet',
                 hasFloatingNavBar: true,
@@ -75,7 +76,7 @@ void main() {
         const MaterialApp(
           home: Scaffold(
             body: ClientEmptyState(
-              icon: Icons.favorite_border,
+              icon: AppIcons.favorite,
               title: 'Empty',
               subtitle: 'No items',
               hasFloatingNavBar: false,
@@ -124,7 +125,7 @@ void main() {
       expect(find.text('Browse Flash Designs'), findsOneWidget);
 
       final upcomingIconCenter =
-          tester.getCenter(find.byIcon(Icons.calendar_today_outlined));
+          tester.getCenter(find.byIcon(AppIcons.calendar));
       final upcomingTitleTop =
           tester.getTopLeft(find.text('No Upcoming Appointments')).dy;
 
@@ -141,7 +142,7 @@ void main() {
       expect(find.text('Browse Flash Designs'), findsNothing);
 
       final pastIconCenter =
-          tester.getCenter(find.byIcon(Icons.calendar_today_outlined));
+          tester.getCenter(find.byIcon(AppIcons.calendar));
       final pastTitleTop =
           tester.getTopLeft(find.text('No Past Sessions')).dy;
 
@@ -169,7 +170,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.chat_bubble_outline_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.chat), findsOneWidget);
       expect(find.text('No Conversations Yet'), findsOneWidget);
       expect(
         find.text(
@@ -197,7 +198,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'zzzznonexistent');
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.search_off_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.searchOff), findsOneWidget);
       expect(find.text('No Conversations Found'), findsOneWidget);
       expect(
         find.text('No messages match "zzzznonexistent". Try a different search.'),

@@ -1,18 +1,24 @@
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flash_ink/core/mock/mock_data_config.dart';
 import 'package:flash_ink/features/artist/presentation/widgets/artist_stats_row.dart';
 import 'package:flash_ink/features/artist/presentation/widgets/custom_request_banner.dart';
 import 'package:flash_ink/models/artist.dart';
 import 'package:flash_ink/features/artist/presentation/screens/artist_profile_screen.dart';
+import 'package:flash_ink/providers/app_providers.dart';
 import 'package:flash_ink/screens/custom_request_screen.dart';
 import 'package:flash_ink/screens/flash_details_screen.dart';
 import 'package:flash_ink/features/artist/presentation/widgets/flash_piece_card.dart';
 import 'package:flash_ink/repositories/artist_dashboard_repository.dart';
 import 'package:flash_ink/screens/booking/flash_booking_screen.dart';
+import 'package:flash_ink/services/auth/dev_mock_user.dart';
+import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/services/booking_sync_service.dart';
 import 'package:flash_ink/theme/app_theme.dart';
 import 'package:flash_ink/widgets/artist_card.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   setUp(() {
@@ -104,8 +110,8 @@ void main() {
         ),
       );
 
-      // Verify artist name, studio name, and books open
-      expect(find.text(artist.name), findsOneWidget);
+      // Verify artist handle, studio name, and books open
+      expect(find.text(artist.displayHandle), findsOneWidget);
       expect(find.text(artist.studioType), findsOneWidget);
       expect(find.text('Books open'), findsOneWidget);
 
@@ -357,7 +363,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Test Artist'), findsOneWidget);
+      expect(find.text('@Test Artist'), findsOneWidget);
       expect(find.text('Independent'), findsOneWidget);
       expect(find.byType(ArtistCard), findsOneWidget);
     });
@@ -377,8 +383,8 @@ void main() {
         ),
       );
 
-      // Artist name, Books open, and studio
-      expect(find.text(artist.name), findsOneWidget);
+      // Artist handle, Books open, and studio
+      expect(find.text(artist.displayHandle), findsOneWidget);
       expect(find.text('Books open'), findsOneWidget);
       expect(find.text(artist.studioType), findsOneWidget);
 
@@ -392,7 +398,7 @@ void main() {
 
       // Action row: VIEW PROFILE + Favorite button
       expect(find.text('View Profile'), findsOneWidget);
-      expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+      expect(find.byIcon(AppIcons.favorite), findsOneWidget);
     });
   });
 
@@ -421,7 +427,7 @@ void main() {
         find.text('\$75 deposit goes towards final balance'),
         findsOneWidget,
       );
-      expect(find.byIcon(Icons.info_outline), findsOneWidget);
+      expect(find.byIcon(AppIcons.info), findsOneWidget);
       expect(find.text('Designed by ${artist.name}'), findsOneWidget);
     });
 
@@ -551,7 +557,7 @@ void main() {
 
       expect(find.text('1 of 1'), findsOneWidget);
       expect(find.text('AVAILABLE'), findsNothing);
-      expect(find.byIcon(Icons.stars_rounded), findsNothing);
+      expect(find.byIcon(AppIcons.stars), findsNothing);
     });
 
     testWidgets('FlashPieceCard does not render any badge for repeatable piece', (tester) async {
@@ -606,7 +612,7 @@ void main() {
       );
 
       expect(find.text('CLAIMED'), findsOneWidget);
-      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(find.byIcon(AppIcons.lock), findsOneWidget);
     });
 
     testWidgets('ArtistProfileScreen renders 1 of 1 badges on available 1-of-1 pieces', (tester) async {
@@ -665,6 +671,13 @@ void main() {
 
       // Step 1 -> Step 2
       await tester.tap(find.text('Continue to Details'));
+      await tester.pumpAndSettle();
+
+      // Agree to studio policies before continuing to payment
+      final policyCheckbox1 = find.byType(Checkbox);
+      await tester.ensureVisible(policyCheckbox1.first);
+      await tester.pumpAndSettle();
+      await tester.tap(policyCheckbox1.first);
       await tester.pumpAndSettle();
 
       // Step 2 -> Step 3
@@ -729,6 +742,11 @@ void main() {
       // Step 1 -> Step 2 -> Step 3 -> Pay
       await tester.tap(find.text('Continue to Details'));
       await tester.pumpAndSettle();
+      final policyCheckbox2 = find.byType(Checkbox);
+      await tester.ensureVisible(policyCheckbox2.first);
+      await tester.pumpAndSettle();
+      await tester.tap(policyCheckbox2.first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Continue to Payment'));
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('Deposit & Confirm'));
@@ -740,7 +758,7 @@ void main() {
       expect(find.text('Flash Claimed & Booked!'), findsOneWidget);
 
       // Close confirmation screen via AppBar close icon
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(find.byIcon(AppIcons.close));
       await tester.pumpAndSettle();
 
       // Verify back on ArtistProfileScreen and exclusive piece disappeared
@@ -777,6 +795,11 @@ void main() {
 
       // Step 1 -> Step 2 -> Step 3 -> Pay
       await tester.tap(find.text('Continue to Details'));
+      await tester.pumpAndSettle();
+      final policyCheckbox3 = find.byType(Checkbox);
+      await tester.ensureVisible(policyCheckbox3.first);
+      await tester.pumpAndSettle();
+      await tester.tap(policyCheckbox3.first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue to Payment'));
       await tester.pumpAndSettle();
@@ -850,5 +873,154 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  group('FlashDetailsScreen Closed Books Notification CTA Tests', () {
+    testWidgets(
+      'Shows Notify Me When Books Are Open instead of Claim & Book Flash when books are closed, and subscribes on tap',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final fakeDb = FakeFirebaseFirestore();
+        await fakeDb.collection('users').doc('client_notify_1').set({
+          'uid': 'client_notify_1',
+          'email': 'client@example.com',
+          'ageVerified': true,
+          'followedArtistIds': <String>[],
+        });
+
+        AuthService.devMockUser = DevMockUser(
+          uid: 'client_notify_1',
+          email: 'client@example.com',
+          displayName: 'Alex Client',
+        );
+        addTearDown(AuthService.clearDevMockUser);
+
+        final closedArtist = Artist.mockArtists.firstWhere(
+          (a) => !a.isBooksOpen,
+        );
+        final availablePiece = closedArtist.flashArtworks.firstWhere(
+          (p) => !p.isClaimed,
+        );
+        final authService = AuthService(firestore: fakeDb);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              firebaseFirestoreProvider.overrideWithValue(fakeDb),
+              authServiceProvider.overrideWithValue(authService),
+            ],
+            child: MaterialApp(
+              home: FlashDetailsScreen(
+                flash: availablePiece,
+                artist: closedArtist,
+                authService: authService,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Replaces Claim & Book Flash with Notify Me When Books Are Open
+        expect(find.text('Claim & Book Flash'), findsNothing);
+        expect(find.text('Notify Me When Books Are Open'), findsOneWidget);
+        expect(
+          find.textContaining('deposit reserves this exclusive piece'),
+          findsNothing,
+        );
+        expect(
+          find.textContaining('books are currently closed'),
+          findsOneWidget,
+        );
+
+        // Tap to subscribe to Books Open alerts
+        await tester.tap(
+          find.byKey(const Key('flash_details_notify_books_open_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Notifying When Books Open'), findsOneWidget);
+
+        final userDoc = await fakeDb
+            .collection('users')
+            .doc('client_notify_1')
+            .get();
+        final data = userDoc.data()!;
+        expect(data['followedArtistIds'], contains(closedArtist.id));
+        expect(
+          (data['notificationPreferences'] as Map)['booksOpenAlerts'],
+          isTrue,
+        );
+
+        // Tap again to turn off alerts
+        await tester.tap(
+          find.byKey(const Key('flash_details_notify_books_open_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Notify Me When Books Are Open'), findsOneWidget);
+        final updatedUserDoc = await fakeDb
+            .collection('users')
+            .doc('client_notify_1')
+            .get();
+        expect(
+          updatedUserDoc.data()!['followedArtistIds'],
+          isNot(contains(closedArtist.id)),
+        );
+      },
+    );
+
+    testWidgets(
+      'Shows Claim & Book Flash for VIP Early Access even when public books are closed',
+      (tester) async {
+        final closedArtist = Artist.mockArtists.firstWhere(
+          (a) => !a.isBooksOpen,
+        );
+        final availablePiece = closedArtist.flashArtworks.firstWhere(
+          (p) => !p.isClaimed,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: FlashDetailsScreen(
+              flash: availablePiece,
+              artist: closedArtist,
+              isVipEarlyAccess: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Claim & Book Flash'), findsOneWidget);
+        expect(find.text('Notify Me When Books Are Open'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Still shows Piece Already Claimed for claimed pieces when books are closed',
+      (tester) async {
+        final closedArtist = Artist.mockArtists.firstWhere(
+          (a) => !a.isBooksOpen,
+        );
+        final claimedPiece = closedArtist.flashArtworks.firstWhere(
+          (p) => p.isClaimed,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: FlashDetailsScreen(
+              flash: claimedPiece,
+              artist: closedArtist,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Piece Already Claimed'), findsOneWidget);
+        expect(find.text('Notify Me When Books Are Open'), findsNothing);
+      },
+    );
   });
 }

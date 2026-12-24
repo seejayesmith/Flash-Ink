@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flash_ink/theme/app_theme.dart';
 import 'package:flash_ink/widgets/flash_glass_app_bar.dart';
 import 'package:flash_ink/widgets/skip_pill_button.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   group('FlashGlassAppBar', () {
@@ -61,8 +62,8 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      expect(find.byIcon(AppIcons.arrowBack), findsOneWidget);
+      await tester.tap(find.byIcon(AppIcons.arrowBack));
       await tester.pumpAndSettle();
 
       expect(backPressed, isTrue);
@@ -79,7 +80,7 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(Icons.arrow_back), findsNothing);
+      expect(find.byIcon(AppIcons.arrowBack), findsNothing);
     });
 
     testWidgets('renders SkipPillButton when onSkipPressed is provided', (tester) async {
@@ -109,18 +110,18 @@ void main() {
         const MaterialApp(
           home: Scaffold(
             appBar: FlashGlassAppBar(
-              leading: Icon(Icons.close),
+              leading: Icon(AppIcons.close),
               actions: [
-                Icon(Icons.check),
+                Icon(AppIcons.check),
               ],
             ),
           ),
         ),
       );
 
-      expect(find.byIcon(Icons.close), findsOneWidget);
-      expect(find.byIcon(Icons.check), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_back), findsNothing);
+      expect(find.byIcon(AppIcons.close), findsOneWidget);
+      expect(find.byIcon(AppIcons.check), findsOneWidget);
+      expect(find.byIcon(AppIcons.arrowBack), findsNothing);
     });
   });
 }
