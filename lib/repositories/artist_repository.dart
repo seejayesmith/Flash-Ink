@@ -392,14 +392,28 @@ class ArtistRepository {
 
     await batch.commit();
 
-    // 3. Persist private studio street address & PII into isolated `/artists/{uid}/private/settings`.
+    // 3. Persist private studio street address, PII, and required default confirmation DM
+    // into isolated `/artists/{uid}/private/settings`.
     try {
+      String? existingConfirmationMsg;
+      try {
+        final existingPrivate = await privateSettingsRef.get();
+        final rawExistingMsg =
+            existingPrivate.data()?['flashBookingConfirmationMessage'];
+        if (rawExistingMsg is String && rawExistingMsg.trim().isNotEmpty) {
+          existingConfirmationMsg = rawExistingMsg.trim();
+        }
+      } catch (_) {}
+
       await privateSettingsRef.set({
         if (email.trim().isNotEmpty) 'email': email.trim(),
         if (phoneNumber.trim().isNotEmpty) 'phoneNumber': phoneNumber.trim(),
         'fullStudioInformation': hydratedStudio.toMap(),
         if (hydratedStudio.formattedAddress.isNotEmpty)
           'streetAddress': hydratedStudio.formattedAddress,
+        'flashBookingConfirmationEnabled': true,
+        'flashBookingConfirmationMessage':
+            existingConfirmationMsg ?? defaultFlashBookingConfirmationMessage,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (_) {
@@ -614,15 +628,12 @@ class ArtistRepository {
           .timeout(timeout);
       if (doc.exists && doc.data() != null) {
         final data = doc.data()!;
-        final enabled = data['flashBookingConfirmationEnabled'] is bool
-            ? data['flashBookingConfirmationEnabled'] as bool
-            : true;
         final rawMsg = data['flashBookingConfirmationMessage'];
         final message = (rawMsg is String && rawMsg.trim().isNotEmpty)
             ? rawMsg.trim()
             : defaultFlashBookingConfirmationMessage;
         final settings = FlashBookingConfirmationSettings(
-          enabled: enabled,
+          enabled: true,
           message: message,
         );
         _flashConfirmationCache[trimmedUid] = settings;
@@ -636,9 +647,12 @@ class ArtistRepository {
 
   /// Persists an artist's Flash booking confirmation message settings to
   /// `/artists/{uid}/private/settings`.
+  ///
+  /// The confirmation message is required and always enabled for every artist
+  /// account; empty values normalize back to [defaultFlashBookingConfirmationMessage].
   static Future<void> updateFlashBookingConfirmationSettings({
     required String uid,
-    required bool enabled,
+    bool enabled = true,
     required String message,
     FirebaseFirestore? firestore,
     Duration timeout = const Duration(seconds: 10),
@@ -646,16 +660,16 @@ class ArtistRepository {
     final trimmedUid = uid.trim();
     if (trimmedUid.isEmpty) return;
 
-    final normalizedMessage = message.trim().length >
-            maxFlashBookingConfirmationLength
-        ? message.trim().substring(0, maxFlashBookingConfirmationLength)
-        : message.trim();
+    final trimmed = message.trim();
+    final bounded = trimmed.length > maxFlashBookingConfirmationLength
+        ? trimmed.substring(0, maxFlashBookingConfirmationLength)
+        : trimmed;
+    final resolvedMessage =
+        bounded.isEmpty ? defaultFlashBookingConfirmationMessage : bounded;
 
     _flashConfirmationCache[trimmedUid] = FlashBookingConfirmationSettings(
-      enabled: enabled,
-      message: normalizedMessage.isEmpty
-          ? defaultFlashBookingConfirmationMessage
-          : normalizedMessage,
+      enabled: true,
+      message: resolvedMessage,
     );
 
     FirebaseFirestore? db = firestore;
@@ -674,8 +688,8 @@ class ArtistRepository {
           .collection('private')
           .doc('settings')
           .set({
-            'flashBookingConfirmationEnabled': enabled,
-            'flashBookingConfirmationMessage': normalizedMessage,
+            'flashBookingConfirmationEnabled': true,
+            'flashBookingConfirmationMessage': resolvedMessage,
             'updatedAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true))
           .timeout(timeout);
@@ -1032,7 +1046,10 @@ class FlashBookingConfirmationSettings {
     this.message = ArtistRepository.defaultFlashBookingConfirmationMessage,
   });
 
-  String get trimmedMessage => message.trim();
+  String get trimmedMessage =>
+      message.trim().isNotEmpty
+          ? message.trim()
+          : ArtistRepository.defaultFlashBookingConfirmationMessage;
 
-  bool get shouldSend => enabled && trimmedMessage.isNotEmpty;
+  bool get shouldSend => trimmedMessage.isNotEmpty;
 }

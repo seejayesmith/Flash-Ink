@@ -2536,8 +2536,8 @@ export const stripeConnectWebhook = onRequest(
             flashImageUrl: String(existingBooking.flashImageUrl || ''),
           };
 
-          // For Flash bookings, optionally append the artist's customizable
-          // plain-text confirmation message right below the receipt card.
+          // For Flash bookings, always append the artist's plain-text confirmation
+          // message (or built-in default) right below the receipt card.
           const DEFAULT_FLASH_CONFIRMATION_MESSAGE =
             'Thanks for booking! Please arrive 10 minutes early, eat beforehand, and bring a valid photo ID. Feel free to message me here if you have any questions before your session.';
           const privateSettingsData = (
@@ -2545,10 +2545,6 @@ export const stripeConnectWebhook = onRequest(
               ? artistPrivateSettingsSnap.data()
               : {}
           ) as Record<string, unknown>;
-          const confirmationEnabled =
-            typeof privateSettingsData.flashBookingConfirmationEnabled === 'boolean'
-              ? privateSettingsData.flashBookingConfirmationEnabled
-              : true;
           const rawConfirmationMessage =
             typeof privateSettingsData.flashBookingConfirmationMessage === 'string'
               ? privateSettingsData.flashBookingConfirmationMessage.trim()
@@ -2560,7 +2556,7 @@ export const stripeConnectWebhook = onRequest(
           const confirmationMsgId = `msg_${bookingId}_confirmation`;
           const confirmationIso = new Date(nowMs + 1).toISOString();
           const confirmationMessage: Record<string, unknown> | null =
-            !isTouchUp && confirmationEnabled && resolvedConfirmationText.length > 0
+            !isTouchUp && resolvedConfirmationText.length > 0
               ? {
                   id: confirmationMsgId,
                   senderId: artistId,

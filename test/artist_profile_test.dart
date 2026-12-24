@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flash_ink/core/mock/mock_data_config.dart';
 import 'package:flash_ink/features/artist/presentation/widgets/artist_stats_row.dart';
 import 'package:flash_ink/features/artist/presentation/widgets/custom_request_banner.dart';
+import 'package:flash_ink/features/messages/presentation/screens/chat_conversation_screen.dart';
 import 'package:flash_ink/models/artist.dart';
 import 'package:flash_ink/features/artist/presentation/screens/artist_profile_screen.dart';
 import 'package:flash_ink/providers/app_providers.dart';
@@ -694,9 +695,12 @@ void main() {
       expect(find.text('Flash Claimed & Booked!'), findsOneWidget);
       expect(find.text('Done'), findsOneWidget);
 
-      // Close confirmation screen via DONE button
+      // Close confirmation screen via DONE button -> opens confirmation DM -> tap back
       await tester.ensureVisible(find.text('Done'));
       await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatConversationScreen), findsOneWidget);
+      await tester.tap(find.byKey(const Key('chat_back_button')));
       await tester.pumpAndSettle();
 
       // Verify navigated back to ArtistProfileScreen
@@ -757,8 +761,11 @@ void main() {
       // Verify confirmation screen
       expect(find.text('Flash Claimed & Booked!'), findsOneWidget);
 
-      // Close confirmation screen via AppBar close icon
+      // Close confirmation screen via AppBar close icon -> opens confirmation DM -> tap back
       await tester.tap(find.byIcon(AppIcons.close));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatConversationScreen), findsOneWidget);
+      await tester.tap(find.byKey(const Key('chat_back_button')));
       await tester.pumpAndSettle();
 
       // Verify back on ArtistProfileScreen and exclusive piece disappeared
@@ -808,9 +815,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1000));
       await tester.pumpAndSettle();
 
-      // Close confirmation screen
+      // Close confirmation screen -> opens confirmation DM -> tap back
       await tester.ensureVisible(find.text('Done'));
       await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatConversationScreen), findsOneWidget);
+      await tester.tap(find.byKey(const Key('chat_back_button')));
       await tester.pumpAndSettle();
 
       // Verify back on ArtistProfileScreen

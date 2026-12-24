@@ -1,10 +1,13 @@
 import 'package:add_2_calendar/add_2_calendar.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flash_ink/core/mock/mock_data_config.dart';
 import 'package:flash_ink/core/utils/calendar_event_launcher.dart';
 import 'package:flash_ink/features/appointments/domain/models/appointment_item.dart';
 import 'package:flash_ink/features/messages/domain/models/message_thread.dart';
+import 'package:flash_ink/features/messages/presentation/screens/chat_conversation_screen.dart';
 import 'package:flash_ink/features/messages/presentation/widgets/booking_receipt_message_tile.dart';
 import 'package:flash_ink/models/artist.dart';
 import 'package:flash_ink/models/artist_dashboard/booking_request.dart';
@@ -14,11 +17,50 @@ import 'package:flash_ink/screens/artist_dashboard/appointment_detail_screen.dar
 import 'package:flash_ink/screens/artist_dashboard/booking_request_detail_screen.dart';
 import 'package:flash_ink/screens/booking/flash_booking_screen.dart';
 import 'package:flash_ink/screens/flash_details_screen.dart';
+import 'package:flash_ink/screens/profile_setup_screen.dart';
+import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/services/booking_sync_service.dart';
 import 'package:flash_ink/services/stripe_service.dart';
 import 'package:flash_ink/theme/app_theme.dart';
 import 'package:flash_ink/widgets/flash_switch.dart';
 import 'package:flash_ink/theme/app_icons.dart';
+
+class _BookingFlowFakeUser extends Fake implements User {
+  @override
+  final String uid;
+  @override
+  final String? email;
+  @override
+  final String? phoneNumber;
+  @override
+  final String? displayName;
+  @override
+  final bool isAnonymous;
+  @override
+  final bool emailVerified;
+  @override
+  final List<UserInfo> providerData = const [];
+
+  _BookingFlowFakeUser({
+    required this.uid,
+    this.email = 'client@flash.ink',
+    this.phoneNumber = '+15552345678',
+    this.displayName,
+  })  : isAnonymous = false,
+        emailVerified = true;
+
+  @override
+  Future<void> reload() async {}
+}
+
+class _BookingFlowFakeAuth extends AuthService {
+  final User? _user;
+
+  _BookingFlowFakeAuth(this._user);
+
+  @override
+  User? get currentUser => _user;
+}
 
 void main() {
   group('Flash Booking Flow Tests', () {
@@ -298,9 +340,13 @@ void main() {
       // We are on Confirmation screen
       expect(find.text('Flash Claimed & Booked!'), findsOneWidget);
 
-      // Tap DONE to return
+      // Tap DONE -> opens auto-populated confirmation DM -> tap back to return
       await tester.ensureVisible(find.text('Done'));
       await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatConversationScreen), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('chat_back_button')));
       await tester.pumpAndSettle();
 
       // Back on FlashDetailsScreen: verify artwork is now claimed!
@@ -927,6 +973,160 @@ void main() {
       expect(find.byIcon(AppIcons.currencyExchange), findsOneWidget);
       expect(find.text('Hidden Draft Policy'), findsNothing);
     });
+
+    testWidgets(
+      'Exiting confirmation DM routes newly created client with incomplete profile to ProfileSetupScreen pre-filled with booking name',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final fakeFirestore = FakeFirebaseFirestore();
+        const clientUid = 'new_booked_client_1';
+        await fakeFirestore.collection('users').doc(clientUid).set({
+          'uid': clientUid,
+          'role': 'client',
+          'email': 'jordan@flash.ink',
+          'phoneNumber': '+15552345678',
+          'phoneVerified': true,
+          'profileCompleted': false,
+        });
+        final fakeAuth = _BookingFlowFakeAuth(
+          _BookingFlowFakeUser(
+            uid: clientUid,
+            email: 'jordan@flash.ink',
+            phoneNumber: '+15552345678',
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: FlashBookingScreen(
+              flash: testFlash,
+              artist: testArtist,
+              firestore: fakeFirestore,
+              authService: fakeAuth,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Step 1 -> Step 2
+        await tester.tap(find.text('Continue to Details'));
+        await tester.pumpAndSettle();
+
+        // Enter booking name Jordan Taylor
+        await tester.enterText(
+          find.byType(TextField).first,
+          'Jordan Taylor',
+        );
+        await tester.tap(find.byType(Checkbox));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Continue to Payment'));
+        await tester.pumpAndSettle();
+
+        // Step 3 -> Step 4
+        await tester.tap(find.text('Pay \$75 Deposit & Confirm'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 1000));
+        await tester.pumpAndSettle();
+        expect(find.text('Flash Claimed & Booked!'), findsOneWidget);
+
+        // Tap Done -> opens auto-populated confirmation DM
+        await tester.ensureVisible(find.text('Done'));
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ChatConversationScreen), findsOneWidget);
+
+        // Exit DM -> navigates to ProfileSetupScreen with pre-filled name
+        await tester.tap(find.byKey(const Key('chat_back_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProfileSetupScreen), findsOneWidget);
+        final firstField = tester.widget<TextField>(
+          find.byKey(const Key('first_name_input_field')),
+        );
+        final lastField = tester.widget<TextField>(
+          find.byKey(const Key('last_name_input_field')),
+        );
+        expect(firstField.controller?.text, 'Jordan');
+        expect(lastField.controller?.text, 'Taylor');
+      },
+    );
+
+    testWidgets(
+      'Exiting confirmation DM pops cleanly without ProfileSetupScreen when client profile is already complete',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final fakeFirestore = FakeFirebaseFirestore();
+        const clientUid = 'complete_booked_client_1';
+        await fakeFirestore.collection('users').doc(clientUid).set({
+          'uid': clientUid,
+          'role': 'client',
+          'email': 'alex@flash.ink',
+          'phoneNumber': '+15552345678',
+          'phoneVerified': true,
+          'profileCompleted': true,
+        });
+        final fakeAuth = _BookingFlowFakeAuth(
+          _BookingFlowFakeUser(
+            uid: clientUid,
+            email: 'alex@flash.ink',
+            phoneNumber: '+15552345678',
+            displayName: 'Alex Rivers',
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: FlashDetailsScreen(
+              flash: testFlash,
+              artist: testArtist,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Launch FlashBookingScreen directly with injected Firestore + Auth
+        final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+        navigator.push(
+          MaterialPageRoute<bool>(
+            builder: (_) => FlashBookingScreen(
+              flash: testFlash,
+              artist: testArtist,
+              firestore: fakeFirestore,
+              authService: fakeAuth,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Continue to Details'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(Checkbox));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Continue to Payment'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Pay \$75 Deposit & Confirm'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 1000));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Done'));
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ChatConversationScreen), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('chat_back_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProfileSetupScreen), findsNothing);
+        expect(find.byType(FlashDetailsScreen), findsOneWidget);
+      },
+    );
   });
 }
 

@@ -180,10 +180,13 @@ export const completeArtistOnboarding = onCall(async (request) => {
   const uid = request.auth.uid;
   const userRef = db.collection('users').doc(uid);
   const artistPublicRef = db.collection('artists').doc(uid);
-  const [existingUserSnap, existingArtistSnap] = await Promise.all([
-    userRef.get(),
-    artistPublicRef.get(),
-  ]);
+  const artistPrivateRef = artistPublicRef.collection('private').doc('settings');
+  const [existingUserSnap, existingArtistSnap, existingPrivateSnap] =
+    await Promise.all([
+      userRef.get(),
+      artistPublicRef.get(),
+      artistPrivateRef.get(),
+    ]);
   const existingUserData = existingUserSnap.data();
   await assertAgeVerifiedUser(
     uid,
@@ -334,13 +337,26 @@ export const completeArtistOnboarding = onCall(async (request) => {
     { merge: true }
   );
 
-  // 4. Segregate private PII (email, phone) into `artists/{uid}/private/settings`
-  const artistPrivateRef = artistPublicRef.collection('private').doc('settings');
+  // 4. Segregate private PII (email, phone) and seed required confirmation message into `artists/{uid}/private/settings`
+  const DEFAULT_FLASH_CONFIRMATION_MESSAGE =
+    'Thanks for booking! Please arrive 10 minutes early, eat beforehand, and bring a valid photo ID. Feel free to message me here if you have any questions before your session.';
+  const existingPrivateData = (
+    existingPrivateSnap.exists ? existingPrivateSnap.data() : {}
+  ) as Record<string, unknown>;
+  const existingCustomMsg =
+    typeof existingPrivateData.flashBookingConfirmationMessage === 'string'
+      ? existingPrivateData.flashBookingConfirmationMessage.trim()
+      : '';
+  const resolvedConfirmationMessage =
+    existingCustomMsg || DEFAULT_FLASH_CONFIRMATION_MESSAGE;
+
   batch.set(
     artistPrivateRef,
     {
       email,
       phoneNumber,
+      flashBookingConfirmationEnabled: true,
+      flashBookingConfirmationMessage: resolvedConfirmationMessage,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     },
     { merge: true }

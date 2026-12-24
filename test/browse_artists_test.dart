@@ -1,12 +1,63 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flash_ink/core/mock/mock_data_config.dart';
+import 'package:flash_ink/core/utils/distance_calculator.dart';
 import 'package:flash_ink/models/artist.dart';
 import 'package:flash_ink/models/user.dart';
 import 'package:flash_ink/providers/app_providers.dart';
 import 'package:flash_ink/screens/browse_artists_screen.dart';
+import 'package:flash_ink/services/location_service.dart';
 import 'package:flash_ink/theme/app_icons.dart';
+
+class _FakeLocationDelegate implements LocationPlatformDelegate {
+  bool serviceEnabled;
+  LocationPermission permission;
+  UserLocationResult? locationToReturn;
+  GeoPointCoords? permittedCoords;
+  int getCurrentLocationCalls = 0;
+  int openLocationSettingsCalls = 0;
+  int openAppSettingsCalls = 0;
+
+  _FakeLocationDelegate({
+    this.serviceEnabled = true,
+    this.permission = LocationPermission.denied,
+    this.locationToReturn,
+    this.permittedCoords,
+  });
+
+  @override
+  Future<bool> isLocationServiceEnabled() async => serviceEnabled;
+
+  @override
+  Future<LocationPermission> checkPermission() async => permission;
+
+  @override
+  Future<LocationPermission> requestPermission() async => permission;
+
+  @override
+  Future<bool> openAppSettings() async {
+    openAppSettingsCalls++;
+    return true;
+  }
+
+  @override
+  Future<bool> openLocationSettings() async {
+    openLocationSettingsCalls++;
+    return true;
+  }
+
+  @override
+  Future<UserLocationResult?> getCurrentLocation() async {
+    getCurrentLocationCalls++;
+    return locationToReturn;
+  }
+
+  @override
+  Future<GeoPointCoords?> tryGetPermittedCoordinates() async => permittedCoords;
+}
 
 void main() {
   setUp(() {
@@ -14,6 +65,7 @@ void main() {
   });
 
   tearDown(() {
+    LocationService.delegate = null;
     MockDataConfig.resetDebugOverride();
   });
 
@@ -351,6 +403,146 @@ void main() {
         // All artists restored
         expect(find.text('@Oddmaree'), findsOneWidget);
         expect(find.text('Filters'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Location Banner & Nearest-First Feed Tests', () {
+    testWidgets(
+      'Shows branded location banner when permission not granted; tapping Enable Location sorts nearest-first and hides banner',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final delegate = _FakeLocationDelegate(
+          serviceEnabled: true,
+          permission: LocationPermission.denied,
+          locationToReturn: const UserLocationResult(
+            latitude: 30.2672,
+            longitude: -97.7431,
+            city: 'Austin',
+            state: 'TX',
+          ),
+        );
+        LocationService.delegate = delegate;
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: BrowseArtistsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Banner is visible and feed starts in Recommended order (@Oddmaree first)
+        expect(find.byKey(const Key('location_prompt_banner')), findsOneWidget);
+        expect(find.text('Find Tattoo Artists Near You'), findsOneWidget);
+        expect(find.text('Sort by'), findsOneWidget);
+        expect(find.text('@Oddmaree'), findsOneWidget);
+
+        // Tap Enable Location -> grants location, hides banner, sorts Austin artist first
+        await tester.tap(find.byKey(const Key('location_banner_enable_button')));
+        await tester.pumpAndSettle();
+
+        expect(delegate.getCurrentLocationCalls, 1);
+        expect(find.byKey(const Key('location_prompt_banner')), findsNothing);
+        expect(find.text('Nearest'), findsOneWidget);
+        expect(
+          find.text(Artist.mockArtists.last.displayHandle),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Dismissing location banner hides it and keeps Recommended sort order',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        LocationService.delegate = _FakeLocationDelegate(
+          serviceEnabled: true,
+          permission: LocationPermission.denied,
+        );
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: BrowseArtistsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('location_prompt_banner')), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('location_banner_dismiss_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('location_prompt_banner')), findsNothing);
+        expect(find.text('Sort by'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Auto-sorts nearest-first and hides banner when location permission is already granted',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        LocationService.delegate = _FakeLocationDelegate(
+          serviceEnabled: true,
+          permission: LocationPermission.whileInUse,
+          permittedCoords: const GeoPointCoords(
+            latitude: 30.2672,
+            longitude: -97.7431,
+          ),
+        );
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: BrowseArtistsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('location_prompt_banner')), findsNothing);
+        expect(find.text('Nearest'), findsOneWidget);
+        expect(
+          find.text(Artist.mockArtists.last.displayHandle),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Preserves manual Sort selection even when GPS coordinates arrive later',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final delegate = _FakeLocationDelegate(
+          serviceEnabled: true,
+          permission: LocationPermission.denied,
+          locationToReturn: const UserLocationResult(
+            latitude: 30.2672,
+            longitude: -97.7431,
+            city: 'Austin',
+            state: 'TX',
+          ),
+        );
+        LocationService.delegate = delegate;
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: BrowseArtistsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // User manually picks Top Rated sort
+        await tester.tap(find.byKey(const Key('sort_by_chip')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('sort_option_rating')));
+        await tester.pumpAndSettle();
+        expect(find.text('Top Rated'), findsOneWidget);
+
+        // User enables location via banner -> manual Top Rated sort must be preserved
+        await tester.tap(find.byKey(const Key('location_banner_enable_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('location_prompt_banner')), findsNothing);
+        expect(find.text('Top Rated'), findsOneWidget);
+        expect(find.text('Nearest'), findsNothing);
       },
     );
   });

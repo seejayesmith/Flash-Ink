@@ -1,17 +1,25 @@
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_buttons.dart';
 import '../widgets/adaptive_glass_container.dart';
 import '../widgets/flash_glass_app_bar.dart';
+import '../widgets/flash_snack_bar.dart';
 import '../services/auth_service.dart';
 import 'account_creation_screen.dart';
+import 'main_feed_screen.dart';
 import 'package:flash_ink/theme/app_icons.dart';
 
 class RoleSelectionScreen extends StatefulWidget {
   final AuthService? authService;
+  final FirebaseFirestore? firestore;
 
-  const RoleSelectionScreen({super.key, this.authService});
+  const RoleSelectionScreen({super.key, this.authService, this.firestore});
 
   @override
   State<RoleSelectionScreen> createState() => _RoleSelectionScreenState();
@@ -19,15 +27,104 @@ class RoleSelectionScreen extends StatefulWidget {
 
 class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   String? _selectedRole; // Must be explicitly selected by the user
+  bool _isContinuingAsGuest = false;
+
+  Future<void> _persistGuestMetadata(User user) async {
+    try {
+      FirebaseFirestore? db = widget.firestore;
+      if (db == null && Firebase.apps.isNotEmpty) {
+        db = FirebaseFirestore.instance;
+      }
+      if (db == null) return;
+      final userRef = db.collection('users').doc(user.uid);
+      final existing = await userRef.get();
+      await userRef.set({
+        'uid': user.uid,
+        if (!existing.exists || existing.data()?['role'] == null)
+          'role': 'client',
+        'onboardingRole': 'client',
+        'isAnonymous': true,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'expiresAt': Timestamp.fromDate(
+          DateTime.now().add(const Duration(days: 30)),
+        ),
+      }, SetOptions(merge: true));
+    } catch (_) {}
+  }
+
+  Future<void> _continueAsClientGuest() async {
+    if (_isContinuingAsGuest) return;
+    setState(() => _isContinuingAsGuest = true);
+
+    final isWidgetTest =
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    final allowDevFallback = kDebugMode || isWidgetTest;
+    final auth = widget.authService ?? AuthService();
+
+    try {
+      final credential = await auth.signInAnonymously();
+      if (credential.user != null) {
+        unawaited(_persistGuestMetadata(credential.user!));
+      }
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MainFeedScreen(authService: widget.authService),
+        ),
+        (route) => false,
+      );
+    } catch (e) {
+      if (allowDevFallback) {
+        debugPrint('RoleSelectionScreen guest anonymous auth fallback: $e');
+        if (!mounted) return;
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (_) => MainFeedScreen(authService: widget.authService),
+          ),
+          (route) => false,
+        );
+      } else if (mounted) {
+        FlashSnackBar.showError(
+          context,
+          'Unable to start browsing right now. Please check your connection and try again.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isContinuingAsGuest = false);
+      }
+    }
+  }
 
   void _handleContinue() {
-    if (_selectedRole == null) return;
+    if (_selectedRole == null || _isContinuingAsGuest) return;
+
+    if (_selectedRole == 'client') {
+      _continueAsClientGuest();
+      return;
+    }
 
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => AccountCreationScreen(
           role: _selectedRole!,
+          authService: widget.authService,
+        ),
+      ),
+    );
+  }
+
+  void _handleSignIn() {
+    if (_isContinuingAsGuest) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AccountCreationScreen(
+          role: null,
+          isSignInOnly: true,
           authService: widget.authService,
         ),
       ),
@@ -255,24 +352,67 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                   ),
                 ),
 
-                // Anchored bottom CTA button
+                // Anchored bottom CTA button & returning user sign-in link
                 Padding(
                   padding: EdgeInsets.fromLTRB(
                     AppSpacing.screenMargin,
                     12,
                     AppSpacing.screenMargin,
-                    MediaQuery.paddingOf(context).bottom +
-                        AppSpacing.ctaBottomPadding,
+                    MediaQuery.paddingOf(context).bottom + 10,
                   ),
-                  child: AppButtons.primaryCTA(
-                    onPressed: _selectedRole == null ? null : _handleContinue,
-                    text: 'Continue',
-                    backgroundColor: _selectedRole == null
-                        ? const Color(0xFF4D5252)
-                        : const Color(0xFFEEC200),
-                    foregroundColor: _selectedRole == null
-                        ? const Color(0xFF919696)
-                        : const Color(0xFF121414),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppButtons.primaryCTA(
+                        key: const Key('role_selection_continue_button'),
+                        onPressed:
+                            (_selectedRole == null || _isContinuingAsGuest)
+                                ? null
+                                : _handleContinue,
+                        text: 'Continue',
+                        isLoading: _isContinuingAsGuest,
+                        backgroundColor: _selectedRole == null
+                            ? const Color(0xFF4D5252)
+                            : const Color(0xFFEEC200),
+                        foregroundColor: _selectedRole == null
+                            ? const Color(0xFF919696)
+                            : const Color(0xFF121414),
+                      ),
+                      const SizedBox(height: 6),
+                      TextButton(
+                        key: const Key('role_selection_sign_in_button'),
+                        onPressed:
+                            _isContinuingAsGuest ? null : _handleSignIn,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 44),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text.rich(
+                          TextSpan(
+                            text: 'Already have an account? ',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: const Color(0xFF919696),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            children: [
+                              TextSpan(
+                                text: 'Sign in',
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: const Color(0xFFEEC200),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

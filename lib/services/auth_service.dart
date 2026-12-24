@@ -484,9 +484,12 @@ class AuthService {
 
   Future<UserCredential?> linkWithGoogle() async {
     try {
-      final user = _auth.currentUser;
+      User? user;
+      try {
+        user = _auth.currentUser;
+      } catch (_) {}
       if (user == null) {
-        throw Exception("No authenticated user to link account to.");
+        return await signInWithGoogle();
       }
 
       final GoogleSignIn googleSignIn = GoogleSignIn();
@@ -502,7 +505,12 @@ class AuthService {
 
       final UserCredential userCredential =
           await user.linkWithCredential(credential);
-      await _firestore.collection('users').doc(user.uid).set({
+      final userRef = _firestore.collection('users').doc(user.uid);
+      final existing = await userRef.get();
+      await userRef.set({
+        'uid': user.uid,
+        if (!existing.exists || existing.data()?['role'] == null)
+          'role': 'client',
         'isAnonymous': false,
         'expiresAt': FieldValue.delete(),
       }, SetOptions(merge: true));
@@ -524,9 +532,12 @@ class AuthService {
 
   Future<UserCredential?> linkWithApple() async {
     try {
-      final user = _auth.currentUser;
+      User? user;
+      try {
+        user = _auth.currentUser;
+      } catch (_) {}
       if (user == null) {
-        throw Exception("No authenticated user to link account to.");
+        return await signInWithApple();
       }
 
       final AuthorizationCredentialAppleID appleCredential =
@@ -544,7 +555,12 @@ class AuthService {
 
       final UserCredential userCredential =
           await user.linkWithCredential(credential);
-      await _firestore.collection('users').doc(user.uid).set({
+      final userRef = _firestore.collection('users').doc(user.uid);
+      final existing = await userRef.get();
+      await userRef.set({
+        'uid': user.uid,
+        if (!existing.exists || existing.data()?['role'] == null)
+          'role': 'client',
         'isAnonymous': false,
         'expiresAt': FieldValue.delete(),
       }, SetOptions(merge: true));

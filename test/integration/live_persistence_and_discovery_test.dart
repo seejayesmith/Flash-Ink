@@ -629,7 +629,19 @@ void main() {
         );
 
         // Open Rowan Vale's ArtistProfileScreen and verify live distance on profile header/stats
-        await tester.tap(find.text('View Profile').first);
+        final rowanCard = find.widgetWithText(ArtistCard, '@rowanvale');
+        await tester.scrollUntilVisible(
+          rowanCard,
+          300,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        final rowanViewProfile = find.descendant(
+          of: rowanCard,
+          matching: find.text('View Profile'),
+        );
+        await tester.ensureVisible(rowanViewProfile);
+        await tester.tap(rowanViewProfile);
         await tester.pumpAndSettle();
 
         expect(find.byType(ArtistProfileScreen), findsOneWidget);

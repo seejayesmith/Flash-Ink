@@ -19,14 +19,14 @@ import 'profile_setup_screen.dart';
 import 'package:flash_ink/theme/app_icons.dart';
 
 class EmailAuthScreen extends StatefulWidget {
-  final String role;
+  final String? role;
   final AuthService? authService;
   final String? initialEmail;
   final bool linkAlreadySent;
 
   const EmailAuthScreen({
     super.key,
-    required this.role,
+    this.role,
     this.authService,
     this.initialEmail,
     this.linkAlreadySent = false,

@@ -407,7 +407,7 @@ void main() {
     );
 
     testWidgets(
-      'Hides Delete Account button for anonymous guest sessions',
+      'Shows clean Guest Account view without placeholder PII or Delete Account for anonymous guests',
       (WidgetTester tester) async {
         final guestAuth = FakeAccountAuthService(
           testUser: MockTestUser(
@@ -427,8 +427,19 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('account_sign_out_button')), findsOneWidget);
+        expect(find.byKey(const Key('guest_account_card')), findsOneWidget);
+        expect(
+          find.byKey(const Key('guest_account_sign_in_button')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('guest_return_welcome_button')),
+          findsOneWidget,
+        );
+        expect(find.text('Sign In or Create Account'), findsOneWidget);
         expect(find.byKey(const Key('account_delete_account_button')), findsNothing);
+        expect(find.text('@flashclient'), findsNothing);
+        expect(find.text('client@flash.ink'), findsNothing);
       },
     );
 

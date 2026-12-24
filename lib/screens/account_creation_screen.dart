@@ -20,8 +20,8 @@ import '../theme/app_radius.dart';
 import '../theme/app_buttons.dart';
 import '../theme/app_theme.dart';
 import 'email_auth_screen.dart';
+import 'main_feed_screen.dart';
 import 'phone_verification_screen.dart';
-import 'aesthetics_selection_screen.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/flow_page_layout.dart';
@@ -32,14 +32,16 @@ import 'artist_onboarding/artist_info_screen.dart';
 import 'package:flash_ink/theme/app_icons.dart';
 
 class AccountCreationScreen extends StatefulWidget {
-  final String role;
+  final String? role;
+  final bool isSignInOnly;
   final AuthService? authService;
   final String? initialReferralCode;
   final String? initialReferrerLabel;
 
   const AccountCreationScreen({
     super.key,
-    required this.role,
+    this.role,
+    this.isSignInOnly = false,
     this.authService,
     this.initialReferralCode,
     this.initialReferrerLabel,
@@ -125,8 +127,8 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
             await userRef.set({
               'uid': uid,
               if (!existing.exists) 'role': 'client',
-              'onboardingRole': widget.role,
-              'activeMode': widget.role,
+              if (widget.role != null) 'onboardingRole': widget.role,
+              if (widget.role != null) 'activeMode': widget.role,
             }, SetOptions(merge: true));
           }
         } catch (_) {}
@@ -241,11 +243,12 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(dialogContext);
-                Navigator.push(
+                Navigator.pushAndRemoveUntil(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => const AestheticsSelectionScreen(isGuest: true),
+                    builder: (_) => MainFeedScreen(authService: _authService),
                   ),
+                  (route) => false,
                 );
               },
               style: ElevatedButton.styleFrom(
@@ -274,7 +277,7 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
           await userRef.set({
             'uid': uid,
             if (!existing.exists) 'role': 'client',
-            'onboardingRole': widget.role,
+            if (widget.role != null) 'onboardingRole': widget.role,
             'isAnonymous': true,
             'updatedAt': FieldValue.serverTimestamp(),
             'expiresAt': Timestamp.fromDate(
@@ -285,13 +288,12 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
       }
 
       if (mounted) {
-        // Keep AccountCreationScreen on the stack so tapping Back returns with a reverse pop animation;
-        // completing or skipping AestheticsSelectionScreen still clears the auth stack to MainFeedScreen.
-        Navigator.push(
+        Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
-            builder: (_) => const AestheticsSelectionScreen(isGuest: true),
+            builder: (_) => MainFeedScreen(authService: _authService),
           ),
+          (route) => false,
         );
       }
     } catch (e) {
@@ -605,7 +607,7 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
                             ),
                           ),
                         ],
-                        if (widget.role != 'artist')
+                        if (widget.role != 'artist' && !widget.isSignInOnly)
                           SignupReferralSection(
                             initialReferralCode: widget.initialReferralCode,
                             initialReferrerLabel: widget.initialReferrerLabel,
@@ -642,7 +644,7 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
                   isGoogleLoading: _isGoogleLoading,
                   isAppleLoading: _isAppleLoading,
                 ),
-                if (widget.role != 'artist') ...[
+                if (widget.role != 'artist' && !widget.isSignInOnly) ...[
                   AppGaps.gapLg,
                   // Guest Mode Action
                   TextButton(

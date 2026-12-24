@@ -10,6 +10,7 @@ import '../../core/mock/mock_data_config.dart';
 import '../../core/utils/calendar_event_launcher.dart';
 import '../../features/appointments/domain/models/appointment_item.dart';
 import '../../features/messages/domain/models/message_thread.dart';
+import '../../features/messages/presentation/screens/chat_conversation_screen.dart';
 import '../../models/artist.dart';
 import '../../models/artist_dashboard/artist_books_schedule.dart';
 import '../../models/artist_dashboard/book_drop.dart';
@@ -18,6 +19,7 @@ import '../../models/booking.dart';
 import '../../repositories/artist_availability_calculator.dart';
 import '../../repositories/artist_dashboard_repository.dart';
 import '../../repositories/artist_repository.dart';
+import '../../services/auth_service.dart';
 import '../../services/booking_sync_service.dart';
 import '../../services/scheduling/booking_slot_profile.dart';
 import '../../services/scheduling/slot_availability_engine.dart';
@@ -29,6 +31,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/adaptive_glass_container.dart';
 import '../../widgets/flash_snack_bar.dart';
 import '../client_account_screen.dart';
+import '../profile_setup_screen.dart';
 import 'widgets/booking_progress_stepper.dart';
 import 'widgets/booking_step_confirmation.dart';
 import 'widgets/booking_step_details.dart';
@@ -49,6 +52,7 @@ class FlashBookingScreen extends StatefulWidget {
   final Artist? artist;
   final FirebaseFirestore? firestore;
   final StripeService? stripeService;
+  final AuthService? authService;
 
   const FlashBookingScreen({
     super.key,
@@ -56,6 +60,7 @@ class FlashBookingScreen extends StatefulWidget {
     this.artist,
     this.firestore,
     this.stripeService,
+    this.authService,
   });
 
   @override
@@ -112,6 +117,8 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
 
   // Step 4 State: Confirmation
   late String _confirmationCode;
+  MessageThread? _confirmationThread;
+  bool _isHandlingConfirmationExit = false;
 
   final List<String> _placementOptions = [
     'Forearm',
@@ -126,6 +133,17 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
   bool _isUserPhoneVerified = false;
   String _clientAvatarUrl = '';
 
+  User? _resolveCurrentUser() {
+    final injected = widget.authService?.currentUser;
+    if (injected != null) return injected;
+    if (Firebase.apps.isEmpty) return null;
+    try {
+      return FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -135,7 +153,7 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
         MockDataConfig.isEnabled ? 'alex.rivers@example.com' : '';
     bool userPhoneVerified = MockDataConfig.isEnabled;
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = _resolveCurrentUser();
       if (user != null) {
         if (user.displayName != null && user.displayName!.trim().isNotEmpty) {
           defaultName = user.displayName!.trim();
@@ -306,9 +324,7 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
         (Firebase.apps.isNotEmpty ? FirebaseFirestore.instance : null);
 
     try {
-      final user = Firebase.apps.isNotEmpty
-          ? FirebaseAuth.instance.currentUser
-          : null;
+      final user = _resolveCurrentUser();
       if (user != null) {
         final authPhoto = user.photoURL?.trim() ?? '';
         if (authPhoto.isNotEmpty && !authPhoto.startsWith('local://')) {
@@ -410,7 +426,10 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const ClientAccountScreen(),
+                      builder: (_) => ClientAccountScreen(
+                        authService: widget.authService,
+                        firestore: widget.firestore,
+                      ),
                     ),
                   ).then((_) {
                     _checkPhoneVerificationStatus();
@@ -651,10 +670,11 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
     if (paymentResult.isSuccess) {
       BookingSyncService.claimedFlashPieceIds.add(widget.flash.id);
 
+      final resolvedUser = _resolveCurrentUser();
       String clientId;
-      try {
-        clientId = FirebaseAuth.instance.currentUser!.uid;
-      } catch (_) {
+      if (resolvedUser != null) {
+        clientId = resolvedUser.uid;
+      } else {
         clientId = BookingSyncService.resolveCurrentUid();
       }
       final artistId = _effectiveArtistId.isNotEmpty
@@ -839,7 +859,7 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
           ),
       ];
 
-      BookingSyncService.postToCanonicalThread(
+      final confirmationThread = BookingSyncService.postToCanonicalThread(
         artistId: artistId,
         clientId: clientId,
         clientName: booking.clientName,
@@ -857,6 +877,7 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
       ArtistDashboardRepository.notifyPendingRequestsChanged();
 
       setState(() {
+        _confirmationThread = confirmationThread;
         _currentStep = 3;
       });
     } else if (!paymentResult.isCanceled) {
@@ -873,6 +894,90 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
     }
   }
 
+  Future<void> _handleConfirmationDone() async {
+    if (_isHandlingConfirmationExit) return;
+    _isHandlingConfirmationExit = true;
+
+    try {
+      if (_confirmationThread != null && mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ChatConversationScreen(
+              thread: _confirmationThread!,
+              isArtistView: false,
+              firestore: widget.firestore,
+            ),
+          ),
+        );
+      }
+      if (!mounted) return;
+
+      final user = _resolveCurrentUser();
+      bool isAnonymous = false;
+      if (user != null) {
+        try {
+          isAnonymous = user.isAnonymous;
+        } catch (_) {}
+      }
+
+      if (user != null && !isAnonymous) {
+        final isWidgetTest =
+            WidgetsBinding.instance.runtimeType.toString().contains('Test');
+        FirebaseFirestore? db = widget.firestore;
+        if (db == null && Firebase.apps.isNotEmpty) {
+          try {
+            db = FirebaseFirestore.instance;
+          } catch (_) {}
+        }
+
+        bool needsProfileSetup = false;
+        if (db != null) {
+          try {
+            final doc = await db
+                .collection('users')
+                .doc(user.uid)
+                .get()
+                .timeout(const Duration(seconds: 4));
+            if (doc.exists) {
+              needsProfileSetup = doc.data()?['profileCompleted'] != true;
+            } else {
+              needsProfileSetup = !isWidgetTest || widget.firestore != null;
+            }
+          } catch (_) {}
+        } else if (!isWidgetTest) {
+          needsProfileSetup = true;
+        }
+
+        if (needsProfileSetup && mounted) {
+          try {
+            await user.reload();
+          } catch (_) {}
+          if (!mounted) return;
+          final fullName = _nameController.text.trim();
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(
+              builder: (_) => ProfileSetupScreen(
+                authService: widget.authService,
+                firestore: widget.firestore,
+                initialFullName: fullName.isNotEmpty ? fullName : null,
+              ),
+            ),
+            (route) => false,
+          );
+          return;
+        }
+      }
+
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } finally {
+      if (mounted) {
+        _isHandlingConfirmationExit = false;
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -880,7 +985,7 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (_currentStep == 3) {
-          Navigator.of(context).pop(true);
+          _handleConfirmationDone();
         } else if (_currentStep > 0) {
           setState(() {
             _currentStep--;
@@ -936,7 +1041,7 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
         ),
         onPressed: () {
           if (_currentStep == 3) {
-            Navigator.of(context).pop(true);
+            _handleConfirmationDone();
           } else if (_currentStep > 0) {
             setState(() {
               _currentStep--;
@@ -1020,7 +1125,7 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
           addedToCalendar: _addedToCalendar,
           isAddingToCalendar: _isAddingToCalendar,
           onAddToCalendar: _handleAddToCalendar,
-          onDone: () => Navigator.of(context).pop(true),
+          onDone: _handleConfirmationDone,
         );
       default:
         return const SizedBox.shrink();

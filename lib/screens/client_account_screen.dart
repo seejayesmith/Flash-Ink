@@ -13,6 +13,7 @@ import '../services/auth/dev_mock_user.dart';
 import '../services/auth/auth_exceptions.dart';
 import '../services/notification_service.dart';
 import '../services/username_service.dart';
+import '../theme/app_buttons.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/delete_account_confirmation_dialog.dart';
@@ -23,10 +24,12 @@ import '../widgets/inline_phone_verification_tile.dart';
 import '../widgets/tattoo_machine_icon.dart';
 import '../widgets/photo_source_bottom_sheet.dart';
 import '../widgets/reauthentication_bottom_sheet.dart';
+import 'account_creation_screen.dart';
 import 'artist_dashboard/artist_dashboard_screen.dart';
 import 'client_edit_profile_screen.dart';
 import 'client_aesthetics_screen.dart';
 import 'app_info_screen.dart';
+import 'role_selection_screen.dart';
 import 'splash_screen.dart';
 import '../services/location_service.dart';
 import 'package:geolocator/geolocator.dart';
@@ -280,7 +283,9 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
   @override
   void initState() {
     super.initState();
-    _loadUserProfile();
+    if (!_isGuestSession) {
+      _loadUserProfile();
+    }
     _checkLocationPermission();
   }
 
@@ -691,11 +696,28 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
   }
 
   bool get _isGuestSession {
+    final user = _authService.currentUser;
+    if (user == null) return true;
     try {
-      return _authService.currentUser?.isAnonymous == true;
+      return user.isAnonymous == true;
     } catch (_) {
       return false;
     }
+  }
+
+  Future<void> _handleReturnToWelcomeScreen() async {
+    try {
+      await _authService.signOut();
+    } catch (_) {}
+    if (!mounted) return;
+    invalidateUserSessionFromContext(context);
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RoleSelectionScreen(authService: _authService),
+      ),
+      (route) => false,
+    );
   }
 
   Future<void> _handleDeleteAccount() async {
@@ -929,7 +951,9 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
         ),
         centerTitle: false,
       ),
-      body: SingleChildScrollView(
+      body: _isGuestSession
+          ? _buildGuestAccountBody(bottomInset)
+          : SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.spaceLg),
         child: Column(
@@ -1160,6 +1184,187 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
             SizedBox(height: bottomInset + 16),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Dedicated clean Account screen shown to guests browsing without a full account.
+  Widget _buildGuestAccountBody(double bottomInset) {
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.spaceLg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 12),
+          Container(
+            key: const Key('guest_account_card'),
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.spaceLg),
+            decoration: BoxDecoration(
+              color: AppTheme.cardBackground,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppTheme.goldBorder, width: 1),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppTheme.gold.withValues(alpha: 0.14),
+                    border: Border.all(color: AppTheme.goldBorder, width: 1.2),
+                  ),
+                  child: const Icon(
+                    AppIcons.person,
+                    color: AppTheme.gold,
+                    size: 30,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Browsing as a Guest',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: AppTheme.textPrimary,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Sign in or create a free account to save artists, claim flash pieces, and message studios directly.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: const Color(0xFF919696),
+                    fontSize: 13,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                AppButtons.primaryCTA(
+                  key: const Key('guest_account_sign_in_button'),
+                  text: 'Sign In or Create Account',
+                  backgroundColor: AppTheme.gold,
+                  foregroundColor: AppTheme.onyxBackground,
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AccountCreationScreen(
+                          role: null,
+                          isSignInOnly: false,
+                          authService: _authService,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 28),
+
+          _buildSectionHeader('GET STARTED'),
+          const SizedBox(height: 10),
+          _buildSettingsContainer([
+            _buildSettingsTile(
+              tileKey: const Key('guest_return_welcome_button'),
+              icon: AppIcons.swapHoriz,
+              title: 'Return to Welcome Screen',
+              subtitle: 'Switch to artist sign-up or choose a role',
+              trailing: const Icon(
+                AppIcons.chevronRight,
+                color: AppTheme.gold,
+                size: 18,
+              ),
+              onTap: _handleReturnToWelcomeScreen,
+            ),
+          ]),
+
+          const SizedBox(height: 28),
+
+          _buildSectionHeader('LOCATION & PRIVACY'),
+          const SizedBox(height: 10),
+          _buildSettingsContainer([
+            _buildSwitchTile(
+              tileKey: const Key('client_location_permissions_tile'),
+              icon: AppIcons.location,
+              title: 'Location Permissions',
+              subtitle: _locationPermissionSummary,
+              value: _locationPermissionEnabled,
+              onChanged: _handleLocationPermissionToggle,
+            ),
+          ]),
+
+          const SizedBox(height: 28),
+
+          _buildSectionHeader('SUPPORT & LEGAL'),
+          const SizedBox(height: 10),
+          _buildSettingsContainer([
+            _buildSettingsTile(
+              icon: AppIcons.help,
+              title: 'Help Center & FAQ',
+              subtitle: 'Answers to frequently asked questions',
+              trailing: const Icon(
+                AppIcons.chevronRight,
+                color: Color(0xFF919696),
+                size: 18,
+              ),
+              onTap: () => _showInfoModal(
+                'Help Center',
+                'Need assistance? Our support team is active 7 days a week. Email us at support@flash.ink or message through our concierge.',
+              ),
+            ),
+            const Divider(color: AppTheme.darkBorder, height: 1),
+            _buildSettingsTile(
+              icon: AppIcons.document,
+              title: 'Terms of Service',
+              subtitle: 'Client terms and agreements',
+              trailing: const Icon(
+                AppIcons.chevronRight,
+                color: Color(0xFF919696),
+                size: 18,
+              ),
+              onTap: () => _showInfoModal(
+                'Terms of Service',
+                'By using Flash.Ink, you agree to our platform terms, client verification requirements, and intellectual property protections for tattoo artists.',
+              ),
+            ),
+            const Divider(color: AppTheme.darkBorder, height: 1),
+            _buildSettingsTile(
+              icon: AppIcons.privacyTip,
+              title: 'Privacy Policy',
+              subtitle: 'How your data is safeguarded and encrypted',
+              trailing: const Icon(
+                AppIcons.chevronRight,
+                color: Color(0xFF919696),
+                size: 18,
+              ),
+              onTap: () => _showInfoModal(
+                'Privacy Policy',
+                'Your personal identity, phone verification data, and payment information are strictly encrypted with TLS and AES-256 standards.',
+              ),
+            ),
+          ]),
+
+          const SizedBox(height: 24),
+
+          Center(
+            child: Text(
+              'Flash.Ink v1.0.0 (Build 42) • Premium Flash Collective',
+              style: GoogleFonts.plusJakartaSans(
+                color: const Color(0xFF4D5353),
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+
+          SizedBox(height: bottomInset + 16),
+        ],
       ),
     );
   }

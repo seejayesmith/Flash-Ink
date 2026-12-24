@@ -86,7 +86,7 @@ void main() {
   );
 
   testWidgets(
-    'Shows validation warning when enabled with empty text and allows saving when toggled off',
+    'Requires non-empty confirmation message, has no disable toggle, and saves always-enabled setting after Reset to Default',
     (WidgetTester tester) async {
       final fakeFirestore = FakeFirebaseFirestore();
       const artistUid = 'artist_confirm_2';
@@ -103,7 +103,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Clear text while enabled -> warning shown and save disabled
+      // Toggle switch must not exist — message is always required
+      expect(find.byType(FlashSwitch), findsNothing);
+      expect(
+        find.byKey(const Key('booking_confirmation_enabled_switch')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('booking_confirmation_required_banner')),
+        findsOneWidget,
+      );
+
+      // Clear text -> warning shown and save button disabled
       await tester.enterText(
         find.byKey(const Key('booking_confirmation_message_field')),
         '   ',
@@ -111,19 +122,26 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Enter a message or turn off auto-send before saving.'),
+        find.text(
+          'Enter a confirmation message before saving, or tap Reset to Default.',
+        ),
         findsOneWidget,
       );
-
-      // Toggle switch off -> warning disappears and save works
-      final switchWidget = tester.widget<FlashSwitch>(
-        find.byKey(const Key('booking_confirmation_enabled_switch')),
+      final saveDisabled = tester.widget<ElevatedButton>(
+        find.byKey(const Key('save_booking_confirmation_button')),
       );
-      switchWidget.onChanged?.call(false);
+      expect(saveDisabled.onPressed, isNull);
+
+      // Reset to Default -> warning clears and save persists enabled default
+      await tester.tap(
+        find.byKey(const Key('booking_confirmation_reset_button')),
+      );
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Enter a message or turn off auto-send before saving.'),
+        find.text(
+          'Enter a confirmation message before saving, or tap Reset to Default.',
+        ),
         findsNothing,
       );
 
@@ -141,7 +159,11 @@ void main() {
           .collection('private')
           .doc('settings')
           .get();
-      expect(savedDoc.data()?['flashBookingConfirmationEnabled'], isFalse);
+      expect(savedDoc.data()?['flashBookingConfirmationEnabled'], isTrue);
+      expect(
+        savedDoc.data()?['flashBookingConfirmationMessage'],
+        equals(ArtistRepository.defaultFlashBookingConfirmationMessage),
+      );
     },
   );
 

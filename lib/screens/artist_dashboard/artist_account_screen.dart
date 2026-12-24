@@ -107,7 +107,6 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
   List<StudioPolicy> _policies = List<StudioPolicy>.from(
     MockFixtures.defaultStudioPolicies,
   );
-  bool _flashBookingConfirmationEnabled = true;
   String _flashBookingConfirmationMessage =
       ArtistRepository.defaultFlashBookingConfirmationMessage;
 
@@ -384,10 +383,6 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
             } else if (privateData.containsKey('pendingBackupEmail') &&
                 privateData['pendingBackupEmail'] == null) {
               _pendingBackupEmail = null;
-            }
-            if (privateData['flashBookingConfirmationEnabled'] is bool) {
-              _flashBookingConfirmationEnabled =
-                  privateData['flashBookingConfirmationEnabled'] as bool;
             }
             if (privateData['flashBookingConfirmationMessage'] is String &&
                 (privateData['flashBookingConfirmationMessage'] as String)
@@ -734,7 +729,7 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => ArtistBookingConfirmationMessageScreen(
-          initialEnabled: _flashBookingConfirmationEnabled,
+          initialEnabled: true,
           initialMessage: _flashBookingConfirmationMessage,
           currentUid: currentUser?.uid ?? widget.artist?.id,
           firestore: injectedDb,
@@ -744,14 +739,11 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
 
     if (updated != null && mounted) {
       setState(() {
-        _flashBookingConfirmationEnabled = updated.enabled;
         _flashBookingConfirmationMessage = updated.message;
       });
       FlashSnackBar.showSuccess(
         context,
-        updated.enabled
-            ? 'Booking confirmation message saved'
-            : 'Auto-confirmation message turned off',
+        'Booking confirmation message saved',
         duration: const Duration(seconds: 2),
       );
     }
@@ -1048,9 +1040,7 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
                 key: const Key('artist_booking_confirmation_message_tile'),
                 icon: AppIcons.chatRead,
                 title: 'Booking Confirmation Message',
-                subtitle: _flashBookingConfirmationEnabled
-                    ? 'Auto-sent in chat after Flash bookings'
-                    : 'Auto-send paused',
+                subtitle: 'Auto-sent in chat after Flash bookings',
                 trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: _showBookingConfirmationMessageScreen,
               ),

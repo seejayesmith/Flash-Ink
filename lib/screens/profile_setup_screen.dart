@@ -32,7 +32,10 @@ import 'app_info_screen.dart';
 import 'client_backup_contact_screen.dart';
 import 'package:flash_ink/theme/app_icons.dart';
 
-ClientBackupContactMode? _resolveBackupContactMode(AuthService authService) {
+ClientBackupContactMode? _resolveBackupContactMode(
+  AuthService authService, {
+  bool hasVerifiedPhone = false,
+}) {
   final user = authService.currentUser;
   if (user == null || user is DevMockUser) return null;
 
@@ -68,7 +71,8 @@ ClientBackupContactMode? _resolveBackupContactMode(AuthService authService) {
     return ClientBackupContactMode.email;
   }
   if ((providerIds.contains('password') || providerIds.contains('emailLink')) &&
-      phone.isEmpty) {
+      phone.isEmpty &&
+      !hasVerifiedPhone) {
     return ClientBackupContactMode.phone;
   }
   return null;
@@ -77,8 +81,14 @@ ClientBackupContactMode? _resolveBackupContactMode(AuthService authService) {
 class ProfileSetupScreen extends StatefulWidget {
   final AuthService? authService;
   final FirebaseFirestore? firestore;
+  final String? initialFullName;
 
-  const ProfileSetupScreen({super.key, this.authService, this.firestore});
+  const ProfileSetupScreen({
+    super.key,
+    this.authService,
+    this.firestore,
+    this.initialFullName,
+  });
 
   @override
   State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
@@ -117,29 +127,31 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   }
 
   void _prefillNameFromAuthUser() {
+    String? rawName;
     User? user;
     try {
       user = _authService.currentUser;
     } catch (_) {}
-    if (user == null || user is DevMockUser) return;
+    if (user != null && user is! DevMockUser) {
+      bool isAnonymous = false;
+      try {
+        isAnonymous = user.isAnonymous;
+      } catch (_) {}
+      if (!isAnonymous) {
+        try {
+          rawName = user.displayName?.trim();
+        } catch (_) {}
+      }
+    }
 
-    bool isAnonymous = false;
-    try {
-      isAnonymous = user.isAnonymous;
-    } catch (_) {}
-    if (isAnonymous) return;
-
-    String? rawDisplayName;
-    try {
-      rawDisplayName = user.displayName?.trim();
-    } catch (_) {}
-    if (rawDisplayName == null ||
-        rawDisplayName.isEmpty ||
-        rawDisplayName.startsWith('@')) {
+    if (rawName == null || rawName.isEmpty || rawName.startsWith('@')) {
+      rawName = widget.initialFullName?.trim();
+    }
+    if (rawName == null || rawName.isEmpty || rawName.startsWith('@')) {
       return;
     }
 
-    final parts = rawDisplayName
+    final parts = rawName
         .split(RegExp(r'\s+'))
         .where((part) => part.isNotEmpty)
         .toList();
@@ -345,7 +357,39 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       }
 
       if (mounted) {
-        final backupMode = _resolveBackupContactMode(_authService);
+        bool hasVerifiedPhone = false;
+        final currentUser = _authService.currentUser;
+        if (currentUser != null && currentUser is! DevMockUser) {
+          try {
+            if ((currentUser.phoneNumber?.trim() ?? '').isNotEmpty) {
+              hasVerifiedPhone = true;
+            }
+          } catch (_) {}
+          if (!hasVerifiedPhone) {
+            final db = _resolveInjectedFirestore();
+            if (db != null) {
+              try {
+                final userDoc = await db
+                    .collection('users')
+                    .doc(currentUser.uid)
+                    .get()
+                    .timeout(const Duration(seconds: 2));
+                final docData = userDoc.data();
+                if (docData != null &&
+                    docData['phoneVerified'] == true &&
+                    (docData['phoneNumber'] as String?)?.trim().isNotEmpty ==
+                        true) {
+                  hasVerifiedPhone = true;
+                }
+              } catch (_) {}
+            }
+          }
+        }
+        if (!mounted) return;
+        final backupMode = _resolveBackupContactMode(
+          _authService,
+          hasVerifiedPhone: hasVerifiedPhone,
+        );
         Navigator.pushReplacement(
           context,
           FadePageRoute(

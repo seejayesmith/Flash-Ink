@@ -10,6 +10,7 @@ import 'package:flash_ink/features/onboarding/shared/age_verification_screen.dar
 import 'package:flash_ink/screens/account_creation_screen.dart';
 import 'package:flash_ink/screens/aesthetics_selection_screen.dart';
 import 'package:flash_ink/screens/email_verification_screen.dart';
+import 'package:flash_ink/screens/main_feed_screen.dart';
 import 'package:flash_ink/screens/phone_verification_screen.dart';
 import 'package:flash_ink/screens/role_selection_screen.dart';
 import 'package:flash_ink/services/auth_service.dart';
@@ -164,7 +165,7 @@ void main() {
     );
 
     testWidgets(
-      'Guest flow from AccountCreationScreen keeps back stack so back pops natively to AccountCreationScreen and RoleSelectionScreen',
+      'Client route bypasses onboarding straight to MainFeedScreen while Sign in link keeps back stack to RoleSelectionScreen',
       (WidgetTester tester) async {
         final fakeAuth = _FakeBackAuthService();
 
@@ -175,28 +176,23 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // RoleSelection -> AccountCreation
+        // Sign in link -> AccountCreation -> Back pops cleanly to RoleSelectionScreen
+        await tester.tap(find.byKey(const Key('role_selection_sign_in_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(AccountCreationScreen), findsOneWidget);
+
+        await tester.tap(find.byIcon(AppIcons.arrowBack));
+        await tester.pumpAndSettle();
+        expect(find.byType(RoleSelectionScreen), findsOneWidget);
+
+        // RoleSelection ("I get tattoos") -> Continue -> bypasses directly to MainFeedScreen
         await tester.tap(find.text('I get tattoos'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
-        expect(find.byType(AccountCreationScreen), findsOneWidget);
-
-        // AccountCreation -> Continue as Guest -> AestheticsSelectionScreen
-        await tester.ensureVisible(find.text('Continue as Guest'));
-        await tester.tap(find.text('Continue as Guest'));
-        await tester.pumpAndSettle();
-        expect(find.byType(AestheticsSelectionScreen), findsOneWidget);
-
-        // Back on AestheticsSelectionScreen pops back to AccountCreationScreen
-        await tester.tap(find.byKey(const Key('aesthetics_back_button')));
-        await tester.pumpAndSettle();
-        expect(find.byType(AccountCreationScreen), findsOneWidget);
-
-        // Back on AccountCreationScreen pops back to RoleSelectionScreen
-        await tester.tap(find.byIcon(AppIcons.arrowBack));
-        await tester.pumpAndSettle();
-        expect(find.byType(RoleSelectionScreen), findsOneWidget);
+        expect(find.byType(MainFeedScreen), findsOneWidget);
+        expect(find.byType(AccountCreationScreen), findsNothing);
+        expect(find.byType(AestheticsSelectionScreen), findsNothing);
       },
     );
 

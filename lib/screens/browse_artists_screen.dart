@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/utils/distance_calculator.dart';
 import '../core/widgets/flash_bottom_nav_bar.dart';
 import '../models/artist.dart';
@@ -20,6 +22,7 @@ import '../widgets/flash_image.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/flash_switch.dart';
 import '../widgets/flash_tab_header.dart';
+import '../widgets/location_prompt_banner.dart';
 import '../widgets/notification_bell_button.dart';
 import '../widgets/notifications_sheet.dart';
 import '../widgets/user_avatar.dart';
@@ -84,6 +87,8 @@ class _BrowseArtistsContent extends ConsumerStatefulWidget {
 }
 
 class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
+  static const String _locationBannerDismissedKey = 'location_banner_dismissed';
+
   AuthService get _authService =>
       widget.authService ?? ref.read(authServiceProvider);
   String? _lastObservedUid;
@@ -95,6 +100,12 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
 
   // Sort state
   ArtistSortOption _sortOption = ArtistSortOption.recommended;
+  bool _userManuallySelectedSort = false;
+  bool _hasAppliedAutoDistanceSort = false;
+
+  // Location primer banner state
+  bool _showLocationBanner = false;
+  bool _isRequestingBannerLocation = false;
 
   // Filter selection state
   bool _filterBooksOpen = false;
@@ -256,9 +267,142 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initLocationFeedState();
+    });
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  bool _isLocationPermissionGranted(
+    LocationPermission permission,
+    bool serviceEnabled,
+  ) {
+    return serviceEnabled &&
+        (permission == LocationPermission.whileInUse ||
+            permission == LocationPermission.always);
+  }
+
+  Future<void> _persistLocationBannerDismissed() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_locationBannerDismissedKey, true);
+    } catch (_) {}
+  }
+
+  Future<void> _initLocationFeedState() async {
+    if (!mounted) return;
+    final useLive = ref.read(useLiveLocationPreferenceProvider);
+    if (!useLive) {
+      setState(() => _showLocationBanner = false);
+      return;
+    }
+
+    final serviceEnabled = await LocationService.isLocationServiceEnabled();
+    final perm = await LocationService.checkPermission();
+    if (!mounted) return;
+
+    if (_isLocationPermissionGranted(perm, serviceEnabled)) {
+      setState(() => _showLocationBanner = false);
+      final existingCoords = ref.read(effectiveClientCoordinatesProvider);
+      if (existingCoords != null && existingCoords.isValid) {
+        if (!_userManuallySelectedSort && !_hasAppliedAutoDistanceSort) {
+          setState(() {
+            _sortOption = ArtistSortOption.distance;
+            _hasAppliedAutoDistanceSort = true;
+          });
+        }
+      } else {
+        await ref.read(liveGpsCoordinatesProvider.notifier).refreshFromDevice();
+      }
+      return;
+    }
+
+    bool dismissed = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      dismissed = prefs.getBool(_locationBannerDismissedKey) ?? false;
+    } catch (_) {}
+
+    if (mounted && !dismissed) {
+      setState(() => _showLocationBanner = true);
+    }
+  }
+
+  Future<void> _handleBannerEnableLocation() async {
+    if (_isRequestingBannerLocation) return;
+    setState(() => _isRequestingBannerLocation = true);
+
+    try {
+      final serviceEnabled = await LocationService.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        await LocationService.openLocationSettings();
+        if (mounted) {
+          FlashSnackBar.showInfo(
+            context,
+            'Turn on location services in device settings to see nearby artists first.',
+          );
+        }
+        return;
+      }
+
+      final perm = await LocationService.checkPermission();
+      if (perm == LocationPermission.deniedForever) {
+        await LocationService.openAppSettings();
+        if (mounted) {
+          FlashSnackBar.showInfo(
+            context,
+            'Location access is blocked in device settings. Enable it there to sort by nearest.',
+          );
+        }
+        return;
+      }
+
+      final loc = await LocationService.getCurrentLocation();
+      if (!mounted) return;
+
+      if (loc != null) {
+        ref.read(useLiveLocationPreferenceProvider.notifier).setEnabled(true);
+        ref.read(liveGpsCoordinatesProvider.notifier).setCoordinates(
+              GeoPointCoords(latitude: loc.latitude, longitude: loc.longitude),
+            );
+        await _persistLocationBannerDismissed();
+        if (!mounted) return;
+        setState(() {
+          if (loc.city != null && loc.city!.isNotEmpty) {
+            _userCity = loc.city;
+          }
+          _showLocationBanner = false;
+          if (!_userManuallySelectedSort) {
+            _sortOption = ArtistSortOption.distance;
+            _hasAppliedAutoDistanceSort = true;
+          }
+        });
+      } else {
+        await _persistLocationBannerDismissed();
+        if (!mounted) return;
+        setState(() => _showLocationBanner = false);
+        FlashSnackBar.showInfo(
+          context,
+          'You can enable location anytime from the Nearby filter or Account settings.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isRequestingBannerLocation = false);
+      }
+    }
+  }
+
+  Future<void> _handleBannerDismiss() async {
+    setState(() => _showLocationBanner = false);
+    await _persistLocationBannerDismissed();
   }
 
   Future<void> _handleNearbyChipTap() async {
@@ -266,14 +410,21 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
     if (!_filterNearby && currentCoords == null) {
       final loc = await LocationService.getCurrentLocation();
       if (loc != null && mounted) {
+        ref.read(useLiveLocationPreferenceProvider.notifier).setEnabled(true);
         ref.read(liveGpsCoordinatesProvider.notifier).setCoordinates(
               GeoPointCoords(latitude: loc.latitude, longitude: loc.longitude),
             );
-        if (loc.city != null && loc.city!.isNotEmpty) {
-          setState(() {
+        unawaited(_persistLocationBannerDismissed());
+        setState(() {
+          _showLocationBanner = false;
+          if (loc.city != null && loc.city!.isNotEmpty) {
             _userCity = loc.city;
-          });
-        }
+          }
+          if (!_userManuallySelectedSort) {
+            _sortOption = ArtistSortOption.distance;
+            _hasAppliedAutoDistanceSort = true;
+          }
+        });
       }
     }
     if (mounted) {
@@ -349,7 +500,30 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
           data: (u) => u,
           orElse: () => null,
         );
+    final useLiveLocation = ref.watch(useLiveLocationPreferenceProvider);
     final clientCoords = ref.watch(effectiveClientCoordinatesProvider);
+
+    if (useLiveLocation &&
+        clientCoords != null &&
+        clientCoords.isValid &&
+        ((!_hasAppliedAutoDistanceSort && !_userManuallySelectedSort) ||
+            _showLocationBanner)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _showLocationBanner = false;
+          if (!_userManuallySelectedSort && !_hasAppliedAutoDistanceSort) {
+            _sortOption = ArtistSortOption.distance;
+            _hasAppliedAutoDistanceSort = true;
+          }
+        });
+      });
+    } else if (!useLiveLocation && _showLocationBanner) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() => _showLocationBanner = false);
+      });
+    }
 
     final allArtists = widget.initialArtists != null
         ? widget.initialArtists!
@@ -382,6 +556,20 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
 
                 // Filter Chips Row (Sticky)
                 _buildFilterRow(),
+
+                if (_showLocationBanner) ...[
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.screenGutter,
+                    ),
+                    child: LocationPromptBanner(
+                      isLoading: _isRequestingBannerLocation,
+                      onEnableLocation: _handleBannerEnableLocation,
+                      onDismiss: _handleBannerDismiss,
+                    ),
+                  ),
+                ],
 
                 const SizedBox(height: 4),
 
@@ -1372,6 +1560,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                       ),
                       onPressed: () {
                         setState(() {
+                          _userManuallySelectedSort = true;
                           _sortOption = ArtistSortOption.recommended;
                         });
                         Navigator.pop(modalContext);
@@ -1419,6 +1608,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                         key: Key('sort_option_${option.name}'),
                         onTap: () {
                           setState(() {
+                            _userManuallySelectedSort = true;
                             _sortOption = option;
                           });
                           Navigator.pop(modalContext);

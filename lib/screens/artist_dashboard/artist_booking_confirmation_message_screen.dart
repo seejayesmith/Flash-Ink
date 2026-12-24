@@ -8,7 +8,6 @@ import '../../repositories/artist_repository.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/flash_glass_app_bar.dart';
-import '../../widgets/flash_switch.dart';
 import '../../widgets/pinned_bottom_action_scaffold.dart';
 import 'package:flash_ink/theme/app_icons.dart';
 
@@ -42,7 +41,6 @@ class ArtistBookingConfirmationMessageScreen extends StatefulWidget {
 
 class _ArtistBookingConfirmationMessageScreenState
     extends State<ArtistBookingConfirmationMessageScreen> {
-  late bool _isEnabled;
   late TextEditingController _messageController;
   bool _isSaving = false;
   bool _isLoading = false;
@@ -50,7 +48,6 @@ class _ArtistBookingConfirmationMessageScreenState
   @override
   void initState() {
     super.initState();
-    _isEnabled = widget.initialEnabled ?? true;
     final initialText = (widget.initialMessage != null &&
             widget.initialMessage!.trim().isNotEmpty)
         ? widget.initialMessage!.trim()
@@ -58,7 +55,7 @@ class _ArtistBookingConfirmationMessageScreenState
     _messageController = TextEditingController(text: initialText);
     _messageController.addListener(_onTextChanged);
 
-    if (widget.initialEnabled == null && widget.initialMessage == null) {
+    if (widget.initialMessage == null) {
       _loadSettings();
     }
   }
@@ -118,7 +115,6 @@ class _ArtistBookingConfirmationMessageScreenState
       );
       if (!mounted) return;
       setState(() {
-        _isEnabled = settings.enabled;
         _messageController.text = settings.message;
       });
     } finally {
@@ -130,8 +126,7 @@ class _ArtistBookingConfirmationMessageScreenState
 
   bool get _canSave {
     if (_isSaving || _isLoading) return false;
-    if (_isEnabled && _messageController.text.trim().isEmpty) return false;
-    return true;
+    return _messageController.text.trim().isNotEmpty;
   }
 
   void _resetToDefault() {
@@ -148,7 +143,7 @@ class _ArtistBookingConfirmationMessageScreenState
     try {
       final trimmedMessage = _messageController.text.trim();
       final settings = FlashBookingConfirmationSettings(
-        enabled: _isEnabled,
+        enabled: true,
         message: trimmedMessage.isEmpty
             ? ArtistRepository.defaultFlashBookingConfirmationMessage
             : trimmedMessage,
@@ -165,7 +160,7 @@ class _ArtistBookingConfirmationMessageScreenState
         );
         await ArtistRepository.updateFlashBookingConfirmationSettings(
           uid: uid,
-          enabled: settings.enabled,
+          enabled: true,
           message: settings.message,
           firestore: injectedDb,
           timeout: isTest
@@ -189,7 +184,7 @@ class _ArtistBookingConfirmationMessageScreenState
     final trimmed = _messageController.text.trim();
     final charCount = _messageController.text.length;
     const maxLen = ArtistRepository.maxFlashBookingConfirmationLength;
-    final showEmptyWarning = _isEnabled && trimmed.isEmpty;
+    final showEmptyWarning = trimmed.isEmpty;
 
     return PinnedBottomActionScaffold(
       backgroundColor: AppTheme.onyxBackground,
@@ -224,8 +219,9 @@ class _ArtistBookingConfirmationMessageScreenState
           ),
           const SizedBox(height: 18),
 
-          // Enable / Disable toggle card
+          // Always-active status badge card
           Container(
+            key: const Key('booking_confirmation_required_banner'),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
               color: const Color(0xFF1A1C1C),
@@ -253,7 +249,7 @@ class _ArtistBookingConfirmationMessageScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Auto-Send After Flash Booking',
+                        'Auto-Sent After Flash Booking',
                         style: GoogleFonts.plusJakartaSans(
                           color: AppTheme.textPrimary,
                           fontSize: 14,
@@ -262,22 +258,15 @@ class _ArtistBookingConfirmationMessageScreenState
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        _isEnabled
-                            ? 'Sent automatically right after the receipt card'
-                            : 'Off — only the booking receipt will be sent',
+                        'Always sent automatically right after the receipt card. Edit below or reset to default anytime.',
                         style: GoogleFonts.plusJakartaSans(
                           color: const Color(0xFF919696),
                           fontSize: 12,
+                          height: 1.35,
                         ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                FlashSwitch(
-                  key: const Key('booking_confirmation_enabled_switch'),
-                  value: _isEnabled,
-                  onChanged: (val) => setState(() => _isEnabled = val),
                 ),
               ],
             ),
@@ -300,7 +289,7 @@ class _ArtistBookingConfirmationMessageScreenState
               ),
               TextButton.icon(
                 key: const Key('booking_confirmation_reset_button'),
-                onPressed: _isEnabled ? _resetToDefault : null,
+                onPressed: (_isSaving || _isLoading) ? null : _resetToDefault,
                 style: TextButton.styleFrom(
                   foregroundColor: AppTheme.gold,
                   padding:
@@ -322,73 +311,68 @@ class _ArtistBookingConfirmationMessageScreenState
           const SizedBox(height: 8),
 
           // Plain-text editor
-          AnimatedOpacity(
-            duration: const Duration(milliseconds: 180),
-            opacity: _isEnabled ? 1.0 : 0.45,
-            child: Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFF1A1C1C),
-                borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                border: Border.all(
-                  color: showEmptyWarning
-                      ? const Color(0xFFEF4444)
-                      : AppTheme.darkBorder,
-                ),
+          Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF1A1C1C),
+              borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+              border: Border.all(
+                color: showEmptyWarning
+                    ? const Color(0xFFEF4444)
+                    : AppTheme.darkBorder,
               ),
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    key: const Key('booking_confirmation_message_field'),
-                    controller: _messageController,
-                    enabled: _isEnabled,
-                    maxLines: 7,
-                    minLines: 5,
-                    maxLength: maxLen,
-                    style: GoogleFonts.plusJakartaSans(
-                      color: AppTheme.textPrimary,
+            ),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  key: const Key('booking_confirmation_message_field'),
+                  controller: _messageController,
+                  maxLines: 7,
+                  minLines: 5,
+                  maxLength: maxLen,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: AppTheme.textPrimary,
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
+                  decoration: InputDecoration(
+                    hintText:
+                        'Write your prep notes, parking instructions, or welcome message...',
+                    hintStyle: GoogleFonts.plusJakartaSans(
+                      color: const Color(0xFF636868),
                       fontSize: 14,
-                      height: 1.5,
                     ),
-                    decoration: InputDecoration(
-                      hintText:
-                          'Write your prep notes, parking instructions, or welcome message...',
-                      hintStyle: GoogleFonts.plusJakartaSans(
-                        color: const Color(0xFF636868),
-                        fontSize: 14,
+                    border: InputBorder.none,
+                    counterText: '',
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Private — only sent after a confirmed booking',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: const Color(0xFF6E7474),
+                        fontSize: 11,
                       ),
-                      border: InputBorder.none,
-                      counterText: '',
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Private — only sent after a confirmed booking',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: const Color(0xFF6E7474),
-                          fontSize: 11,
-                        ),
+                    Text(
+                      '$charCount / $maxLen',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: charCount >= maxLen
+                            ? const Color(0xFFEF4444)
+                            : const Color(0xFF919696),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                       ),
-                      Text(
-                        '$charCount / $maxLen',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: charCount >= maxLen
-                              ? const Color(0xFFEF4444)
-                              : const Color(0xFF919696),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
 
@@ -404,7 +388,7 @@ class _ArtistBookingConfirmationMessageScreenState
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Enter a message or turn off auto-send before saving.',
+                    'Enter a confirmation message before saving, or tap Reset to Default.',
                     style: GoogleFonts.plusJakartaSans(
                       color: const Color(0xFFEF4444),
                       fontSize: 12,
@@ -419,7 +403,7 @@ class _ArtistBookingConfirmationMessageScreenState
           const SizedBox(height: 24),
 
           // Chat preview
-          if (_isEnabled && trimmed.isNotEmpty) ...[
+          if (trimmed.isNotEmpty) ...[
             Text(
               'CHAT PREVIEW',
               style: GoogleFonts.plusJakartaSans(
