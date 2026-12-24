@@ -6,6 +6,7 @@ import '../../../theme/app_radius.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/flash_image.dart';
 import 'booking_progress_stepper.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Step 4 of the flash booking flow: confirmation badge, appointment recap,
 /// calendar export CTA, and session prep guidelines.
@@ -59,7 +60,7 @@ class BookingStepConfirmation extends StatelessWidget {
             color: AppTheme.goldBadgeBackground,
           ),
           child: const Center(
-            child: Icon(Icons.check, color: AppTheme.gold, size: 44),
+            child: Icon(AppIcons.check, color: AppTheme.gold, size: 44),
           ),
         ),
         const SizedBox(height: 18),
@@ -180,8 +181,8 @@ class BookingStepConfirmation extends StatelessWidget {
                 )
               : Icon(
                   addedToCalendar
-                      ? Icons.check_circle_rounded
-                      : Icons.calendar_month,
+                      ? AppIcons.checkCircleFilled
+                      : AppIcons.calendarMonth,
                   color: addedToCalendar
                       ? const Color(0xFF4ADE80)
                       : AppTheme.gold,
@@ -259,7 +260,7 @@ class BookingStepConfirmation extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.arrow_right, color: AppTheme.gold, size: 18),
+          const Icon(AppIcons.arrowRight, color: AppTheme.gold, size: 18),
           const SizedBox(width: 4),
           Expanded(
             child: Text(

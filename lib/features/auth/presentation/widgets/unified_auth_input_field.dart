@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../widgets/app_underlined_field.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Represents the detected identifier type in the unified authentication field.
 enum AuthInputType {
@@ -157,7 +158,7 @@ class _UnifiedAuthInputFieldState extends State<UnifiedAuthInputField> {
                     key: const Key('unified_auth_clear_button'),
                     tooltip: 'Clear',
                     icon: const Icon(
-                      Icons.close,
+                      AppIcons.close,
                       size: 18,
                     ),
                     onPressed: () {

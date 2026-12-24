@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Strongly typed data model representing a navigation destination item.
 ///
@@ -41,36 +42,36 @@ class NavDestinationItem {
 
   static const List<NavDestinationItem> clientDestinations = [
     NavDestinationItem(
-      icon: Icons.view_stream_outlined,
-      activeIcon: Icons.view_stream_rounded,
+      icon: AppIcons.viewStream,
+      activeIcon: AppIcons.viewStreamFilled,
       label: 'Feed',
       route: '/client/feed',
       key: Key('nav_item_0'),
     ),
     NavDestinationItem(
-      icon: Icons.explore_outlined,
-      activeIcon: Icons.explore,
+      icon: AppIcons.explore,
+      activeIcon: AppIcons.exploreFilled,
       label: 'Explore',
       route: '/client/explore',
       key: Key('nav_item_1'),
     ),
     NavDestinationItem(
-      icon: Icons.bookmark_outline_rounded,
-      activeIcon: Icons.bookmark_rounded,
+      icon: AppIcons.bookmark,
+      activeIcon: AppIcons.bookmarkFilled,
       label: 'Saved',
       route: '/client/saved',
       key: Key('nav_item_2'),
     ),
     NavDestinationItem(
-      icon: Icons.calendar_today_outlined,
-      activeIcon: Icons.calendar_today,
+      icon: AppIcons.calendar,
+      activeIcon: AppIcons.calendarFilled,
       label: 'Bookings',
       route: '/client/appointments',
       key: Key('nav_item_3'),
     ),
     NavDestinationItem(
-      icon: Icons.chat_bubble_outline_rounded,
-      activeIcon: Icons.chat_bubble_rounded,
+      icon: AppIcons.chat,
+      activeIcon: AppIcons.chatFilled,
       label: 'Messages',
       route: '/client/messages',
       key: Key('nav_item_4'),
@@ -81,36 +82,36 @@ class NavDestinationItem {
   /// Standard destinations for the Artist interface (Home, Calendar, Messages, Books, Earnings).
   static const List<NavDestinationItem> artistDestinations = [
     NavDestinationItem(
-      icon: Icons.home_outlined,
-      activeIcon: Icons.home_rounded,
+      icon: AppIcons.home,
+      activeIcon: AppIcons.homeFilled,
       label: 'Home',
       route: '/artist/home',
       key: Key('nav_item_0'),
     ),
     NavDestinationItem(
-      icon: Icons.calendar_today_outlined,
-      activeIcon: Icons.calendar_today,
+      icon: AppIcons.calendar,
+      activeIcon: AppIcons.calendarFilled,
       label: 'Calendar',
       route: '/artist/calendar',
       key: Key('nav_item_1'),
     ),
     NavDestinationItem(
-      icon: Icons.collections_outlined,
-      activeIcon: Icons.collections_rounded,
+      icon: AppIcons.photoLibrary,
+      activeIcon: AppIcons.photoLibraryFilled,
       label: 'Collections',
       route: '/artist/collections',
       key: Key('nav_item_2'),
     ),
     NavDestinationItem(
-      icon: Icons.auto_stories_outlined,
-      activeIcon: Icons.auto_stories,
+      icon: AppIcons.book,
+      activeIcon: AppIcons.bookFilled,
       label: 'Books',
       route: '/artist/books',
       key: Key('nav_item_3'),
     ),
     NavDestinationItem(
-      icon: Icons.attach_money_rounded,
-      activeIcon: Icons.attach_money_rounded,
+      icon: AppIcons.attachMoney,
+      activeIcon: AppIcons.attachMoney,
       label: 'Earnings',
       route: '/artist/earnings',
       key: Key('nav_item_4'),
@@ -120,29 +121,29 @@ class NavDestinationItem {
   /// Legacy uppercase destinations for backward compatibility.
   static const List<NavDestinationItem> legacyClientDestinations = [
     NavDestinationItem(
-      icon: Icons.home_filled,
-      activeIcon: Icons.home,
+      icon: AppIcons.home,
+      activeIcon: AppIcons.homeFilled,
       label: 'HOME',
       route: '/client/home',
       key: Key('nav_item_0'),
     ),
     NavDestinationItem(
-      icon: Icons.search,
-      activeIcon: Icons.search,
+      icon: AppIcons.search,
+      activeIcon: AppIcons.search,
       label: 'EXPLORE',
       route: '/client/explore',
       key: Key('nav_item_1'),
     ),
     NavDestinationItem(
-      icon: Icons.calendar_today_outlined,
-      activeIcon: Icons.calendar_today,
+      icon: AppIcons.calendar,
+      activeIcon: AppIcons.calendarFilled,
       label: 'APPOINTMENTS',
       route: '/client/appointments',
       key: Key('nav_item_2'),
     ),
     NavDestinationItem(
-      icon: Icons.notifications_none_outlined,
-      activeIcon: Icons.notifications,
+      icon: AppIcons.notifications,
+      activeIcon: AppIcons.notificationsFilled,
       label: 'ALERTS',
       route: '/client/alerts',
       key: Key('nav_item_3'),
@@ -152,37 +153,37 @@ class NavDestinationItem {
   /// Legacy artist destinations for backward compatibility.
   static const List<NavDestinationItem> legacyArtistDestinations = [
     NavDestinationItem(
-      icon: Icons.home_outlined,
-      activeIcon: Icons.home_rounded,
+      icon: AppIcons.home,
+      activeIcon: AppIcons.homeFilled,
       label: 'HOME',
       route: '/artist/home',
       key: Key('nav_item_0'),
     ),
     NavDestinationItem(
-      icon: Icons.calendar_today_outlined,
-      activeIcon: Icons.calendar_today,
+      icon: AppIcons.calendar,
+      activeIcon: AppIcons.calendarFilled,
       label: 'CALENDAR',
       route: '/artist/calendar',
       key: Key('nav_item_1'),
     ),
     NavDestinationItem(
-      icon: Icons.chat_bubble_outline,
-      activeIcon: Icons.chat_bubble,
+      icon: AppIcons.chat,
+      activeIcon: AppIcons.chatFilled,
       label: 'MESSAGES',
       route: '/artist/messages',
       key: Key('nav_item_2'),
       hasNotificationBadge: false,
     ),
     NavDestinationItem(
-      icon: Icons.auto_stories_outlined,
-      activeIcon: Icons.auto_stories,
+      icon: AppIcons.book,
+      activeIcon: AppIcons.bookFilled,
       label: 'BOOKS',
       route: '/artist/books',
       key: Key('nav_item_3'),
     ),
     NavDestinationItem(
-      icon: Icons.attach_money,
-      activeIcon: Icons.attach_money,
+      icon: AppIcons.attachMoney,
+      activeIcon: AppIcons.attachMoney,
       label: 'EARNINGS',
       route: '/artist/earnings',
       key: Key('nav_item_4'),

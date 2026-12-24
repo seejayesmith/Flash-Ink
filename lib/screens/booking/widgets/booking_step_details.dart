@@ -4,6 +4,7 @@ import '../../../models/artist.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/app_underlined_field.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Step 2 of the flash booking flow: client contact details and studio policy agreement.
 class BookingStepDetails extends StatelessWidget {
@@ -57,20 +58,20 @@ class BookingStepDetails extends StatelessWidget {
         _buildInputField(
           controller: nameController,
           label: 'Full Legal Name',
-          icon: Icons.person_outline,
+          icon: AppIcons.person,
         ),
         const SizedBox(height: 12),
         _buildInputField(
           controller: phoneController,
           label: 'Phone Number (for SMS reminders)',
-          icon: Icons.phone_outlined,
+          icon: AppIcons.phone,
           keyboardType: TextInputType.phone,
         ),
         if (!isUserPhoneVerified) ...[
           const SizedBox(height: 6),
           Row(
             children: [
-              const Icon(Icons.info_outline, size: 14, color: AppTheme.gold),
+              const Icon(AppIcons.info, size: 14, color: AppTheme.gold),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -112,15 +113,13 @@ class BookingStepDetails extends StatelessWidget {
         _buildInputField(
           controller: emailController,
           label: 'Email Address (for receipt & prep guide)',
-          icon: Icons.email_outlined,
+          icon: AppIcons.email,
           keyboardType: TextInputType.emailAddress,
         ),
-        const SizedBox(height: 12),
-        _buildInputField(
+        const SizedBox(height: 16),
+        _BoxedNotesField(
           controller: notesController,
-          label: 'Special Notes or Allergies (optional)',
-          icon: Icons.note_outlined,
-          maxLines: 2,
+          onChanged: onFieldChanged,
         ),
         const SizedBox(height: 24),
         Text(
@@ -209,19 +208,19 @@ class BookingStepDetails extends StatelessWidget {
   IconData _getPolicyIcon(String key) {
     switch (key.toLowerCase()) {
       case 'deposit':
-        return Icons.payments_outlined;
+        return AppIcons.payments;
       case 'cancellation':
-        return Icons.event_busy_outlined;
+        return AppIcons.eventBusy;
       case 'refund':
-        return Icons.currency_exchange_outlined;
+        return AppIcons.currencyExchange;
       case 'health':
-        return Icons.health_and_safety_outlined;
+        return AppIcons.healthSafety;
       case 'etiquette':
-        return Icons.groups_outlined;
+        return AppIcons.groups;
       case 'touchup':
-        return Icons.healing_outlined;
+        return AppIcons.healing;
       default:
-        return Icons.check_circle_outline;
+        return AppIcons.checkCircle;
     }
   }
 
@@ -298,7 +297,7 @@ class BookingStepDetails extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Icon(
-                        Icons.check_circle_outline,
+                        AppIcons.checkCircle,
                         color: Color(0xFF4ADE80),
                         size: 16,
                       ),
@@ -318,6 +317,161 @@ class BookingStepDetails extends StatelessWidget {
                 );
               }).toList(),
             ),
+    );
+  }
+}
+
+/// Multi-line boxed notes input matching the card surface of Step 2, with a
+/// top-left note icon, internal scrolling, and a subtle 500-character counter.
+class _BoxedNotesField extends StatefulWidget {
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+
+  const _BoxedNotesField({
+    required this.controller,
+    required this.onChanged,
+  });
+
+  @override
+  State<_BoxedNotesField> createState() => _BoxedNotesFieldState();
+}
+
+class _BoxedNotesFieldState extends State<_BoxedNotesField> {
+  static const int _maxLength = 500;
+
+  late final FocusNode _focusNode;
+  bool _isFocused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode = FocusNode()..addListener(_handleFocusChange);
+  }
+
+  void _handleFocusChange() {
+    if (_isFocused != _focusNode.hasFocus) {
+      setState(() => _isFocused = _focusNode.hasFocus);
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode
+      ..removeListener(_handleFocusChange)
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor =
+        _isFocused ? AppTheme.textPrimary : const Color(0xFF2B2F2F);
+    final iconColor = _isFocused ? AppTheme.textPrimary : AppTheme.navInactive;
+
+    return Semantics(
+      label: 'Special Notes or Allergies (optional)',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: () => _focusNode.requestFocus(),
+        child: AnimatedContainer(
+          key: const Key('booking_notes_box'),
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          height: 128,
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+          decoration: BoxDecoration(
+            color: AppTheme.cardBackground,
+            borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+            border: Border.all(
+              color: borderColor,
+              width: _isFocused ? 1.5 : 1.0,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2, right: 10),
+                      child: Icon(
+                        AppIcons.note,
+                        size: 18,
+                        color: iconColor,
+                      ),
+                    ),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('booking_notes_field'),
+                        controller: widget.controller,
+                        focusNode: _focusNode,
+                        expands: true,
+                        maxLines: null,
+                        minLines: null,
+                        maxLength: _maxLength,
+                        keyboardType: TextInputType.multiline,
+                        textCapitalization: TextCapitalization.sentences,
+                        textAlignVertical: TextAlignVertical.top,
+                        cursorColor: AppTheme.textPrimary,
+                        onTapOutside: (_) =>
+                            FocusManager.instance.primaryFocus?.unfocus(),
+                        onChanged: (_) => widget.onChanged(),
+                        buildCounter: (
+                          _, {
+                          required currentLength,
+                          required isFocused,
+                          required maxLength,
+                        }) =>
+                            null,
+                        style: GoogleFonts.plusJakartaSans(
+                          color: AppTheme.textPrimary,
+                          fontSize: 14,
+                          height: 1.4,
+                        ),
+                        decoration: InputDecoration.collapsed(
+                          hintText: 'Special Notes or Allergies (optional)',
+                          hintStyle: GoogleFonts.plusJakartaSans(
+                            color: AppTheme.navInactive.withValues(alpha: 0.75),
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.bottomRight,
+                child: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: widget.controller,
+                  builder: (context, value, _) {
+                    final length = value.text.length;
+                    final atLimit = length >= _maxLength;
+                    return Text(
+                      '$length/$_maxLength',
+                      key: const Key('booking_notes_counter'),
+                      style: GoogleFonts.plusJakartaSans(
+                        color: atLimit
+                            ? AppTheme.gold
+                            : AppTheme.navInactive.withValues(alpha: 0.7),
+                        fontSize: 11,
+                        fontWeight:
+                            atLimit ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

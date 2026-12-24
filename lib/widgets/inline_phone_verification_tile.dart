@@ -9,6 +9,7 @@ import 'app_underlined_field.dart';
 import 'flash_snack_bar.dart';
 import 'inline_verification_shared.dart';
 import 'phone_number_input_formatter.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// An inline expandable settings tile for adding, verifying, or changing
 /// a user's phone number via SMS OTP directly within Account Settings.
@@ -324,7 +325,7 @@ class _InlinePhoneVerificationTileState
       child: ListTile(
         key: const Key('account_phone_number_tile'),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        leading: const Icon(Icons.phone_outlined, color: AppTheme.gold, size: 20),
+        leading: const Icon(AppIcons.phone, color: AppTheme.gold, size: 20),
         title: Text(
           'Phone Number',
           style: GoogleFonts.plusJakartaSans(
@@ -408,7 +409,7 @@ class _InlinePhoneVerificationTileState
                 child: Row(
                   children: [
                     const Icon(
-                      Icons.phone_outlined,
+                      AppIcons.phone,
                       color: AppTheme.gold,
                       size: 18,
                     ),
@@ -434,7 +435,7 @@ class _InlinePhoneVerificationTileState
                 key: const Key('inline_phone_cancel_button'),
                 tooltip: 'Close',
                 icon: const Icon(
-                  Icons.close,
+                  AppIcons.close,
                   color: AppTheme.navInactive,
                   size: 18,
                 ),

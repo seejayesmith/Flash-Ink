@@ -21,6 +21,7 @@ import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/tattoo_background_wrapper.dart';
 import '../../features/onboarding/shared/onboarding_step_scaffold.dart';
 import '../artist_dashboard/artist_dashboard_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class ArtistShareLinkScreen extends StatefulWidget {
   final String artistName;
@@ -442,7 +443,7 @@ class _ArtistShareLinkScreenState extends State<ArtistShareLinkScreen> {
             key: const Key('create_sticker_button'),
             onPressed: () => _showStickerSheet(context),
             text: 'Create a Sticker',
-            icon: Icons.file_upload_outlined,
+            icon: AppIcons.fileUpload,
             borderColor: const Color(0xFF383C3C),
             foregroundColor: Colors.white,
             backgroundColor: const Color(0xFF161818),

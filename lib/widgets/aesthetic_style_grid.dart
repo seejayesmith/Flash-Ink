@@ -4,6 +4,7 @@ import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import 'adaptive_glass_container.dart';
 import 'flash_image.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Canonical tattoo aesthetic style option shared between onboarding
 /// and client account preferences.
@@ -26,37 +27,37 @@ const List<AestheticStyleOption> kClientAestheticOptions = [
   AestheticStyleOption(
     id: 'traditional',
     label: 'TRADITIONAL',
-    icon: Icons.anchor,
+    icon: AppIcons.anchor,
     image: 'assets/images/flash_traditional_dagger.jpg',
   ),
   AestheticStyleOption(
     id: 'fineline',
     label: 'FINE LINE',
-    icon: Icons.gesture,
+    icon: AppIcons.gesture,
     image: 'assets/images/flash_fineline_flora.jpg',
   ),
   AestheticStyleOption(
     id: 'japanese',
     label: 'JAPANESE',
-    icon: Icons.water,
+    icon: AppIcons.water,
     image: 'assets/images/flash_japanese_koi.jpg',
   ),
   AestheticStyleOption(
     id: 'realism',
     label: 'REALISM',
-    icon: Icons.remove_red_eye_outlined,
+    icon: AppIcons.visibility,
     image: 'assets/images/flash_american_eagle.jpg',
   ),
   AestheticStyleOption(
     id: 'blackwork',
     label: 'BLACKWORK',
-    icon: Icons.contrast,
+    icon: AppIcons.contrast,
     image: 'assets/images/flash_blackwork_skull.jpg',
   ),
   AestheticStyleOption(
     id: 'watercolor',
     label: 'WATERCOLOR',
-    icon: Icons.palette_outlined,
+    icon: AppIcons.palette,
     image: 'assets/images/flash_traditional_moth.jpg',
   ),
 ];
@@ -154,7 +155,7 @@ class AestheticStyleCard extends StatelessWidget {
                   if (isSelected) ...[
                     AppGaps.gapXs,
                     const Icon(
-                      Icons.check_circle,
+                      AppIcons.checkCircleFilled,
                       color: Color(0xFFEEC200),
                       size: 16,
                     ),

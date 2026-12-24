@@ -8,6 +8,7 @@ import '../../theme/app_buttons.dart';
 import '../../theme/app_radius.dart';
 import '../../widgets/flash_switch.dart';
 import 'stripe_payout_gate_sheet.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// The hero status card displayed on the Artist Dashboard and Books management view.
 /// Reflects the 7 distinct lifecycle states:
@@ -249,7 +250,7 @@ class BooksStatusCard extends StatelessWidget {
                       children: [
                         if (onOpenSettings != null) ...[
                           const Icon(
-                            Icons.chevron_right_rounded,
+                            AppIcons.chevronRight,
                             key: Key('books_status_chevron'),
                             color: Color(0xFF8C9191),
                             size: 20,

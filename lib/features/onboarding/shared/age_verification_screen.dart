@@ -21,6 +21,7 @@ import '../../../widgets/flash_glass_app_bar.dart';
 import '../../../widgets/flow_page_layout.dart';
 import '../../../widgets/tattoo_background_wrapper.dart';
 import 'age_denied_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Shared 18+ age verification step presented to authenticated users (both
 /// Clients and Artists, as well as existing accounts missing a saved DOB)
@@ -598,7 +599,7 @@ class _AgeVerificationScreenState extends State<AgeVerificationScreen> {
                           const Padding(
                             padding: EdgeInsets.only(top: 1),
                             child: Icon(
-                              Icons.error_outline_rounded,
+                              AppIcons.error,
                               size: 16,
                               color: AppTheme.inputError,
                             ),

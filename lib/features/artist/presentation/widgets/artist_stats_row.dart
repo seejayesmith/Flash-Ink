@@ -4,6 +4,7 @@ import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../theme/app_typography.dart';
 import '../../domain/models/artist_profile.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Renders the key metrics row for an artist profile:
 /// Distance, Available Pieces, and Minimum Deposit.
@@ -38,7 +39,7 @@ class ArtistStatsRow extends StatelessWidget {
             children: [
               _buildStatItem(
                 context,
-                icon: Icons.location_on_outlined,
+                icon: AppIcons.location,
                 iconColor: AppTheme.navInactive,
                 value: artist.statsDistanceLabel,
                 label: artist.statsDistanceCaption,

@@ -6,6 +6,7 @@ import '../../models/nav_destination_item.dart';
 import '../../services/booking_sync_service.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_theme.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// A unified, reusable floating liquid glassmorphic bottom navigation bar.
 ///
@@ -287,8 +288,7 @@ class _FlashNavDestinationButton extends StatelessWidget {
     final isMessages = item.route == '/client/messages' ||
         item.route == '/artist/messages' ||
         item.label.toLowerCase() == 'messages' ||
-        item.icon == Icons.chat_bubble_outline_rounded ||
-        item.icon == Icons.chat_bubble_outline;
+        item.icon == AppIcons.chat;
 
     final isArtistRoute = item.route == '/artist/messages';
     final effectiveUid = (currentUid != null && currentUid!.trim().isNotEmpty)

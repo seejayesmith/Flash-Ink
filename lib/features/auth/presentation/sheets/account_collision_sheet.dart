@@ -11,6 +11,7 @@ import '../../../../theme/app_typography.dart';
 import '../../../../widgets/adaptive_glass_container.dart';
 import '../../../../widgets/flash_snack_bar.dart';
 import '../controllers/auth_troubleshooting_controller.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Modal bottom sheet presented when an authentication provider collision is
 /// detected (Firebase `account-exists-with-different-credential`).
@@ -70,10 +71,10 @@ class AccountCollisionSheet extends ConsumerWidget {
 
   IconData _providerIcon(String provider) {
     final lower = provider.toLowerCase();
-    if (lower.contains('google')) return Icons.g_mobiledata_rounded;
-    if (lower.contains('apple')) return Icons.apple;
-    if (lower.contains('phone')) return Icons.phone_iphone_rounded;
-    return Icons.mail_outline_rounded;
+    if (lower.contains('google')) return AppIcons.google;
+    if (lower.contains('apple')) return AppIcons.apple;
+    if (lower.contains('phone')) return AppIcons.phoneMobile;
+    return AppIcons.email;
   }
 
   @override
@@ -138,7 +139,7 @@ class AccountCollisionSheet extends ConsumerWidget {
                         ),
                       ),
                       child: const Icon(
-                        Icons.link_rounded,
+                        AppIcons.link,
                         color: AppTheme.gold,
                         size: 24,
                       ),
@@ -238,7 +239,7 @@ class AccountCollisionSheet extends ConsumerWidget {
                         children: [
                           _buildProviderPill(formattedExisting),
                           Icon(
-                            Icons.sync_alt_rounded,
+                            AppIcons.syncAlt,
                             color: AppTheme.gold,
                             size: 20,
                           ),
@@ -265,7 +266,7 @@ class AccountCollisionSheet extends ConsumerWidget {
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.error_outline,
+                          AppIcons.error,
                           color: Color(0xFFEF4444),
                           size: 18,
                         ),

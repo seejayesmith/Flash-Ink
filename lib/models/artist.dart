@@ -224,6 +224,21 @@ class Artist {
   /// Array of 4 preview image URLs for the 2x2 artist showcase card.
   List<String> get previewImages => images;
 
+  /// Canonical `@`-prefixed handle for display across Explore, Feed, and Profile UIs.
+  ///
+  /// Prefers [username], falls back to [instagramHandle], and finally [name],
+  /// stripping any duplicate leading `@` characters so it always renders as `@handle`.
+  String get displayHandle {
+    final raw = username.trim().isNotEmpty
+        ? username.trim()
+        : (instagramHandle.trim().isNotEmpty
+            ? instagramHandle.trim()
+            : name.trim());
+    if (raw.isEmpty) return '';
+    final cleaned = raw.replaceFirst(RegExp(r'^@+'), '');
+    return cleaned.isEmpty ? '' : '@$cleaned';
+  }
+
   const Artist({
     required this.id,
     required this.name,

@@ -15,6 +15,7 @@ import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/flash_switch.dart';
 import '../../widgets/tattoo_background_wrapper.dart';
 import 'artist_set_price_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class ArtistPoliciesScreen extends StatefulWidget {
   final String artistName;
@@ -95,19 +96,19 @@ class _ArtistPoliciesScreenState extends State<ArtistPoliciesScreen> {
   IconData _getPolicyIcon(String iconKey) {
     switch (iconKey.toLowerCase()) {
       case 'deposit':
-        return Icons.payments_outlined;
+        return AppIcons.payments;
       case 'cancellation':
-        return Icons.event_busy_outlined;
+        return AppIcons.eventBusy;
       case 'refund':
-        return Icons.currency_exchange_outlined;
+        return AppIcons.currencyExchange;
       case 'health':
-        return Icons.health_and_safety_outlined;
+        return AppIcons.healthSafety;
       case 'etiquette':
-        return Icons.groups_outlined;
+        return AppIcons.groups;
       case 'touchup':
-        return Icons.healing_outlined;
+        return AppIcons.healing;
       default:
-        return Icons.policy_outlined;
+        return AppIcons.policy;
     }
   }
 
@@ -233,7 +234,7 @@ class _ArtistPoliciesScreenState extends State<ArtistPoliciesScreen> {
                         children: [
                           IconButton(
                             key: const Key('modal_header_delete_policy_button'),
-                            icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444), size: 20),
+                            icon: const Icon(AppIcons.delete, color: Color(0xFFEF4444), size: 20),
                             tooltip: 'Delete Policy',
                             onPressed: () {
                               Navigator.pop(sheetContext);
@@ -242,7 +243,7 @@ class _ArtistPoliciesScreenState extends State<ArtistPoliciesScreen> {
                           ),
                           IconButton(
                             tooltip: 'Close',
-                            icon: const Icon(Icons.close, color: Color(0xFF919696)),
+                            icon: const Icon(AppIcons.close, color: Color(0xFF919696)),
                             onPressed: () => Navigator.pop(sheetContext),
                           ),
                         ],
@@ -308,7 +309,7 @@ class _ArtistPoliciesScreenState extends State<ArtistPoliciesScreen> {
                     Navigator.pop(sheetContext);
                     _confirmDeletePolicy(index);
                   },
-                  icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFEF4444)),
+                  icon: const Icon(AppIcons.delete, size: 16, color: Color(0xFFEF4444)),
                   label: Text(
                     'Delete Policy',
                     style: GoogleFonts.plusJakartaSans(
@@ -334,13 +335,13 @@ class _ArtistPoliciesScreenState extends State<ArtistPoliciesScreen> {
     String selectedIcon = 'general';
 
     final icons = [
-      {'key': 'deposit', 'label': 'Deposit', 'icon': Icons.payments_outlined},
-      {'key': 'cancellation', 'label': 'Cancellation', 'icon': Icons.event_busy_outlined},
-      {'key': 'refund', 'label': 'Refunds', 'icon': Icons.currency_exchange_outlined},
-      {'key': 'health', 'label': 'Health', 'icon': Icons.health_and_safety_outlined},
-      {'key': 'etiquette', 'label': 'Etiquette', 'icon': Icons.groups_outlined},
-      {'key': 'touchup', 'label': 'Touch-up', 'icon': Icons.healing_outlined},
-      {'key': 'general', 'label': 'General', 'icon': Icons.policy_outlined},
+      {'key': 'deposit', 'label': 'Deposit', 'icon': AppIcons.payments},
+      {'key': 'cancellation', 'label': 'Cancellation', 'icon': AppIcons.eventBusy},
+      {'key': 'refund', 'label': 'Refunds', 'icon': AppIcons.currencyExchange},
+      {'key': 'health', 'label': 'Health', 'icon': AppIcons.healthSafety},
+      {'key': 'etiquette', 'label': 'Etiquette', 'icon': AppIcons.groups},
+      {'key': 'touchup', 'label': 'Touch-up', 'icon': AppIcons.healing},
+      {'key': 'general', 'label': 'General', 'icon': AppIcons.policy},
     ];
 
     showModalBottomSheet(
@@ -390,7 +391,7 @@ class _ArtistPoliciesScreenState extends State<ArtistPoliciesScreen> {
                             ),
                             IconButton(
                               tooltip: 'Close',
-                              icon: const Icon(Icons.close, color: Color(0xFF919696)),
+                              icon: const Icon(AppIcons.close, color: Color(0xFF919696)),
                               onPressed: () => Navigator.pop(sheetContext),
                             ),
                           ],
@@ -623,7 +624,7 @@ class _ArtistPoliciesScreenState extends State<ArtistPoliciesScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline, color: Color(0xFFEF4444), size: 18),
+                    const Icon(AppIcons.error, color: Color(0xFFEF4444), size: 18),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -652,7 +653,7 @@ class _ArtistPoliciesScreenState extends State<ArtistPoliciesScreen> {
                 alignment: Alignment.center,
                 child: Column(
                   children: [
-                    const Icon(Icons.policy_outlined, size: 36, color: Color(0xFF6B7280)),
+                    const Icon(AppIcons.policy, size: 36, color: Color(0xFF6B7280)),
                     const SizedBox(height: 10),
                     Text(
                       'No policies added yet',
@@ -778,7 +779,7 @@ class _ArtistPoliciesScreenState extends State<ArtistPoliciesScreen> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         const Icon(
-                                          Icons.delete_outline,
+                                          AppIcons.delete,
                                           size: 13,
                                           color: Color(0xFFEF4444),
                                         ),
@@ -819,7 +820,7 @@ class _ArtistPoliciesScreenState extends State<ArtistPoliciesScreen> {
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          const Icon(Icons.edit_outlined, size: 13, color: AppTheme.gold),
+                                          const Icon(AppIcons.edit, size: 13, color: AppTheme.gold),
                                           const SizedBox(width: 4),
                                           Text(
                                             'Edit text',
@@ -858,7 +859,7 @@ class _ArtistPoliciesScreenState extends State<ArtistPoliciesScreen> {
                   borderRadius: BorderRadius.circular(AppRadius.radiusMd),
                 ),
               ),
-              icon: const Icon(Icons.add_circle_outline, color: AppTheme.gold, size: 18),
+              icon: const Icon(AppIcons.addCircle, color: AppTheme.gold, size: 18),
               label: Text(
                 'Add Policy',
                 style: GoogleFonts.plusJakartaSans(

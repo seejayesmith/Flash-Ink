@@ -14,6 +14,7 @@ import '../../../../widgets/flash_glass_app_bar.dart';
 import '../../../../widgets/flash_snack_bar.dart';
 import '../controllers/auth_troubleshooting_controller.dart';
 import 'support_escalation_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Standalone hub presenting triage options for users encountering sign-in,
 /// phone number loss, OTP delivery, or authentication method issues.
@@ -145,7 +146,7 @@ class _AccountRecoveryHubScreenState
                               prefixIcon: const Padding(
                                 padding: EdgeInsets.only(right: 12),
                                 child: Icon(
-                                  Icons.phone_android,
+                                  AppIcons.phoneMobile,
                                   size: 18,
                                 ),
                               ),
@@ -201,7 +202,7 @@ class _AccountRecoveryHubScreenState
                               prefixIcon: const Padding(
                                 padding: EdgeInsets.only(right: 12),
                                 child: Icon(
-                                  Icons.lock_clock_outlined,
+                                  AppIcons.lockClock,
                                   size: 18,
                                 ),
                               ),
@@ -246,7 +247,7 @@ class _AccountRecoveryHubScreenState
                               prefixIcon: const Padding(
                                 padding: EdgeInsets.only(right: 12),
                                 child: Icon(
-                                  Icons.alternate_email,
+                                  AppIcons.alternateEmail,
                                   size: 18,
                                 ),
                               ),
@@ -353,7 +354,7 @@ class _AccountRecoveryHubScreenState
                         prefixIcon: const Padding(
                           padding: EdgeInsets.only(right: 12),
                           child: Icon(
-                            Icons.search,
+                            AppIcons.search,
                             size: 18,
                           ),
                         ),
@@ -436,7 +437,7 @@ class _AccountRecoveryHubScreenState
                           ),
                         ),
                         child: const Icon(
-                          Icons.network_check_rounded,
+                          AppIcons.networkCheck,
                           color: AppTheme.gold,
                           size: 22,
                         ),
@@ -515,7 +516,7 @@ class _AccountRecoveryHubScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(
-            Icons.check_circle_outline_rounded,
+            AppIcons.checkCircle,
             color: AppTheme.gold,
             size: 20,
           ),
@@ -587,7 +588,7 @@ class _AccountRecoveryHubScreenState
               // Option 1: Changed phone number
               _buildRecoveryMenuCard(
                 key: const Key('hub_changed_phone_option'),
-                icon: Icons.phonelink_setup_rounded,
+                icon: AppIcons.phoneSetup,
                 title: 'Changed phone number',
                 subtitle:
                     'Verify your identity via secondary email and update your primary mobile number.',
@@ -598,7 +599,7 @@ class _AccountRecoveryHubScreenState
               // Option 2: Forgot login method
               _buildRecoveryMenuCard(
                 key: const Key('hub_forgot_method_option'),
-                icon: Icons.person_search_rounded,
+                icon: AppIcons.personSearch,
                 title: 'Forgot login method',
                 subtitle:
                     'Check which email, phone, Google, or Apple ID is linked to your account.',
@@ -609,7 +610,7 @@ class _AccountRecoveryHubScreenState
               // Option 3: Code never arrived
               _buildRecoveryMenuCard(
                 key: const Key('hub_code_never_arrived_option'),
-                icon: Icons.sms_failed_outlined,
+                icon: AppIcons.smsFailed,
                 title: 'Code never arrived',
                 subtitle:
                     'Carrier short-code diagnostic tool and troubleshooting checklist.',
@@ -620,7 +621,7 @@ class _AccountRecoveryHubScreenState
               // Option 4: Contact support
               _buildRecoveryMenuCard(
                 key: const Key('hub_contact_support_option'),
-                icon: Icons.support_agent_rounded,
+                icon: AppIcons.supportAgent,
                 title: 'Contact Support',
                 subtitle:
                     'Submit an escalation ticket to Flash.Ink Concierge for manual account verification.',
@@ -712,7 +713,7 @@ class _AccountRecoveryHubScreenState
                     ),
                   ),
                   const Icon(
-                    Icons.arrow_forward_ios_rounded,
+                    AppIcons.chevronRight,
                     color: AppTheme.navInactive,
                     size: 16,
                   ),

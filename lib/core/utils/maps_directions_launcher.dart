@@ -9,23 +9,24 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/adaptive_glass_container.dart';
 import '../../widgets/flash_snack_bar.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Supported external navigation apps for opening studio directions.
 enum MapsApp {
   appleMaps(
     label: 'Apple Maps',
     subtitle: 'Open route in Apple Maps',
-    icon: Icons.explore_rounded,
+    icon: AppIcons.exploreFilled,
   ),
   googleMaps(
     label: 'Google Maps',
     subtitle: 'Open route in Google Maps',
-    icon: Icons.location_on_rounded,
+    icon: AppIcons.locationFilled,
   ),
   waze(
     label: 'Waze',
     subtitle: 'Open live navigation in Waze',
-    icon: Icons.navigation_rounded,
+    icon: AppIcons.navigation,
   );
 
   final String label;
@@ -459,7 +460,7 @@ class MapsDirectionsLauncher {
               ],
               _MapsPickerOptionTile(
                 key: const Key('maps_option_copy_address'),
-                icon: Icons.copy_rounded,
+                icon: AppIcons.copy,
                 title: 'Copy Address',
                 subtitle: copyableDestination,
                 accentColor: AppTheme.navInactive,
@@ -552,7 +553,7 @@ class _MapsPickerOptionTile extends StatelessWidget {
                 ),
               ),
               const Icon(
-                Icons.chevron_right_rounded,
+                AppIcons.chevronRight,
                 color: AppTheme.navInactive,
                 size: 20,
               ),

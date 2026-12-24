@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 import 'skip_pill_button.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// A reusable, edge-to-edge liquid glassmorphic app bar.
 ///
@@ -84,7 +85,7 @@ class FlashGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
             ? IconButton(
                 tooltip: 'Back',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const Icon(Icons.arrow_back, color: Color(0xFFF9FAFA)),
+                icon: const Icon(AppIcons.arrowBack, color: Color(0xFFF9FAFA)),
                 onPressed: onBackPressed ?? () => Navigator.maybePop(context),
               )
             : null);

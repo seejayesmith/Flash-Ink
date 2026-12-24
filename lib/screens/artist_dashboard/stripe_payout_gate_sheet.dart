@@ -7,6 +7,7 @@ import '../../theme/app_radius.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/adaptive_glass_container.dart';
 import '../../widgets/flash_snack_bar.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Bottom sheet displayed whenever an artist attempts to open their books or
 /// launch a Book Drop before completing Stripe Connect payout verification.
@@ -193,7 +194,7 @@ class _StripePayoutGateSheetState extends State<StripePayoutGateSheet>
                       border: Border.all(color: AppTheme.gold.withAlpha(120)),
                     ),
                     child: const Icon(
-                      Icons.lock_clock_outlined,
+                      AppIcons.lockClock,
                       color: AppTheme.gold,
                       size: 22,
                     ),
@@ -227,7 +228,7 @@ class _StripePayoutGateSheetState extends State<StripePayoutGateSheet>
                 text: _hasLaunchedOnce
                     ? 'Continue Stripe Setup'
                     : 'Connect Stripe Account',
-                icon: Icons.open_in_new_rounded,
+                icon: AppIcons.openInNew,
                 isLoading: _isLoading,
                 onPressed: _isLoading ? null : _launchConnect,
                 backgroundColor: AppTheme.gold,

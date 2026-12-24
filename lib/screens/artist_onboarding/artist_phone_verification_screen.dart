@@ -13,6 +13,7 @@ import '../../widgets/tattoo_background_wrapper.dart';
 import '../../features/onboarding/shared/onboarding_step_scaffold.dart';
 import '../backup_email_verification_screen.dart';
 import 'artist_profile_photo_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class ArtistPhoneVerificationScreen extends StatefulWidget {
   final String phoneNumber;
@@ -367,7 +368,7 @@ class _ArtistPhoneVerificationScreenState extends State<ArtistPhoneVerificationS
                   ),
                   child: const Center(
                     child: Icon(
-                      Icons.chat_bubble,
+                      AppIcons.chatFilled,
                       color: Color(0xFFEEC200),
                       size: 30,
                     ),

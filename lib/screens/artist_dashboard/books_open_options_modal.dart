@@ -5,6 +5,7 @@ import '../../theme/app_buttons.dart';
 import '../../theme/app_radius.dart';
 import '../../widgets/adaptive_glass_container.dart';
 import '../../widgets/flash_switch.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Modal dialog presented when an artist opens their books, offering the choice
 /// between an exclusive Early Access VIP window for waitlist members or immediate public opening.
@@ -92,7 +93,7 @@ class _BooksOpenOptionsModalState extends State<BooksOpenOptionsModal> {
                   ),
                 ),
                 child: const Icon(
-                  Icons.auto_stories_rounded,
+                  AppIcons.bookFilled,
                   color: Color(0xFFEEC200),
                   size: 22,
                 ),
@@ -132,7 +133,7 @@ class _BooksOpenOptionsModalState extends State<BooksOpenOptionsModal> {
             title: 'Send Early Access to Waitlist',
             badgeText: 'RECOMMENDED • VIP FIRST',
             badgeColor: const Color(0xFFEEC200),
-            icon: Icons.star_rounded,
+            icon: AppIcons.starFilled,
             description:
                 'Give your friends, family, and VIP waitlist ($_waitingCount waiting) exclusive first dibs before anyone else can see or book slots.',
             extraContent: Column(
@@ -185,7 +186,7 @@ class _BooksOpenOptionsModalState extends State<BooksOpenOptionsModal> {
             title: 'Open to Public Immediately',
             badgeText: 'PUBLIC RELEASE',
             badgeColor: const Color(0xFF38BDF8),
-            icon: Icons.public_rounded,
+            icon: AppIcons.publicGlobe,
             description:
                 'Make books visible to everyone on Flash immediately. All clients can claim flash or submit requests.',
             extraContent: Padding(

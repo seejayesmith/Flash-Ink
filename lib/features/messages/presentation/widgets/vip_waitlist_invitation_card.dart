@@ -10,6 +10,7 @@ import '../../../../theme/app_radius.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../widgets/flash_image.dart';
 import '../../../../widgets/guest_auth_prompt_bottom_sheet.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Exclusive VIP Early Access Invitation card displayed in the client's inbox/messages.
 class VipWaitlistInvitationCard extends StatelessWidget {
@@ -67,7 +68,7 @@ class VipWaitlistInvitationCard extends StatelessWidget {
                   color: const Color(0xFFEEC200).withAlpha(35),
                   borderRadius: BorderRadius.circular(AppRadius.radiusSm),
                 ),
-                child: const Icon(Icons.stars_rounded, color: Color(0xFFEEC200), size: 18),
+                child: const Icon(AppIcons.stars, color: Color(0xFFEEC200), size: 18),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -168,7 +169,7 @@ class VipWaitlistInvitationCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.bookmark_outline_rounded, color: Color(0xFFEEC200), size: 14),
+                    const Icon(AppIcons.bookmark, color: Color(0xFFEEC200), size: 14),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(

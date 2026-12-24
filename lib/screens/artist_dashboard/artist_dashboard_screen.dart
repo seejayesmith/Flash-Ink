@@ -25,6 +25,7 @@ import '../../services/notification_service.dart';
 import '../../widgets/artist_top_bar.dart';
 import '../../widgets/flash_image.dart';
 import '../../widgets/flash_snack_bar.dart';
+import '../../widgets/notifications_sheet.dart';
 import '../../widgets/user_avatar.dart';
 import 'appointment_detail_screen.dart';
 import 'artist_account_screen.dart';
@@ -36,6 +37,7 @@ import 'booking_request_detail_screen.dart';
 import 'books_status_card.dart';
 import 'create_book_drop_screen.dart';
 import 'pending_custom_requests_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// The central Artist Dashboard screen shown after completing account onboarding
 /// or when returning to the app as an authenticated artist.
@@ -111,18 +113,23 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
     }
   }
 
+  FirebaseFirestore? _resolveInjectedFirestore() {
+    try {
+      return ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(firebaseFirestoreProvider);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _openArtistProfileFromNotification(
     String artistId, {
     required bool isVipEarlyAccess,
   }) async {
     try {
-      FirebaseFirestore? injectedDb;
-      try {
-        injectedDb = ProviderScope.containerOf(
-          context,
-          listen: false,
-        ).read(firebaseFirestoreProvider);
-      } catch (_) {}
+      final injectedDb = _resolveInjectedFirestore();
       final artist =
           await ArtistRepository(firestore: injectedDb).getArtist(artistId);
       if (!mounted || artist == null) return;
@@ -151,6 +158,14 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
 
       final uid = widget.artist?.id ?? authUid;
       if (uid != null && uid.isNotEmpty) {
+        final injectedDb = _resolveInjectedFirestore();
+        unawaited(
+          NotificationService.bindNotificationsForUser(
+            uid,
+            firestore: injectedDb,
+            useMock: MockDataConfig.isEnabled,
+          ),
+        );
         BookingSyncService.ensureUserChatsListener(uid);
         BookingSyncService.hydrateArtistDataFromCloud(uid);
         _startCustomRequestsListener(uid);
@@ -323,8 +338,13 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
   }
 
   void _dismissKeyboard() {
+    final isKeyboardVisible =
+        mounted && MediaQuery.viewInsetsOf(context).bottom > 0;
+    final hadFocus = FocusManager.instance.primaryFocus != null;
     FocusManager.instance.primaryFocus?.unfocus();
-    SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    if (hadFocus || isKeyboardVisible) {
+      SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    }
   }
 
   Future<void> _navigateToAccountScreen() async {
@@ -491,19 +511,28 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
   }
 
   /// Top action bar with brand "F" mark on the left, Messages icon button,
-  /// and artist avatar on the right.
+  /// notification bell button, and artist avatar on the right.
   Widget _buildTopActionBar({
     Key logoKey = const Key('tattoo_machine_logo'),
     Key avatarKey = const Key('artist_avatar_button'),
     Key messagesKey = const Key('top_action_messages_button'),
+    Key notificationsKey = const Key('dashboard_notifications_button'),
     VoidCallback? onLogoTap,
   }) {
     return ArtistTopBar(
       logoKey: logoKey,
       avatarKey: avatarKey,
       messagesKey: messagesKey,
+      notificationsKey: notificationsKey,
       onLogoTap: onLogoTap,
       onMessagesTap: _navigateToMessagesScreen,
+      onNotificationsTap: () {
+        _dismissKeyboard();
+        NotificationsSheet.show(
+          context,
+          firestore: _resolveInjectedFirestore(),
+        );
+      },
       onAvatarTap: _navigateToAccountScreen,
       avatarChild: _buildAvatarWidget(radius: 18),
       artistId: _resolvedArtist?.id ?? _authService.currentUser?.uid,
@@ -666,7 +695,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
         child: Padding(
           padding: EdgeInsets.all(20),
           child: Icon(
-            Icons.draw_outlined,
+            AppIcons.draw,
             color: Color(0xFF3E4444),
             size: 36,
           ),
@@ -704,7 +733,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(
-                    Icons.event_available_rounded,
+                    AppIcons.eventAvailableFilled,
                     color: Color(0xFFEEC200),
                     size: 20,
                   ),
@@ -757,7 +786,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  icon: const Icon(Icons.menu_book_rounded, size: 15),
+                  icon: const Icon(AppIcons.book, size: 15),
                   label: Text(
                     'Manage Books',
                     style: GoogleFonts.plusJakartaSans(
@@ -875,7 +904,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                     Row(
                       children: [
                         const Icon(
-                          Icons.access_time,
+                          AppIcons.clock,
                           color: Colors.white,
                           size: 14,
                         ),
@@ -1150,7 +1179,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                         ),
                         alignment: Alignment.center,
                         child: Icon(
-                          isExpanded ? Icons.unfold_less : Icons.unfold_more,
+                          isExpanded ? AppIcons.unfoldLess : AppIcons.unfoldMore,
                           color: isExpanded
                               ? const Color(0xFFEEC200)
                               : const Color(0xFF8C9191),
@@ -1201,7 +1230,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                         urlOrPath: item.artworkImageUrl,
                         fit: BoxFit.cover,
                         errorWidget: const Icon(
-                          Icons.brush,
+                          AppIcons.brushFilled,
                           color: Color(0xFF8C9191),
                           size: 22,
                         ),
@@ -1242,7 +1271,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                             child: Row(
                               children: [
                                 const Icon(
-                                  Icons.location_on_outlined,
+                                  AppIcons.location,
                                   size: 13,
                                   color: Color(0xFFEEC200),
                                 ),
@@ -1325,7 +1354,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                     const Padding(
                       padding: EdgeInsets.only(top: 2),
                       child: Icon(
-                        Icons.notes_rounded,
+                        AppIcons.notes,
                         size: 13,
                         color: Color(0xFF8C9191),
                       ),
@@ -1388,7 +1417,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                             ),
                           ),
                           const SizedBox(width: 4),
-                          const Icon(Icons.arrow_forward, size: 14),
+                          const Icon(AppIcons.arrowForward, size: 14),
                         ],
                       ),
                     ),
@@ -1415,7 +1444,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
                     icon: const Icon(
-                      Icons.chat_bubble_outline,
+                      AppIcons.chat,
                       size: 13,
                       color: Color(0xFFEEC200),
                     ),
@@ -1623,7 +1652,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                             urlOrPath: request.sketchImageUrl,
                             fit: BoxFit.cover,
                             errorWidget: const Icon(
-                              Icons.brush,
+                              AppIcons.brushFilled,
                               color: Color(0xFF8C9191),
                               size: 24,
                             ),
@@ -1720,6 +1749,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                   _buildTopActionBar(
                     logoKey: const Key('messages_tattoo_machine_logo'),
                     avatarKey: const Key('messages_artist_avatar_button'),
+                    notificationsKey: const Key('messages_notifications_button'),
                     onLogoTap: onLogoTap,
                   ),
                   const SizedBox(height: 20),
@@ -1776,7 +1806,7 @@ class _ArtistDashboardScreenState extends State<ArtistDashboardScreen> {
                     child: Column(
                       children: [
                         const Icon(
-                          Icons.chat_bubble_outline_rounded,
+                          AppIcons.chat,
                           color: Color(0xFF8C9191),
                           size: 32,
                         ),

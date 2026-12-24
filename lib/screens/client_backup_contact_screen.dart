@@ -14,6 +14,7 @@ import '../widgets/phone_number_input_formatter.dart';
 import '../widgets/pinned_bottom_action_scaffold.dart';
 import 'aesthetics_selection_screen.dart';
 import 'backup_email_verification_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Determines which backup contact method a client is prompted to add
 /// during onboarding based on their primary sign-in provider.
@@ -415,8 +416,8 @@ class _ClientBackupContactScreenState extends State<ClientBackupContactScreen> {
   Widget build(BuildContext context) {
     final isEmailMode = widget.mode == ClientBackupContactMode.email;
     final IconData headerIcon = isEmailMode
-        ? Icons.mark_email_read_outlined
-        : (_awaitingOtp ? Icons.sms_outlined : Icons.phone_android_outlined);
+        ? AppIcons.emailRead
+        : (_awaitingOtp ? AppIcons.sms : AppIcons.phoneMobile);
     final String titleText = isEmailMode
         ? 'Add a backup email'
         : (_awaitingOtp ? 'Enter verification code' : 'Add a backup phone');
@@ -503,7 +504,7 @@ class _ClientBackupContactScreenState extends State<ClientBackupContactScreen> {
                     fieldKey: const Key('client_backup_email_input'),
                     label: 'Backup Email (Optional)',
                     hint: 'you@example.com',
-                    icon: Icons.email_outlined,
+                    icon: AppIcons.email,
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     autocorrect: false,
@@ -514,7 +515,7 @@ class _ClientBackupContactScreenState extends State<ClientBackupContactScreen> {
                     fieldKey: const Key('client_backup_phone_input'),
                     label: 'Backup Phone Number (Optional)',
                     hint: '(555) 123-4567',
-                    icon: Icons.phone_outlined,
+                    icon: AppIcons.phone,
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
                     inputFormatters: const [PhoneNumberInputFormatter()],
@@ -525,7 +526,7 @@ class _ClientBackupContactScreenState extends State<ClientBackupContactScreen> {
                     fieldKey: const Key('client_backup_otp_input'),
                     label: '6-Digit SMS Code',
                     hint: '123456',
-                    icon: Icons.pin_outlined,
+                    icon: AppIcons.pin,
                     controller: _otpController,
                     keyboardType: TextInputType.number,
                     inputFormatters: [

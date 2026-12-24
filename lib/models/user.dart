@@ -4,6 +4,8 @@ import '../core/utils/distance_calculator.dart';
 class UserProfile {
   final String uid;
   final String email;
+  final String? firstName;
+  final String? lastName;
   final String? displayName;
   final String? username;
   final String? photoUrl;
@@ -35,6 +37,8 @@ class UserProfile {
   const UserProfile({
     required this.uid,
     required this.email,
+    this.firstName,
+    this.lastName,
     this.displayName,
     this.username,
     this.photoUrl,
@@ -63,6 +67,17 @@ class UserProfile {
     this.ageVerified = false,
     this.ageBlocked = false,
   });
+
+  /// Combined full name from [firstName] and [lastName], falling back to [displayName].
+  String? get fullName {
+    final parts = [
+      firstName?.trim() ?? '',
+      lastName?.trim() ?? '',
+    ].where((part) => part.isNotEmpty).toList();
+    if (parts.isNotEmpty) return parts.join(' ');
+    final fallback = displayName?.trim();
+    return (fallback != null && fallback.isNotEmpty) ? fallback : null;
+  }
 
   /// Saved geographic coordinates for this user, if valid.
   GeoPointCoords? get savedCoordinates {
@@ -102,6 +117,8 @@ class UserProfile {
     return UserProfile(
       uid: json['uid']?.toString() ?? docId ?? '',
       email: json['email']?.toString() ?? '',
+      firstName: json['firstName']?.toString(),
+      lastName: json['lastName']?.toString(),
       displayName: json['displayName']?.toString() ?? json['name']?.toString(),
       username: json['username']?.toString(),
       photoUrl: photo is String && photo.isNotEmpty ? photo : null,
@@ -143,6 +160,8 @@ class UserProfile {
     return {
       'uid': uid,
       'email': email,
+      if (firstName != null) 'firstName': firstName,
+      if (lastName != null) 'lastName': lastName,
       if (displayName != null) 'displayName': displayName,
       if (username != null) 'username': username,
       if (photoUrl != null) 'photoUrl': photoUrl,
@@ -172,6 +191,8 @@ class UserProfile {
   UserProfile copyWith({
     String? uid,
     String? email,
+    String? firstName,
+    String? lastName,
     String? displayName,
     String? username,
     String? photoUrl,
@@ -203,6 +224,8 @@ class UserProfile {
     return UserProfile(
       uid: uid ?? this.uid,
       email: email ?? this.email,
+      firstName: firstName ?? this.firstName,
+      lastName: lastName ?? this.lastName,
       displayName: displayName ?? this.displayName,
       username: username ?? this.username,
       photoUrl: photoUrl ?? this.photoUrl,

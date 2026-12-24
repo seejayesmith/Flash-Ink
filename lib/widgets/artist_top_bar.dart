@@ -4,37 +4,47 @@ import '../services/booking_sync_service.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_theme.dart';
 import 'flash_mark_icon.dart';
+import 'notification_bell_button.dart';
+import 'notifications_sheet.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Standardized top action bar for Artist screens.
 ///
 /// Features:
 /// - Standardized left-side [FlashMarkIcon] (size 36, matching avatar height) or optional back button.
 /// - Dynamic messages button with a numeric unread count badge (hidden when 0).
+/// - Live notification bell button immediately to the left of the account avatar.
 /// - Profile avatar with gold border.
 class ArtistTopBar extends StatelessWidget {
   final Key? logoKey;
   final Key? messagesKey;
+  final Key? notificationsKey;
   final Key? avatarKey;
   final VoidCallback? onLogoTap;
   final VoidCallback onMessagesTap;
+  final VoidCallback? onNotificationsTap;
   final VoidCallback onAvatarTap;
   final Widget avatarChild;
   final Widget? leadingWidget;
   final String? artistId;
   final int? explicitUnreadCount;
+  final int? explicitNotificationUnreadCount;
 
   const ArtistTopBar({
     super.key,
     this.logoKey,
     this.messagesKey,
+    this.notificationsKey,
     this.avatarKey,
     this.onLogoTap,
     required this.onMessagesTap,
+    this.onNotificationsTap,
     required this.onAvatarTap,
     required this.avatarChild,
     this.leadingWidget,
     this.artistId,
     this.explicitUnreadCount,
+    this.explicitNotificationUnreadCount,
   });
 
   @override
@@ -113,7 +123,7 @@ class ArtistTopBar extends StatelessWidget {
                             clipBehavior: Clip.none,
                             children: [
                               const Icon(
-                                Icons.chat_bubble_outline_rounded,
+                                AppIcons.chat,
                                 color: Color(0xFFEEC200),
                                 size: 20,
                               ),
@@ -153,6 +163,16 @@ class ArtistTopBar extends StatelessWidget {
                       ),
                     ),
                   ),
+                ),
+                const SizedBox(width: 4),
+                NotificationBellButton(
+                  key: notificationsKey ??
+                      const Key('top_action_notifications_button'),
+                  circled: true,
+                  iconColor: const Color(0xFFEEC200),
+                  explicitUnreadCount: explicitNotificationUnreadCount,
+                  onTap: onNotificationsTap ??
+                      () => NotificationsSheet.show(context),
                 ),
                 const SizedBox(width: 4),
                 Semantics(

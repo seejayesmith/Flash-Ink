@@ -9,6 +9,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/flash_image.dart';
 import 'studio_profile_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Minimal, non-scrollable preview card for tattoo shops displayed as a bottom sheet.
 /// Shows essential information (stacked photo banner, open status, shop name, rating,
@@ -302,7 +303,7 @@ class _StudioPlaceDetailsSheetState extends State<StudioPlaceDetailsSheet> {
                                               shape: BoxShape.circle,
                                             ),
                                             child: const Icon(
-                                              Icons.close_rounded,
+                                              AppIcons.close,
                                               color: Colors.white,
                                               size: 16,
                                             ),
@@ -349,7 +350,7 @@ class _StudioPlaceDetailsSheetState extends State<StudioPlaceDetailsSheet> {
                             ),
                             const SizedBox(width: 8),
                             const Icon(
-                              Icons.chevron_right_rounded,
+                              AppIcons.chevronRight,
                               color: AppTheme.gold,
                               size: 24,
                             ),
@@ -363,7 +364,7 @@ class _StudioPlaceDetailsSheetState extends State<StudioPlaceDetailsSheet> {
                           Row(
                             children: [
                               const Icon(
-                                Icons.star_rounded,
+                                AppIcons.starFilled,
                                 color: AppTheme.gold,
                                 size: 16,
                               ),
@@ -401,7 +402,7 @@ class _StudioPlaceDetailsSheetState extends State<StudioPlaceDetailsSheet> {
                           Row(
                             children: [
                               const Icon(
-                                Icons.near_me_outlined,
+                                AppIcons.nearMe,
                                 color: AppTheme.gold,
                                 size: 14,
                               ),
@@ -427,7 +428,7 @@ class _StudioPlaceDetailsSheetState extends State<StudioPlaceDetailsSheet> {
                         Row(
                           children: [
                             const Icon(
-                              Icons.location_on_outlined,
+                              AppIcons.location,
                               color: AppTheme.navInactive,
                               size: 14,
                             ),
@@ -471,7 +472,7 @@ class _StudioPlaceDetailsSheetState extends State<StudioPlaceDetailsSheet> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   const Icon(
-                                    Icons.lock_outline_rounded,
+                                    AppIcons.lock,
                                     color: AppTheme.gold,
                                     size: 14,
                                   ),

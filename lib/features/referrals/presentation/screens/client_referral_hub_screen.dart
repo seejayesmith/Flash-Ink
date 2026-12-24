@@ -12,6 +12,7 @@ import '../../../../theme/app_theme.dart';
 import '../../../../widgets/flash_snack_bar.dart';
 import '../../domain/models/client_referral_summary.dart';
 import '../widgets/referral_share_sheet.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Client-facing hub displaying available fee-free booking credits, invite link
 /// sharing, and recent referral activity.
@@ -62,7 +63,7 @@ class _ClientReferralHubScreenState extends State<ClientReferralHubScreen> {
         leading: IconButton(
           key: const Key('referral_hub_back_button'),
           icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
+            AppIcons.chevronLeft,
             color: AppTheme.textPrimary,
             size: 20,
           ),
@@ -238,7 +239,7 @@ class _ClientReferralHubScreenState extends State<ClientReferralHubScreen> {
             onPressed: () =>
                 ReferralShareSheet.show(context, summary: summary),
             text: 'Share your invite link',
-            icon: Icons.ios_share_rounded,
+            icon: AppIcons.iosShare,
             backgroundColor: AppTheme.gold,
             foregroundColor: AppTheme.onyxBackground,
           ),

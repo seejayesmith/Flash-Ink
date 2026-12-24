@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 const Set<String> _hintStopWords = {
   'a',
@@ -302,8 +303,8 @@ class _AppUnderlinedTextFieldState extends State<AppUnderlinedTextField> {
             : null,
         icon: Icon(
           _obscureText
-              ? Icons.visibility_outlined
-              : Icons.visibility_off_outlined,
+              ? AppIcons.visibility
+              : AppIcons.visibilityOff,
           size: 20.0,
         ),
         padding: EdgeInsets.zero,

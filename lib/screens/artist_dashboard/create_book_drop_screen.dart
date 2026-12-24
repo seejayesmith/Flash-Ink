@@ -12,6 +12,7 @@ import '../../theme/app_radius.dart';
 import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/flash_switch.dart';
 import 'stripe_payout_gate_sheet.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Dedicated full-screen wizard for creating, configuring, and scheduling a Book Drop.
 class CreateBookDropScreen extends StatefulWidget {
@@ -240,7 +241,7 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
         backgroundColor: const Color(0xFF121414),
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.close, color: Colors.white),
+          icon: const Icon(AppIcons.close, color: Colors.white),
           tooltip: 'Exit Draft',
           onPressed: _onExitPressed,
         ),
@@ -438,7 +439,7 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
             children: [
               IconButton(
                 tooltip: 'Previous month',
-                icon: const Icon(Icons.chevron_left, color: Colors.white),
+                icon: const Icon(AppIcons.chevronLeft, color: Colors.white),
                 onPressed: () {
                   setState(() {
                     _displayedMonth = DateTime(_displayedMonth.year, _displayedMonth.month - 1, 1);
@@ -461,7 +462,7 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
               ),
               IconButton(
                 tooltip: 'Next month',
-                icon: const Icon(Icons.chevron_right, color: Colors.white),
+                icon: const Icon(AppIcons.chevronRight, color: Colors.white),
                 onPressed: () {
                   setState(() {
                     _displayedMonth = DateTime(_displayedMonth.year, _displayedMonth.month + 1, 1);
@@ -831,7 +832,7 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
                           children: [
                             IconButton(
                               tooltip: 'Decrease max requests cap',
-                              icon: const Icon(Icons.remove_circle_outline, color: Color(0xFFEEC200)),
+                              icon: const Icon(AppIcons.removeCircle, color: Color(0xFFEEC200)),
                               onPressed: () {
                                 if (_requestCap > 5) setState(() => _requestCap -= 5);
                               },
@@ -842,7 +843,7 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
                             ),
                             IconButton(
                               tooltip: 'Increase max requests cap',
-                              icon: const Icon(Icons.add_circle_outline, color: Color(0xFFEEC200)),
+                              icon: const Icon(AppIcons.addCircle, color: Color(0xFFEEC200)),
                               onPressed: () {
                                 if (_requestCap < 100) setState(() => _requestCap += 5);
                               },
@@ -1070,7 +1071,7 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
                     constraints: const BoxConstraints(minHeight: 48),
                     child: Row(
                       children: [
-                        const Icon(Icons.star_rounded,
+                        const Icon(AppIcons.starFilled,
                             color: Color(0xFFEEC200), size: 20),
                         const SizedBox(width: 8),
                         Expanded(
@@ -1182,7 +1183,7 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.auto_stories_rounded, color: Color(0xFFEEC200), size: 22),
+                  const Icon(AppIcons.bookFilled, color: Color(0xFFEEC200), size: 22),
                   const SizedBox(width: 10),
                   Text(
                     '${_monthName(_displayedMonth.month)} Booking Drop',
@@ -1259,7 +1260,7 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
                   border: Border.all(color: const Color(0xFFEEC200), width: 2),
                 ),
                 child: const Icon(
-                  Icons.check_rounded,
+                  AppIcons.check,
                   color: Color(0xFFEEC200),
                   size: 48,
                 ),
@@ -1303,7 +1304,7 @@ class _CreateBookDropScreenState extends State<CreateBookDropScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.link, color: Color(0xFF38BDF8), size: 20),
+                    const Icon(AppIcons.link, color: Color(0xFF38BDF8), size: 20),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(

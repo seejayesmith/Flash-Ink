@@ -18,6 +18,7 @@ import 'artist_account_screen.dart';
 import 'calendar/artist_calendar_card.dart';
 import 'calendar/calendar_schedule_section.dart';
 import 'calendar/manage_time_off_sheet.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Interactive artist calendar screen matching the Flash.Ink dark aesthetic.
 ///
@@ -358,7 +359,7 @@ class _ArtistCalendarScreenState extends State<ArtistCalendarScreen> {
               key: const Key('calendar_back_button'),
               tooltip: 'Back',
               icon: const Icon(
-                Icons.arrow_back_ios_new,
+                AppIcons.chevronLeft,
                 color: Colors.white,
                 size: 22,
               ),
@@ -375,6 +376,7 @@ class _ArtistCalendarScreenState extends State<ArtistCalendarScreen> {
       onLogoTap: widget.onNavigateToDashboard ??
           (canGoBack ? () => Navigator.pop(context) : null),
       messagesKey: const Key('calendar_messages_button'),
+      notificationsKey: const Key('calendar_notifications_button'),
       avatarKey: const Key('calendar_artist_avatar_button'),
       onMessagesTap: () {
         FocusManager.instance.primaryFocus?.unfocus();
@@ -452,7 +454,7 @@ class _ArtistCalendarScreenState extends State<ArtistCalendarScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(
-                        Icons.date_range_rounded,
+                        AppIcons.dateRange,
                         size: 14,
                         color: AppTheme.gold,
                       ),

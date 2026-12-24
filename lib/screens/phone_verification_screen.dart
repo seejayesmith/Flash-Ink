@@ -21,6 +21,7 @@ import 'artist_onboarding/artist_info_screen.dart';
 import 'auth_routing.dart';
 import 'profile_setup_screen.dart';
 import 'role_selection_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class PhoneVerificationScreen extends StatefulWidget {
   final String phoneNumber;
@@ -432,7 +433,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.phonelink_lock,
+                  AppIcons.phoneLock,
                   color: Color(0xFFEEC200),
                   size: 38,
                 ),
@@ -500,7 +501,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                   child: Row(
                     children: [
                       const Icon(
-                        Icons.error_outline,
+                        AppIcons.error,
                         color: Color(0xFFEF4444),
                         size: 18,
                       ),

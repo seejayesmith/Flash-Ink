@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// A standardized button that collapses the software keyboard across modal
 /// bottom sheets, sheets, and dialogs.
@@ -43,7 +44,7 @@ class KeyboardCollapseButton extends StatelessWidget {
       padding: padding,
       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       icon: Icon(
-        Icons.keyboard_hide_rounded,
+        AppIcons.keyboardHide,
         color: color ?? const Color(0xFF8C9191),
         size: size,
       ),

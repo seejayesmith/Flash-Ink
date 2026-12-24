@@ -16,6 +16,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/flash_image.dart';
 import '../../widgets/flash_snack_bar.dart';
 import 'studio_place_details_sheet.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Default Google Maps & Places API key configured for Flash.Ink.
 const String kDefaultGoogleMapsApiKey =
@@ -687,7 +688,7 @@ class _StudioMapScreenContentState
                                 width: 48,
                                 height: 48,
                                 child: Icon(
-                                  Icons.arrow_back_rounded,
+                                  AppIcons.arrowBack,
                                   color: AppTheme.textPrimary,
                                   size: 20,
                                 ),
@@ -725,7 +726,7 @@ class _StudioMapScreenContentState
                             const Padding(
                               padding: EdgeInsets.only(left: 14, right: 10),
                               child: Icon(
-                                Icons.search_rounded,
+                                AppIcons.search,
                                 color: AppTheme.navInactive,
                                 size: 20,
                               ),
@@ -796,7 +797,7 @@ class _StudioMapScreenContentState
                                   minHeight: 48,
                                 ),
                                 icon: const Icon(
-                                  Icons.close_rounded,
+                                  AppIcons.close,
                                   color: AppTheme.navInactive,
                                   size: 18,
                                 ),
@@ -835,7 +836,7 @@ class _StudioMapScreenContentState
                               width: 48,
                               height: 48,
                               child: Icon(
-                                Icons.my_location_rounded,
+                                AppIcons.myLocation,
                                 color: AppTheme.gold,
                                 size: 20,
                               ),
@@ -958,7 +959,7 @@ class _StudioMapScreenContentState
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     const Icon(
-                                      Icons.refresh_rounded,
+                                      AppIcons.refresh,
                                       color: AppTheme.onyxBackground,
                                       size: 16,
                                     ),
@@ -1035,7 +1036,7 @@ class _StudioMapScreenContentState
                             minTileHeight: 48,
                             dense: true,
                             leading: const Icon(
-                              Icons.place_outlined,
+                              AppIcons.location,
                               color: AppTheme.gold,
                               size: 19,
                             ),
@@ -1206,7 +1207,7 @@ class _StudioMapPreviewCard extends StatelessWidget {
                     children: [
                       if (studio.rating != null) ...[
                         const Icon(
-                          Icons.star_rounded,
+                          AppIcons.starFilled,
                           color: AppTheme.gold,
                           size: 14,
                         ),

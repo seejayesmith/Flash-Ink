@@ -18,6 +18,7 @@ import 'adaptive_glass_container.dart';
 import 'app_underlined_field.dart';
 import 'fade_page_route.dart';
 import 'social_auth_buttons.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Contextual trigger type for guest auth gating prompts.
 enum AuthActionPromptType {
@@ -62,15 +63,15 @@ extension AuthActionPromptTypeExtension on AuthActionPromptType {
   IconData get icon {
     switch (this) {
       case AuthActionPromptType.favoriteArtist:
-        return Icons.favorite_rounded;
+        return AppIcons.favoriteFilled;
       case AuthActionPromptType.favoriteArtwork:
-        return Icons.favorite_rounded;
+        return AppIcons.favoriteFilled;
       case AuthActionPromptType.bookFlash:
-        return Icons.bolt_rounded;
+        return AppIcons.flashFilled;
       case AuthActionPromptType.customRequest:
-        return Icons.edit_note_rounded;
+        return AppIcons.editNote;
       case AuthActionPromptType.waitlist:
-        return Icons.stars_rounded;
+        return AppIcons.stars;
     }
   }
 }
@@ -456,7 +457,7 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.error_outline, color: Color(0xFFEF4444), size: 18),
+                        const Icon(AppIcons.error, color: Color(0xFFEF4444), size: 18),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -492,7 +493,7 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
                 // Expandable Email Auth Section
                 if (!_showEmailFields)
                   AppButtons.primaryCTA(
-                    icon: Icons.mail_outline_rounded,
+                    icon: AppIcons.email,
                     text: 'Continue with Email',
                     backgroundColor: const Color(0xFF262929),
                     foregroundColor: const Color(0xFFF9FAFA),
@@ -514,7 +515,7 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
                           hintText: 'you@example.com',
-                          prefixIcon: Icons.email_outlined,
+                          prefixIcon: AppIcons.email,
                           validator: (v) {
                             final trimmed = v?.trim() ?? '';
                             if (trimmed.isEmpty ||
@@ -553,7 +554,7 @@ class _GuestAuthPromptBottomSheetState extends State<GuestAuthPromptBottomSheet>
                         Row(
                           children: [
                             const Icon(
-                              Icons.mark_email_read_outlined,
+                              AppIcons.emailRead,
                               color: Color(0xFFEEC200),
                               size: 22,
                             ),

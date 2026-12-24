@@ -12,6 +12,7 @@ import '../../../theme/app_theme.dart';
 import '../../../widgets/adaptive_glass_container.dart';
 import '../../../widgets/flash_image.dart';
 import '../../../widgets/flash_switch.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Step 1 of the flash booking flow: artwork recap, calendar date picker,
 /// time slot chips, placement selector, and silent appointment toggle.
@@ -215,7 +216,7 @@ class BookingStepSchedule extends StatelessWidget {
                 tooltip: 'Previous month',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon:
-                    const Icon(Icons.chevron_left, color: AppTheme.textPrimary),
+                    const Icon(AppIcons.chevronLeft, color: AppTheme.textPrimary),
                 onPressed: onPrevMonth,
               ),
               Flexible(
@@ -232,7 +233,7 @@ class BookingStepSchedule extends StatelessWidget {
               IconButton(
                 tooltip: 'Next month',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const Icon(Icons.chevron_right,
+                icon: const Icon(AppIcons.chevronRight,
                     color: AppTheme.textPrimary),
                 onPressed: onNextMonth,
               ),
@@ -467,7 +468,7 @@ class BookingStepSchedule extends StatelessWidget {
             child: Row(
               children: [
                 const Icon(
-                  Icons.accessibility_new_rounded,
+                  AppIcons.bodyPlacement,
                   color: AppTheme.gold,
                   size: 22,
                 ),
@@ -484,7 +485,7 @@ class BookingStepSchedule extends StatelessWidget {
                   ),
                 ),
                 const Icon(
-                  Icons.keyboard_arrow_down_rounded,
+                  AppIcons.chevronDown,
                   color: AppTheme.gold,
                   size: 22,
                 ),
@@ -512,7 +513,7 @@ class BookingStepSchedule extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(Icons.volume_off_outlined,
+              const Icon(AppIcons.volumeOff,
                   color: AppTheme.gold, size: 24),
               const SizedBox(width: 12),
               Expanded(

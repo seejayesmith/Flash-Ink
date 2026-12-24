@@ -6,6 +6,7 @@ import '../../../../theme/app_theme.dart';
 import '../../../../theme/app_typography.dart';
 import '../../../../widgets/flash_status_badge.dart';
 import '../../domain/models/artist_profile.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Renders an individual flash artwork card with graceful caching,
 /// onyx placeholder shimmer, and structured placement/size/deposit metadata.
@@ -166,7 +167,7 @@ class FlashPieceCard extends StatelessWidget {
       ),
       child: const Center(
         child: Icon(
-          Icons.draw_outlined,
+          AppIcons.draw,
           color: AppTheme.navInactiveAlt,
           size: 26,
         ),

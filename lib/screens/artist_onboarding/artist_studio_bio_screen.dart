@@ -16,6 +16,7 @@ import '../../widgets/fade_page_route.dart';
 import '../../widgets/flash_switch.dart';
 import '../../widgets/tattoo_background_wrapper.dart';
 import 'artist_policies_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class ArtistStudioBioScreen extends StatefulWidget {
   final String artistName;
@@ -360,7 +361,7 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.info_outline, color: AppTheme.gold, size: 20),
+                    const Icon(AppIcons.info, color: AppTheme.gold, size: 20),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -545,7 +546,7 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           child: Row(
             children: [
-              const Icon(Icons.search, color: Color(0xFF919696), size: 20),
+              const Icon(AppIcons.search, color: Color(0xFF919696), size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: TextField(
@@ -634,7 +635,7 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
                     key: Key('prediction_item_$index'),
                     minTileHeight: 48,
                     leading: const Icon(
-                      Icons.location_on_outlined,
+                      AppIcons.location,
                       color: AppTheme.gold,
                       size: 20,
                     ),
@@ -675,7 +676,7 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
                 _predictions = [];
               });
             },
-            icon: const Icon(Icons.edit_location_alt_outlined, size: 16, color: AppTheme.gold),
+            icon: const Icon(AppIcons.editLocation, size: 16, color: AppTheme.gold),
             label: Text(
               "Can't find your studio? Enter manually",
               style: GoogleFonts.plusJakartaSans(
@@ -713,7 +714,7 @@ class _ArtistStudioBioScreenState extends State<ArtistStudioBioScreen> {
                   borderRadius: BorderRadius.circular(AppRadius.radiusSm),
                 ),
                 child: const Center(
-                  child: Icon(Icons.storefront, color: AppTheme.gold, size: 20),
+                  child: Icon(AppIcons.storefrontFilled, color: AppTheme.gold, size: 20),
                 ),
               ),
               const SizedBox(width: 12),

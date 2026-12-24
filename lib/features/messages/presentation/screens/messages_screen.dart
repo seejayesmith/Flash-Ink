@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/mock/mock_data_config.dart';
+import '../../../../core/utils/keyboard_focus_recovery.dart';
+import '../../../../providers/app_providers.dart';
 import '../../../../repositories/artist_dashboard_repository.dart';
 import '../../../../models/waitlist_entry.dart';
 import '../../../../services/booking_sync_service.dart';
@@ -12,9 +16,12 @@ import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../widgets/client_empty_state.dart';
 import '../../../../widgets/flash_tab_header.dart';
+import '../../../referrals/domain/models/client_referral_summary.dart';
+import '../../../referrals/presentation/widgets/messages_referral_promo_card.dart';
 import '../../domain/models/message_thread.dart';
 import '../widgets/message_thread_tile.dart';
 import '../widgets/vip_waitlist_invitation_card.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// MessagesScreen:
 /// Main inbox view displaying direct message threads with tattoo artists.
@@ -25,6 +32,7 @@ class MessagesScreen extends StatefulWidget {
   final bool isArtistView;
   final String? currentUidOverride;
   final FirebaseFirestore? firestore;
+  final ClientReferralSummary? referralSummaryOverride;
 
   const MessagesScreen({
     super.key,
@@ -34,6 +42,7 @@ class MessagesScreen extends StatefulWidget {
     this.isArtistView = false,
     this.currentUidOverride,
     this.firestore,
+    this.referralSummaryOverride,
   });
 
   @override
@@ -60,6 +69,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
     super.initState();
     MessageThread.unreadUpdateNotifier.addListener(_onUnreadUpdate);
     _attachListenerAndHydrate();
+    unawaited(KeyboardFocusRecovery.ensureWindowReadyForInput());
   }
 
   @override
@@ -98,13 +108,39 @@ class _MessagesScreenState extends State<MessagesScreen> {
     }
   }
 
+  void _ensureSearchKeyboardVisible() {
+    final isKeyboardVisible =
+        mounted && MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (!isKeyboardVisible) {
+      unawaited(KeyboardFocusRecovery.ensureWindowReadyForInput());
+    }
+    if (!_searchFocusNode.hasFocus) {
+      _searchFocusNode.requestFocus();
+      return;
+    }
+    if (!isKeyboardVisible) {
+      final editableState = _searchFocusNode.context
+          ?.findAncestorStateOfType<EditableTextState>();
+      editableState?.requestKeyboard();
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+    }
+  }
+
   void _dismissKeyboard() {
-    _searchFocusNode.unfocus();
+    final isKeyboardVisible =
+        mounted && MediaQuery.viewInsetsOf(context).bottom > 0;
+    final hadFocus = _searchFocusNode.hasFocus ||
+        FocusManager.instance.primaryFocus != null;
+    if (_searchFocusNode.hasFocus) {
+      _searchFocusNode.unfocus();
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     if (mounted) {
       FocusScope.of(context).unfocus();
     }
-    SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    if (hadFocus || isKeyboardVisible) {
+      SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    }
   }
 
   void _onUnreadUpdate() {
@@ -120,9 +156,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
   @override
   void deactivate() {
-    _searchFocusNode.unfocus();
-    FocusManager.instance.primaryFocus?.unfocus();
-    SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    if (_searchFocusNode.hasFocus) {
+      _searchFocusNode.unfocus();
+      SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    }
     super.deactivate();
   }
 
@@ -154,16 +191,48 @@ class _MessagesScreenState extends State<MessagesScreen> {
     );
   }
 
+  Widget _buildReferralPromoCard(BuildContext context) {
+    if (widget.referralSummaryOverride != null) {
+      return MessagesReferralPromoCard(
+        summary: widget.referralSummaryOverride!,
+      );
+    }
+
+    var hasProviderScope = false;
+    try {
+      ProviderScope.containerOf(context, listen: false);
+      hasProviderScope = true;
+    } catch (_) {}
+
+    if (hasProviderScope) {
+      return Consumer(
+        builder: (context, ref, _) {
+          final profile = ref.watch(currentUserProfileProvider).asData?.value;
+          return MessagesReferralPromoCard(
+            summary: ClientReferralSummary.fromUserProfile(profile),
+          );
+        },
+      );
+    }
+
+    return MessagesReferralPromoCard(
+      summary: ClientReferralSummary.fromUserProfile(null),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
     final filtered = _filteredThreads;
+    final showReferralPromo = !widget.isArtistView && _query.trim().isEmpty;
     final shouldShowBackButton =
         widget.showBackButton ??
         (widget.onBack != null || Navigator.canPop(context));
 
     return PopScope(
-      onPopInvokedWithResult: (didPop, _) => _dismissKeyboard(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _dismissKeyboard();
+      },
       child: Scaffold(
         backgroundColor: AppTheme.onyxBackground,
         body: SafeArea(
@@ -183,7 +252,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                           }
                         },
                         icon: const Icon(
-                          Icons.arrow_back_ios_new,
+                          AppIcons.chevronLeft,
                           color: AppTheme.textPrimary,
                           size: 20,
                         ),
@@ -236,43 +305,62 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   children: [
                     const Padding(
                       padding: EdgeInsets.only(left: 14, right: 10),
-                      child: Icon(Icons.search, color: AppTheme.navInactive, size: 20),
+                      child: Icon(AppIcons.search, color: AppTheme.navInactive, size: 20),
                     ),
                     Expanded(
-                      child: TextField(
-                        controller: _searchController,
-                        focusNode: _searchFocusNode,
-                        onTapOutside: (_) => _dismissKeyboard(),
-                        textAlignVertical: TextAlignVertical.center,
-                        onChanged: (val) {
-                          setState(() {
-                            _query = val;
-                          });
-                        },
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppTheme.textPrimary,
-                          fontSize: 14,
-                          height: 1.2,
-                        ).copyWith(
-                          leadingDistribution: TextLeadingDistribution.even,
-                        ),
-                        decoration: InputDecoration(
-                          isCollapsed: true,
-                          hintText: 'Search conversations...',
-                          hintStyle: GoogleFonts.plusJakartaSans(
-                            color: AppTheme.navInactive,
-                            fontSize: 14,
-                            height: 1.2,
-                          ).copyWith(
-                            leadingDistribution: TextLeadingDistribution.even,
-                          ),
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          contentPadding: const EdgeInsets.only(
-                            bottom: 5,
-                            right: 16,
+                      child: TextFieldTapRegion(
+                        child: GestureDetector(
+                          key: const Key('messages_search_tap_area'),
+                          behavior: HitTestBehavior.opaque,
+                          excludeFromSemantics: true,
+                          onTap: _ensureSearchKeyboardVisible,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Center(
+                              heightFactor: 1.0,
+                              child: TextField(
+                                controller: _searchController,
+                                focusNode: _searchFocusNode,
+                                onTap: _ensureSearchKeyboardVisible,
+                                onTapOutside: (_) => _dismissKeyboard(),
+                                textAlignVertical: TextAlignVertical.center,
+                                onChanged: (val) {
+                                  setState(() {
+                                    _query = val;
+                                  });
+                                },
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: AppTheme.textPrimary,
+                                  fontSize: 14,
+                                  height: 1.2,
+                                ).copyWith(
+                                  leadingDistribution:
+                                      TextLeadingDistribution.even,
+                                ),
+                                decoration: InputDecoration(
+                                  isCollapsed: true,
+                                  hintText: 'Search conversations...',
+                                  hintStyle: GoogleFonts.plusJakartaSans(
+                                    color: AppTheme.navInactive,
+                                    fontSize: 14,
+                                    height: 1.2,
+                                  ).copyWith(
+                                    leadingDistribution:
+                                        TextLeadingDistribution.even,
+                                  ),
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  disabledBorder: InputBorder.none,
+                                  contentPadding: const EdgeInsets.fromLTRB(
+                                    0,
+                                    16,
+                                    16,
+                                    16,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -303,33 +391,71 @@ class _MessagesScreenState extends State<MessagesScreen> {
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 excludeFromSemantics: true,
-                onTap: _dismissKeyboard,
+                onTap: () {
+                  if (_searchFocusNode.hasFocus ||
+                      MediaQuery.viewInsetsOf(context).bottom > 0) {
+                    _dismissKeyboard();
+                  }
+                },
                 child: filtered.isEmpty
-                    ? ClientEmptyState(
-                        icon: _query.trim().isEmpty
-                            ? Icons.chat_bubble_outline_rounded
-                            : Icons.search_off_rounded,
-                        title: _query.trim().isEmpty
-                            ? 'No Conversations Yet'
-                            : 'No Conversations Found',
-                        subtitle: _query.trim().isEmpty
-                            ? (widget.isArtistView
-                                ? 'Confirmed bookings and approved custom requests will open direct message threads here.'
-                                : 'When you book an appointment or message an artist, your conversations will appear here.')
-                            : 'No messages match "$_query". Try a different search.',
-                      )
+                    ? (showReferralPromo
+                        ? CustomScrollView(
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            slivers: [
+                              SliverPadding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.screenGutter,
+                                ),
+                                sliver: SliverToBoxAdapter(
+                                  child: _buildReferralPromoCard(context),
+                                ),
+                              ),
+                              const SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: ClientEmptyState(
+                                  icon: AppIcons.chat,
+                                  title: 'No Conversations Yet',
+                                  subtitle:
+                                      'When you book an appointment or message an artist, your conversations will appear here.',
+                                ),
+                              ),
+                            ],
+                          )
+                        : ClientEmptyState(
+                            icon: _query.trim().isEmpty
+                                ? AppIcons.chat
+                                : AppIcons.searchOff,
+                            title: _query.trim().isEmpty
+                                ? 'No Conversations Yet'
+                                : 'No Conversations Found',
+                            subtitle: _query.trim().isEmpty
+                                ? (widget.isArtistView
+                                    ? 'Confirmed bookings and approved custom requests will open direct message threads here.'
+                                    : 'When you book an appointment or message an artist, your conversations will appear here.')
+                                : 'No messages match "$_query". Try a different search.',
+                          ))
                     : ListView.builder(
-                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: EdgeInsets.fromLTRB(
                           AppSpacing.screenGutter,
                           0,
                           AppSpacing.screenGutter,
-                          AppSpacing.spaceXxl + AppTheme.navBarHeight + bottomInset,
+                          AppSpacing.spaceXxl +
+                              AppTheme.navBarHeight +
+                              bottomInset,
                         ),
-                        itemCount: filtered.length,
+                        itemCount:
+                            filtered.length + (showReferralPromo ? 1 : 0),
                         itemBuilder: (context, index) {
+                          if (showReferralPromo && index == 0) {
+                            return _buildReferralPromoCard(context);
+                          }
+                          final threadIndex =
+                              showReferralPromo ? index - 1 : index;
                           return MessageThreadTile(
-                            thread: filtered[index],
+                            thread: filtered[threadIndex],
                             isArtistView: widget.isArtistView,
                             firestore: widget.firestore,
                           );

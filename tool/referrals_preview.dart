@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flash_ink/core/mock/mock_data_config.dart';
 import 'package:flash_ink/features/messages/domain/models/message_thread.dart';
-import 'package:flash_ink/features/messages/presentation/screens/chat_conversation_screen.dart';
+import 'package:flash_ink/features/messages/presentation/screens/messages_screen.dart';
 import 'package:flash_ink/features/referrals/domain/models/client_referral_summary.dart';
 import 'package:flash_ink/features/referrals/presentation/screens/client_referral_hub_screen.dart';
 import 'package:flash_ink/models/artist.dart';
@@ -11,6 +11,7 @@ import 'package:flash_ink/screens/booking/widgets/booking_step_payment.dart';
 import 'package:flash_ink/services/auth_service.dart';
 import 'package:flash_ink/services/booking_sync_service.dart';
 import 'package:flash_ink/theme/app_theme.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -117,8 +118,8 @@ class _ReferralsPreviewAppState extends State<ReferralsPreviewApp> {
   Widget _buildActiveScreen() {
     switch (_activeTab) {
       case 0:
-        return ChatConversationScreen(
-          thread: _buildDemoThread(),
+        return MessagesScreen(
+          mockThreads: [_buildDemoThread()],
           isArtistView: false,
           referralSummaryOverride: _demoSummary,
         );
@@ -248,23 +249,23 @@ class _ReferralsPreviewAppState extends State<ReferralsPreviewApp> {
           onDestinationSelected: (idx) => setState(() => _activeTab = idx),
           destinations: const [
             NavigationDestination(
-              icon: Icon(Icons.chat_bubble_outline),
-              selectedIcon: Icon(Icons.chat_bubble, color: AppTheme.gold),
-              label: 'Chat',
+              icon: Icon(AppIcons.chat),
+              selectedIcon: Icon(AppIcons.chatFilled, color: AppTheme.gold),
+              label: 'Messages',
             ),
             NavigationDestination(
-              icon: Icon(Icons.card_giftcard_outlined),
-              selectedIcon: Icon(Icons.card_giftcard, color: AppTheme.gold),
+              icon: Icon(AppIcons.giftCard),
+              selectedIcon: Icon(AppIcons.giftCardFilled, color: AppTheme.gold),
               label: 'Hub',
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_add_outlined),
-              selectedIcon: Icon(Icons.person_add, color: AppTheme.gold),
+              icon: Icon(AppIcons.personAdd),
+              selectedIcon: Icon(AppIcons.personAdd, color: AppTheme.gold),
               label: 'Sign-Up',
             ),
             NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long, color: AppTheme.gold),
+              icon: Icon(AppIcons.receipt),
+              selectedIcon: Icon(AppIcons.receiptFilled, color: AppTheme.gold),
               label: 'Checkout',
             ),
           ],

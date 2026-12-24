@@ -9,6 +9,7 @@ import '../../../../theme/app_radius.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../widgets/flash_image.dart';
 import '../../domain/models/message_thread.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class BookingReceiptMessageTile extends StatefulWidget {
   final ChatMessage message;
@@ -100,7 +101,7 @@ class _BookingReceiptMessageTileState extends State<BookingReceiptMessageTile> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle, color: AppTheme.gold, size: 20),
+                  const Icon(AppIcons.checkCircleFilled, color: AppTheme.gold, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -187,8 +188,8 @@ class _BookingReceiptMessageTileState extends State<BookingReceiptMessageTile> {
                   onPressed: _isAdding ? null : _addToCalendar,
                   isLoading: _isAdding,
                   icon: _addedToCalendar
-                      ? Icons.check_circle_rounded
-                      : Icons.calendar_month,
+                      ? AppIcons.checkCircleFilled
+                      : AppIcons.calendarMonth,
                   text: _addedToCalendar
                       ? 'Added to Calendar'
                       : 'Add to Calendar',

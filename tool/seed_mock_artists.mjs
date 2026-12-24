@@ -23,6 +23,11 @@ const ASSETS_DIR = path.join(__dirname, 'mock_artist_assets');
 const PROJECT_ID = 'flash-ink-app';
 const STORAGE_BUCKET = 'flash-ink-app.firebasestorage.app';
 const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
+const DEFAULT_TEST_STRIPE_ACCOUNT_ID = 'acct_1UPXLlBgBH2P9DOp';
+const stripeArg = process.argv.find((arg) => arg.startsWith('--stripe-account='));
+const TEST_STRIPE_ACCOUNT_ID = stripeArg
+  ? stripeArg.split('=')[1].trim()
+  : DEFAULT_TEST_STRIPE_ACCOUNT_ID;
 
 function getAccessToken() {
   const token = execSync('gcloud auth print-access-token', {
@@ -873,6 +878,15 @@ async function seedAll() {
         isMockAccount: true,
         updatedAt: ts,
       }),
+      firestoreSet(`artists/${artist.id}/private/financials`, {
+        stripeAccountId: TEST_STRIPE_ACCOUNT_ID,
+        payoutsEnabled: true,
+        chargesEnabled: true,
+        detailsSubmitted: true,
+        externalAccountLabel: 'Stripe Test Bank •••• 6789',
+        isMockAccount: true,
+        updatedAt: ts,
+      }),
       firestoreSet(`users/${artist.id}`, {
         uid: artist.id,
         role: 'artist',
@@ -958,6 +972,7 @@ async function cleanAll() {
     console.log(`\n-> Removing ${artist.name} (${artist.id})...`);
     await Promise.all([
       firestoreDelete(`artists/${artist.id}/private/settings`),
+      firestoreDelete(`artists/${artist.id}/private/financials`),
       firestoreDelete(`artists/${artist.id}`),
       firestoreDelete(`users/${artist.id}`),
       firestoreDelete(`usernames/${artist.username.toLowerCase()}`),

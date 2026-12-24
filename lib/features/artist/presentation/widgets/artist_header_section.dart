@@ -7,6 +7,7 @@ import '../../../../theme/app_theme.dart';
 import '../../../../theme/app_typography.dart';
 import '../../../../widgets/flash_snack_bar.dart';
 import '../../domain/models/artist_profile.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Top header section of the artist profile screen containing:
 /// - Flexible hero banner with dark gradient vignette
@@ -78,7 +79,7 @@ class ArtistHeaderSection extends StatelessWidget {
             children: [
               _buildCircularActionButton(
                 buttonKey: const Key('artist_share_profile_button'),
-                icon: Icons.share_outlined,
+                icon: AppIcons.share,
                 onTap: () {
                   Clipboard.setData(ClipboardData(
                     text: 'https://flashink.app/artist/${artist.id}',
@@ -94,7 +95,7 @@ class ArtistHeaderSection extends StatelessWidget {
               if (isOwner && onEditBanner != null)
                 _buildCircularActionButton(
                   buttonKey: const Key('artist_edit_banner_button'),
-                  icon: Icons.add_a_photo_outlined,
+                  icon: AppIcons.addPhoto,
                   iconColor: AppTheme.gold,
                   isLoading: isUpdatingBanner,
                   onTap: isUpdatingBanner ? () {} : onEditBanner!,
@@ -103,7 +104,7 @@ class ArtistHeaderSection extends StatelessWidget {
               else
                 _buildCircularActionButton(
                   buttonKey: const Key('artist_favorite_profile_button'),
-                  icon: isFavorited ? Icons.favorite : Icons.favorite_border,
+                  icon: isFavorited ? AppIcons.favoriteFilled : AppIcons.favorite,
                   iconColor: isFavorited ? AppTheme.favoriteActive : AppTheme.textPrimary,
                   onTap: onToggleFavorite,
                   tooltip: isFavorited ? 'Unfavorite' : 'Favorite',
@@ -187,9 +188,9 @@ class ArtistHeaderSection extends StatelessWidget {
                               const SizedBox(height: 2),
                             ],
 
-                            // Name
+                            // Handle
                             Text(
-                              artist.name,
+                              artist.displayHandle,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.profileHeaderTitle,
@@ -201,7 +202,7 @@ class ArtistHeaderSection extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 const Icon(
-                                  Icons.storefront_outlined,
+                                  AppIcons.storefront,
                                   color: AppTheme.navInactive,
                                   size: 14,
                                 ),
@@ -322,7 +323,7 @@ class ArtistHeaderSection extends StatelessWidget {
       return Container(
         color: AppTheme.onyxContainer,
         child: const Icon(
-          Icons.person,
+          AppIcons.personFilled,
           color: AppTheme.gold,
           size: 42,
         ),
@@ -336,7 +337,7 @@ class ArtistHeaderSection extends StatelessWidget {
         errorWidget: (context, url, error) => Container(
           color: AppTheme.onyxContainer,
           child: const Icon(
-            Icons.person,
+            AppIcons.personFilled,
             color: AppTheme.gold,
             size: 42,
           ),
@@ -349,7 +350,7 @@ class ArtistHeaderSection extends StatelessWidget {
       errorBuilder: (context, error, stackTrace) => Container(
         color: AppTheme.onyxContainer,
         child: const Icon(
-          Icons.person,
+          AppIcons.personFilled,
           color: AppTheme.gold,
           size: 42,
         ),

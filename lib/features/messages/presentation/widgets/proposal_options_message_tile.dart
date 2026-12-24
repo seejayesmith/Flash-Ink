@@ -12,6 +12,7 @@ import '../../../../theme/app_radius.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../widgets/flash_snack_bar.dart';
 import '../../domain/models/message_thread.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Interactive chat card displaying 1–3 artist-proposed dates & times.
 ///
@@ -209,8 +210,8 @@ class _ProposalOptionsMessageTileState
                 children: [
                   Icon(
                     isConfirmed
-                        ? Icons.check_circle_rounded
-                        : Icons.event_available_rounded,
+                        ? AppIcons.checkCircleFilled
+                        : AppIcons.eventAvailableFilled,
                     color: isConfirmed ? _confirmedGreen : AppTheme.gold,
                     size: 19,
                   ),
@@ -369,11 +370,11 @@ class _ProposalOptionsMessageTileState
                               children: [
                                 Icon(
                                   isChosenConfirmed
-                                      ? Icons.check_circle_rounded
+                                      ? AppIcons.checkCircleFilled
                                       : (!isAvailable && !isConfirmed
-                                          ? Icons.block_rounded
+                                          ? AppIcons.block
                                           : (isSelected
-                                              ? Icons.radio_button_checked_rounded
+                                              ? AppIcons.radioChecked
                                               : Icons
                                                   .radio_button_unchecked_rounded)),
                                   size: 18,

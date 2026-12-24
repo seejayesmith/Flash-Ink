@@ -16,6 +16,7 @@ import '../../widgets/flash_glass_app_bar.dart';
 import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/flash_switch.dart';
 import '../../widgets/pinned_bottom_action_scaffold.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Post-onboarding screen allowing artists to create, edit, toggle, or delete
 /// their studio policies (including cancellation, refund, deposit, health, and
@@ -48,37 +49,37 @@ class _ArtistManagePoliciesScreenState
     {
       'key': 'deposit',
       'label': 'Deposit',
-      'icon': Icons.payments_outlined,
+      'icon': AppIcons.payments,
     },
     {
       'key': 'cancellation',
       'label': 'Cancellation',
-      'icon': Icons.event_busy_outlined,
+      'icon': AppIcons.eventBusy,
     },
     {
       'key': 'refund',
       'label': 'Refunds',
-      'icon': Icons.currency_exchange_outlined,
+      'icon': AppIcons.currencyExchange,
     },
     {
       'key': 'health',
       'label': 'Health',
-      'icon': Icons.health_and_safety_outlined,
+      'icon': AppIcons.healthSafety,
     },
     {
       'key': 'etiquette',
       'label': 'Etiquette',
-      'icon': Icons.groups_outlined,
+      'icon': AppIcons.groups,
     },
     {
       'key': 'touchup',
       'label': 'Touch-up',
-      'icon': Icons.healing_outlined,
+      'icon': AppIcons.healing,
     },
     {
       'key': 'general',
       'label': 'General',
-      'icon': Icons.policy_outlined,
+      'icon': AppIcons.policy,
     },
   ];
 
@@ -126,19 +127,19 @@ class _ArtistManagePoliciesScreenState
   IconData _getPolicyIcon(String iconKey) {
     switch (iconKey.toLowerCase()) {
       case 'deposit':
-        return Icons.payments_outlined;
+        return AppIcons.payments;
       case 'cancellation':
-        return Icons.event_busy_outlined;
+        return AppIcons.eventBusy;
       case 'refund':
-        return Icons.currency_exchange_outlined;
+        return AppIcons.currencyExchange;
       case 'health':
-        return Icons.health_and_safety_outlined;
+        return AppIcons.healthSafety;
       case 'etiquette':
-        return Icons.groups_outlined;
+        return AppIcons.groups;
       case 'touchup':
-        return Icons.healing_outlined;
+        return AppIcons.healing;
       default:
-        return Icons.policy_outlined;
+        return AppIcons.policy;
     }
   }
 
@@ -271,7 +272,7 @@ class _ArtistManagePoliciesScreenState
                                   'modal_header_delete_policy_button',
                                 ),
                                 icon: const Icon(
-                                  Icons.delete_outline,
+                                  AppIcons.delete,
                                   color: Color(0xFFEF4444),
                                   size: 20,
                                 ),
@@ -284,7 +285,7 @@ class _ArtistManagePoliciesScreenState
                               IconButton(
                                 tooltip: 'Close',
                                 icon: const Icon(
-                                  Icons.close,
+                                  AppIcons.close,
                                   color: Color(0xFF919696),
                                 ),
                                 onPressed: () => Navigator.pop(sheetContext),
@@ -452,7 +453,7 @@ class _ArtistManagePoliciesScreenState
                             _confirmDeletePolicy(index);
                           },
                           icon: const Icon(
-                            Icons.delete_outline,
+                            AppIcons.delete,
                             size: 16,
                             color: Color(0xFFEF4444),
                           ),
@@ -533,7 +534,7 @@ class _ArtistManagePoliciesScreenState
                             IconButton(
                               tooltip: 'Close',
                               icon: const Icon(
-                                Icons.close,
+                                AppIcons.close,
                                 color: Color(0xFF919696),
                               ),
                               onPressed: () => Navigator.pop(sheetContext),
@@ -810,7 +811,7 @@ class _ArtistManagePoliciesScreenState
               child: Row(
                 children: [
                   const Icon(
-                    Icons.error_outline,
+                    AppIcons.error,
                     color: Color(0xFFEF4444),
                     size: 18,
                   ),
@@ -842,7 +843,7 @@ class _ArtistManagePoliciesScreenState
               child: Column(
                 children: [
                   const Icon(
-                    Icons.policy_outlined,
+                    AppIcons.policy,
                     size: 36,
                     color: Color(0xFF6B7280),
                   ),
@@ -976,7 +977,7 @@ class _ArtistManagePoliciesScreenState
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         const Icon(
-                                          Icons.delete_outline,
+                                          AppIcons.delete,
                                           size: 13,
                                           color: Color(0xFFEF4444),
                                         ),
@@ -1023,7 +1024,7 @@ class _ArtistManagePoliciesScreenState
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           const Icon(
-                                            Icons.edit_outlined,
+                                            AppIcons.edit,
                                             size: 13,
                                             color: AppTheme.gold,
                                           ),
@@ -1064,7 +1065,7 @@ class _ArtistManagePoliciesScreenState
               ),
             ),
             icon: const Icon(
-              Icons.add_circle_outline,
+              AppIcons.addCircle,
               color: AppTheme.gold,
               size: 18,
             ),

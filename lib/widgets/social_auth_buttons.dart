@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_buttons.dart';
 import '../theme/app_spacing.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Pixel-perfect vector painter for the Google "G" logo.
 ///
@@ -245,7 +246,7 @@ class AppleSignInButton extends StatelessWidget {
       semanticsLabel: 'Continue with Apple',
       label: 'Continue with Apple',
       icon: const Icon(
-        Icons.apple,
+        AppIcons.apple,
         color: Color(0xFFF9FAFA),
         size: 20,
       ),

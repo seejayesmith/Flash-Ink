@@ -62,9 +62,13 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
   late final AuthService _authService = widget.authService ?? AuthService();
 
   final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _firstNameController;
+  late final TextEditingController _lastNameController;
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
   late final TextEditingController _backupEmailController;
+  final FocusNode _firstNameFocusNode = FocusNode();
+  final FocusNode _lastNameFocusNode = FocusNode();
   final FocusNode _nameFocusNode = FocusNode();
   late final TapGestureRecognizer _termsTapRecognizer;
   late final TapGestureRecognizer _privacyTapRecognizer;
@@ -185,6 +189,10 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
   @override
   void initState() {
     super.initState();
+    _firstNameController = TextEditingController();
+    _lastNameController = TextEditingController();
+    _prefillPrivateNameFromAuthUser();
+
     String defaultName = widget.initialName ?? '';
     if (defaultName.isNotEmpty) {
       final cleanDefault = defaultName
@@ -202,6 +210,40 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
     _phoneController = TextEditingController();
     _termsTapRecognizer = TapGestureRecognizer()..onTap = _openTermsOfService;
     _privacyTapRecognizer = TapGestureRecognizer()..onTap = _openPrivacyPolicy;
+  }
+
+  void _prefillPrivateNameFromAuthUser() {
+    User? user;
+    try {
+      user = _authService.currentUser;
+    } catch (_) {}
+    if (user == null || user is DevMockUser) return;
+
+    bool isAnonymous = false;
+    try {
+      isAnonymous = user.isAnonymous;
+    } catch (_) {}
+    if (isAnonymous) return;
+
+    String? rawDisplayName;
+    try {
+      rawDisplayName = user.displayName?.trim();
+    } catch (_) {}
+    if (rawDisplayName == null ||
+        rawDisplayName.isEmpty ||
+        rawDisplayName.startsWith('@')) {
+      return;
+    }
+
+    final parts = rawDisplayName
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return;
+    _firstNameController.text = parts.first;
+    if (parts.length > 1) {
+      _lastNameController.text = parts.sublist(1).join(' ');
+    }
   }
 
   void _openTermsOfService() {
@@ -247,6 +289,10 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
   void dispose() {
     _termsTapRecognizer.dispose();
     _privacyTapRecognizer.dispose();
+    _firstNameFocusNode.dispose();
+    _lastNameFocusNode.dispose();
+    _firstNameController.dispose();
+    _lastNameController.dispose();
     _nameFocusNode.removeListener(_handleNameFocusChange);
     _nameFocusNode.dispose();
     _nameController.dispose();
@@ -282,6 +328,8 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
     });
 
     final method = _resolvedSignInMethod;
+    final firstName = _firstNameController.text.trim();
+    final lastName = _lastNameController.text.trim();
     final name = _nameController.text.trim();
     final rawEnteredPhone = _showPhoneField ? _phoneController.text.trim() : '';
     final enteredFormattedPhone =
@@ -353,6 +401,8 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
 
         final userUpdates = <String, dynamic>{
           'uid': uid,
+          if (firstName.isNotEmpty) 'firstName': firstName,
+          if (lastName.isNotEmpty) 'lastName': lastName,
           if (!hasClientName) 'displayName': name,
           if (!hasClientUsername) 'username': cleanUsername,
           if (existingEmail.isNotEmpty) 'email': existingEmail,
@@ -381,6 +431,8 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
         }, SetOptions(merge: true)).timeout(timeoutDuration);
 
         final privateSettings = <String, dynamic>{
+          if (firstName.isNotEmpty) 'firstName': firstName,
+          if (lastName.isNotEmpty) 'lastName': lastName,
           if (existingEmail.isNotEmpty) 'email': existingEmail,
           if (enteredBackupEmail.isNotEmpty)
             'pendingBackupEmail': enteredBackupEmail,
@@ -549,6 +601,10 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
     required TextEditingController controller,
     required String hintText,
     TextInputType keyboardType = TextInputType.text,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+    TextInputAction textInputAction = TextInputAction.done,
+    Iterable<String>? autofillHints,
+    ValueChanged<String>? onFieldSubmitted,
     String? Function(String?)? validator,
     List<TextInputFormatter>? inputFormatters,
     Widget? trailingLabelWidget,
@@ -561,8 +617,11 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
       focusNode: focusNode,
       onTap: onTap,
       keyboardType: keyboardType,
-      textInputAction: TextInputAction.done,
-      onFieldSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+      textCapitalization: textCapitalization,
+      textInputAction: textInputAction,
+      autofillHints: autofillHints,
+      onFieldSubmitted:
+          onFieldSubmitted ?? (_) => FocusManager.instance.primaryFocus?.unfocus(),
       onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
       scrollPadding: EdgeInsets.only(
         bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
@@ -572,7 +631,8 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
         color: const Color(0xFFF9FAFA),
         fontSize: 15,
       ),
-      decoration: AppInputDecoration.underlined(hintText: hintText),
+      decoration: AppInputDecoration.underlined(hintText: hintText)
+          .copyWith(errorMaxLines: 2),
       validator: validator,
     );
 
@@ -656,7 +716,67 @@ class _ArtistInfoScreenState extends State<ArtistInfoScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Name
+                // Private Real Name (First & Last)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _buildTextField(
+                        key: const Key('artist_first_name_field'),
+                        label: 'First Name',
+                        controller: _firstNameController,
+                        focusNode: _firstNameFocusNode,
+                        hintText: 'Alex',
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.givenName],
+                        inputFormatters: [
+                          LengthLimitingTextInputFormatter(50),
+                        ],
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Please enter your first name';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: _buildTextField(
+                        key: const Key('artist_last_name_field'),
+                        label: 'Last Name',
+                        controller: _lastNameController,
+                        focusNode: _lastNameFocusNode,
+                        hintText: 'Rivers',
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.familyName],
+                        inputFormatters: [
+                          LengthLimitingTextInputFormatter(50),
+                        ],
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Please enter your last name';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Your real name stays private and is never shown to clients.',
+                  key: const Key('artist_name_privacy_note'),
+                  style: GoogleFonts.plusJakartaSans(
+                    color: const Color(0xFF919696),
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                // Name or Artist Handle
                   _buildTextField(
                     key: const Key('artist_name_handle_field'),
                     label: 'Name or Artist Handle',

@@ -14,6 +14,7 @@ import '../../../../widgets/flash_snack_bar.dart';
 import '../../../../widgets/social_auth_buttons.dart';
 import '../controllers/auth_troubleshooting_controller.dart';
 import 'support_escalation_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Screen presented when an authentication flow has been rate-limited by Firebase
 /// (`too-many-requests`), displaying a live countdown and alternative bypass methods.
@@ -147,7 +148,7 @@ class _AuthLockoutScreenState extends ConsumerState<AuthLockoutScreen> {
               // Warning indicator icon
               const Center(
                 child: Icon(
-                  Icons.lock_clock_rounded,
+                  AppIcons.lockClock,
                   color: AppTheme.gold,
                   size: 48,
                 ),

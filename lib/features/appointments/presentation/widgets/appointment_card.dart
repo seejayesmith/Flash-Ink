@@ -5,6 +5,7 @@ import '../../../../theme/app_theme.dart';
 import '../../../../widgets/flash_image.dart';
 import '../../domain/models/appointment_item.dart';
 import 'appointment_detail_modal.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Reusable appointment card displaying session details, deposit status, and artist metadata.
 class AppointmentCard extends StatelessWidget {
@@ -71,7 +72,7 @@ class AppointmentCard extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.event, color: AppTheme.gold, size: 16),
+                          const Icon(AppIcons.calendarMonth, color: AppTheme.gold, size: 16),
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
@@ -203,7 +204,7 @@ class AppointmentCard extends StatelessWidget {
                       ),
                     ),
                     const Icon(
-                      Icons.chevron_right,
+                      AppIcons.chevronRight,
                       color: AppTheme.navInactive,
                       size: 20,
                     ),

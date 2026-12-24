@@ -8,6 +8,7 @@ import '../../../../widgets/client_empty_state.dart';
 import '../../../../widgets/flash_tab_header.dart';
 import '../../domain/models/appointment_item.dart';
 import '../widgets/appointment_card.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// AppointmentsScreen:
 /// Manages bookings with segmented control for "Upcoming" and "Past" appointments.
@@ -191,7 +192,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     final isUpcoming = _selectedTabIndex == 0;
 
     return ClientEmptyState(
-      icon: Icons.calendar_today_outlined,
+      icon: AppIcons.calendar,
       title: isUpcoming ? 'No Upcoming Appointments' : 'No Past Sessions',
       subtitle: isUpcoming
           ? 'Ready for your next tattoo? Explore available flash drops from top artists.'

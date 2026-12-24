@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,6 +29,7 @@ import '../widgets/social_auth_buttons.dart';
 import 'auth_routing.dart';
 import 'profile_setup_screen.dart';
 import 'artist_onboarding/artist_info_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class AccountCreationScreen extends StatefulWidget {
   final String role;
@@ -58,6 +60,7 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
   bool _isAppleLoading = false;
   String? _errorMessage;
   String? _appliedReferralCode;
+  bool _hadStoredReferralCode = false;
 
   @override
   void initState() {
@@ -72,9 +75,13 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
   }
 
   Future<void> _persistPendingReferralCode(String? code) async {
+    final trimmed = code?.trim() ?? '';
+    if (trimmed.isEmpty && !_hadStoredReferralCode) {
+      return;
+    }
+    _hadStoredReferralCode = trimmed.isNotEmpty;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final trimmed = code?.trim() ?? '';
       if (trimmed.isNotEmpty) {
         await prefs.setString(_pendingReferralCodeKey, trimmed);
       } else {
@@ -106,7 +113,7 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
       if (isGoogle) _isGoogleLoading = true;
       if (isApple) _isAppleLoading = true;
     });
-    await _persistPendingReferralCode(_appliedReferralCode);
+    unawaited(_persistPendingReferralCode(_appliedReferralCode));
     try {
       final credential = await signInMethod();
       if (credential != null && credential.user != null) {
@@ -194,7 +201,7 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
           shape: AppShapes.card,
           title: Row(
             children: [
-              const Icon(Icons.info_outline, color: Color(0xFFEEC200)),
+              const Icon(AppIcons.info, color: Color(0xFFEEC200)),
               AppGaps.gapSm,
               Expanded(
                 child: Text(
@@ -255,7 +262,7 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
 
   Future<void> _handleGuestMode() async {
     setState(() => _isLoading = true);
-    await _persistPendingReferralCode(_appliedReferralCode);
+    unawaited(_persistPendingReferralCode(_appliedReferralCode));
     try {
       final credential = await _authService.signInAnonymously();
       // Save onboardingRole and default client role for anonymous user
@@ -323,7 +330,7 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
   Future<void> _handleUnifiedContinue() async {
     FocusManager.instance.primaryFocus?.unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    await _persistPendingReferralCode(_appliedReferralCode);
+    unawaited(_persistPendingReferralCode(_appliedReferralCode));
 
     final rawInput = _identifierController.text.trim();
     final inputType = detectAuthInputType(rawInput);
@@ -579,7 +586,7 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
                             child: Row(
                               children: [
                                 const Icon(
-                                  Icons.error_outline,
+                                  AppIcons.error,
                                   color: Color(0xFFEF4444),
                                   size: 18,
                                 ),

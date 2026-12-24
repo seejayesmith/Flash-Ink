@@ -10,6 +10,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/flash_glass_app_bar.dart';
 import '../../widgets/flash_switch.dart';
 import '../../widgets/pinned_bottom_action_scaffold.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Allows artists to customize the plain-text automated confirmation message
 /// sent in chat right after a client's Flash booking receipt is posted.
@@ -241,7 +242,7 @@ class _ArtistBookingConfirmationMessageScreenState
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(
-                    Icons.mark_chat_read_outlined,
+                    AppIcons.chatRead,
                     color: AppTheme.gold,
                     size: 20,
                   ),
@@ -307,7 +308,7 @@ class _ArtistBookingConfirmationMessageScreenState
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                icon: const Icon(Icons.refresh, size: 15),
+                icon: const Icon(AppIcons.refresh, size: 15),
                 label: Text(
                   'Reset to Default',
                   style: GoogleFonts.plusJakartaSans(
@@ -396,7 +397,7 @@ class _ArtistBookingConfirmationMessageScreenState
             Row(
               children: [
                 const Icon(
-                  Icons.error_outline,
+                  AppIcons.error,
                   color: Color(0xFFEF4444),
                   size: 16,
                 ),
@@ -455,7 +456,7 @@ class _ArtistBookingConfirmationMessageScreenState
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.receipt_long_outlined,
+                          AppIcons.receipt,
                           color: AppTheme.gold,
                           size: 16,
                         ),

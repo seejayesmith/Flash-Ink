@@ -9,6 +9,7 @@ import 'app_underlined_field.dart';
 import 'flash_snack_bar.dart';
 import 'inline_verification_shared.dart';
 import 'reauthentication_bottom_sheet.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Expandable inline settings tile for viewing, adding, or updating an
 /// account email address via passwordless `verifyBeforeUpdateEmail`.
@@ -38,7 +39,7 @@ class InlineEmailVerificationTile extends StatefulWidget {
     this.pendingEmail,
     required this.emailVerified,
     this.title = 'Email Address',
-    this.icon = Icons.email_outlined,
+    this.icon = AppIcons.email,
     this.authService,
     this.firestore,
     this.isArtist = false,
@@ -396,7 +397,7 @@ class _InlineEmailVerificationTileState
             prefixIcon: const Padding(
               padding: EdgeInsets.only(right: 10),
               child: Icon(
-                Icons.email_outlined,
+                AppIcons.email,
                 size: 18,
               ),
             ),

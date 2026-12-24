@@ -281,6 +281,7 @@ class AuthService {
     }
     ArtistDashboardRepository.resetMockData();
     BookingSyncService.resetSyncState();
+    unawaited(NotificationService.resetInMemoryState(clearBadge: true));
     _sessionEpoch++;
     if (!_sessionEpochController.isClosed) {
       _sessionEpochController.add(_sessionEpoch);

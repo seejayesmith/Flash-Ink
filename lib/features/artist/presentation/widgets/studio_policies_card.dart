@@ -4,6 +4,7 @@ import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../theme/app_typography.dart';
 import '../../domain/models/artist_profile.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Card presenting the artist's studio policies, deposit terms, and studio verification badge.
 class StudioPoliciesCard extends StatelessWidget {
@@ -50,7 +51,7 @@ class StudioPoliciesCard extends StatelessWidget {
                   ),
                   child: const Center(
                     child: Icon(
-                      Icons.shield_outlined,
+                      AppIcons.shield,
                       color: AppTheme.gold,
                       size: 18,
                     ),
@@ -95,7 +96,7 @@ class StudioPoliciesCard extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 const Icon(
-                                  Icons.edit_outlined,
+                                  AppIcons.edit,
                                   color: AppTheme.gold,
                                   size: 14,
                                 ),
@@ -178,19 +179,19 @@ class StudioPoliciesCard extends StatelessWidget {
   IconData _getPolicyIcon(String key) {
     switch (key.toLowerCase()) {
       case 'deposit':
-        return Icons.credit_card_outlined;
+        return AppIcons.creditCard;
       case 'cancellation':
-        return Icons.event_busy_outlined;
+        return AppIcons.eventBusy;
       case 'refund':
-        return Icons.currency_exchange_outlined;
+        return AppIcons.currencyExchange;
       case 'health':
-        return Icons.health_and_safety_outlined;
+        return AppIcons.healthSafety;
       case 'etiquette':
-        return Icons.groups_outlined;
+        return AppIcons.groups;
       case 'touchup':
-        return Icons.auto_awesome_outlined;
+        return AppIcons.sparkle;
       default:
-        return Icons.info_outline;
+        return AppIcons.info;
     }
   }
 }

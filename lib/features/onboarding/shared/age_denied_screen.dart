@@ -9,6 +9,7 @@ import '../../../theme/app_theme.dart';
 import '../../../widgets/fade_page_route.dart';
 import '../../../widgets/tattoo_background_wrapper.dart';
 import '../../auth/presentation/screens/support_escalation_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Terminal screen displayed when a user fails the 18+ age verification check
 /// or signs into an account previously flagged as underage (`ageBlocked: true`).
@@ -78,7 +79,7 @@ class AgeDeniedScreen extends StatelessWidget {
                               ),
                             ),
                             child: const Icon(
-                              Icons.block_rounded,
+                              AppIcons.block,
                               color: AppTheme.inputError,
                               size: 34,
                             ),

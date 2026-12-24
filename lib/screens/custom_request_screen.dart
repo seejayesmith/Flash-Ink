@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ import '../widgets/app_underlined_field.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/flash_switch.dart';
 import '../widgets/guest_auth_prompt_bottom_sheet.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class CustomRequestScreen extends StatefulWidget {
   final Artist artist;
@@ -150,14 +152,26 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
         : 'assets/images/flash_traditional_panther.jpg';
 
     String clientId;
-    String clientName = MockDataConfig.isEnabled ? 'Alex Rivers' : 'Client';
+    String clientName = MockDataConfig.isEnabled ? '@alexrivers' : 'Client';
     try {
       final user = FirebaseAuth.instance.currentUser;
       clientId = user?.uid ?? BookingSyncService.resolveCurrentUid();
-      if (user?.displayName != null && user!.displayName!.trim().isNotEmpty) {
-        clientName = user.displayName!.trim();
-      } else if (user?.email != null && user!.email!.trim().isNotEmpty) {
-        clientName = user.email!.split('@').first;
+      // Privacy: custom requests happen before booking confirmation, so only
+      // share the client's public @username (never their private real name).
+      if (clientId.trim().isNotEmpty) {
+        try {
+          final userSnap = await FirebaseFirestore.instance
+              .collection('users')
+              .doc(clientId)
+              .get();
+          final storedUsername =
+              (userSnap.data()?['username'] as String?)?.trim() ?? '';
+          if (storedUsername.isNotEmpty) {
+            clientName = storedUsername.startsWith('@')
+                ? storedUsername
+                : '@$storedUsername';
+          }
+        } catch (_) {}
       }
     } catch (_) {
       clientId = BookingSyncService.resolveCurrentUid();
@@ -241,7 +255,7 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
         leading: IconButton(
           tooltip: 'Back',
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: const Icon(Icons.arrow_back, color: Color(0xFFF9FAFA)),
+          icon: const Icon(AppIcons.arrowBack, color: Color(0xFFF9FAFA)),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -402,7 +416,7 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
                                                   shape: BoxShape.circle,
                                                 ),
                                                 child: const Icon(
-                                                  Icons.close,
+                                                  AppIcons.close,
                                                   size: 14,
                                                   color: Colors.white,
                                                 ),
@@ -416,7 +430,7 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             const Icon(
-                                              Icons.add_photo_alternate_outlined,
+                                              AppIcons.addPhoto,
                                               color: Color(0xFF6B7272),
                                               size: 24,
                                             ),
@@ -466,7 +480,7 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.volume_off_outlined, color: Color(0xFFEEC200), size: 20),
+                                  const Icon(AppIcons.volumeOff, color: Color(0xFFEEC200), size: 20),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
@@ -543,7 +557,7 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => Container(
                         color: const Color(0xFF262929),
-                        child: const Icon(Icons.person, color: Color(0xFFEEC200), size: 22),
+                        child: const Icon(AppIcons.personFilled, color: Color(0xFFEEC200), size: 22),
                       ),
                     )
                   : Image.asset(
@@ -551,7 +565,7 @@ class _CustomRequestScreenState extends State<CustomRequestScreen> {
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => Container(
                         color: const Color(0xFF262929),
-                        child: const Icon(Icons.person, color: Color(0xFFEEC200), size: 22),
+                        child: const Icon(AppIcons.personFilled, color: Color(0xFFEEC200), size: 22),
                       ),
                     ),
             ),

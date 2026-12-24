@@ -5,6 +5,7 @@ import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/skip_pill_button.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Architectural Layout Contract for all multi-step onboarding screens.
 ///
@@ -134,7 +135,7 @@ class OnboardingStepScaffold extends StatelessWidget {
                         child: IconButton(
                           key: backKey ?? const Key('onboarding_back_button'),
                           icon: const Icon(
-                            Icons.arrow_back_ios_new,
+                            AppIcons.chevronLeft,
                             size: 20,
                             color: AppTheme.textPrimary,
                           ),

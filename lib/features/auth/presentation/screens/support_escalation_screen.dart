@@ -14,6 +14,7 @@ import '../../../../widgets/flash_glass_app_bar.dart';
 import '../../../../widgets/flash_snack_bar.dart';
 import '../../../../widgets/pinned_bottom_action_scaffold.dart';
 import '../controllers/auth_troubleshooting_controller.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Screen allowing users to submit a manual concierge escalation ticket
 /// when automated login recovery mechanisms cannot resolve their issue.
@@ -155,7 +156,7 @@ class _SupportEscalationScreenState
                   border: Border.all(color: AppTheme.gold),
                 ),
                 child: const Icon(
-                  Icons.check_rounded,
+                  AppIcons.check,
                   color: AppTheme.gold,
                   size: 20,
                 ),
@@ -296,7 +297,7 @@ class _SupportEscalationScreenState
                       Row(
                         children: [
                           const Icon(
-                            Icons.phonelink_setup_rounded,
+                            AppIcons.phoneSetup,
                             color: AppTheme.gold,
                             size: 16,
                           ),
@@ -320,17 +321,17 @@ class _SupportEscalationScreenState
                           _buildDiagnosticBadge(
                             label: 'App',
                             value: 'v1.0.0+1',
-                            icon: Icons.apps_rounded,
+                            icon: AppIcons.apps,
                           ),
                           _buildDiagnosticBadge(
                             label: 'Platform',
                             value: _resolvePlatformName(),
-                            icon: Icons.devices_rounded,
+                            icon: AppIcons.devices,
                           ),
                           _buildDiagnosticBadge(
                             label: 'Target',
                             value: _resolveMaskedIdentifier(),
-                            icon: Icons.fingerprint_rounded,
+                            icon: AppIcons.fingerprint,
                           ),
                         ],
                       ),
@@ -362,7 +363,7 @@ class _SupportEscalationScreenState
                     prefixIcon: const Padding(
                       padding: EdgeInsets.only(right: 12),
                       child: Icon(
-                        Icons.mail_outline_rounded,
+                        AppIcons.email,
                         size: 18,
                       ),
                     ),

@@ -5,6 +5,7 @@ import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../theme/app_typography.dart';
 import '../../domain/models/artist_profile.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Interactive mid-page banner inviting clients to submit a custom tattoo brief.
 class CustomRequestBanner extends StatelessWidget {
@@ -99,7 +100,7 @@ class CustomRequestBanner extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
-                      Icons.arrow_forward,
+                      AppIcons.arrowForward,
                       color: AppTheme.onyxBackground,
                       size: 16,
                     ),

@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../services/google_places_service.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Renders either a bundled asset image or a remote network image
 /// with uniform disk caching, loading, and error fallback behaviors.
@@ -149,7 +150,7 @@ class FlashImage extends StatelessWidget {
         ),
       ),
       child: const Center(
-        child: Icon(Icons.draw_outlined, color: Color(0xFF4D5252), size: 26),
+        child: Icon(AppIcons.draw, color: Color(0xFF4D5252), size: 26),
       ),
     );
   }

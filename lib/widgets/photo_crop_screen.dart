@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_buttons.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_theme.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 enum CropShape {
   circle,
@@ -273,7 +274,7 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
           key: const Key('photo_crop_cancel_button'),
           tooltip: 'Close',
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: const Icon(Icons.close, color: AppTheme.textPrimary),
+          icon: const Icon(AppIcons.close, color: AppTheme.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(

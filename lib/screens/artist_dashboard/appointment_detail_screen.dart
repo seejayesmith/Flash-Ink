@@ -11,6 +11,7 @@ import '../../widgets/flash_image.dart';
 import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/pinned_bottom_action_scaffold.dart';
 import '../../widgets/user_avatar.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Full-screen view presenting comprehensive appointment details,
 /// including interactive Reschedule and Cancellation flows.
@@ -66,7 +67,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'In-Person Check-In',
+                    'Check In Client',
                     style: GoogleFonts.plusJakartaSans(
                       color: Colors.white,
                       fontSize: 18,
@@ -75,7 +76,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Ask ${_appointment.clientName} to open their Flash.Ink appointment and share their 6-digit check-in code to release the \$${_appointment.depositPaid} deposit to your Stripe account.',
+                    'Ask ${_appointment.clientName} for their 6-digit check-in code from their Flash.Ink appointment to confirm arrival and send the \$${_appointment.depositPaid} deposit to your Stripe account.',
                     style: GoogleFonts.plusJakartaSans(
                       color: const Color(0xFF919696),
                       fontSize: 13,
@@ -175,13 +176,13 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                               setModalState(() {
                                 isSubmitting = false;
                                 inlineError = result.errorMessage ??
-                                    'Unable to release deposit. Please try again.';
+                                    'Unable to complete check-in. Please try again.';
                               });
                             }
                           },
                     text: isSubmitting
-                        ? 'Releasing Deposit...'
-                        : 'Verify Code & Release Deposit',
+                        ? 'Checking In...'
+                        : 'Verify Code & Check In',
                     backgroundColor: const Color(0xFFEEC200),
                     foregroundColor: const Color(0xFF121414),
                   ),
@@ -429,7 +430,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.shield_outlined, color: Color(0xFFEEC200), size: 18),
+                        const Icon(AppIcons.shield, color: Color(0xFFEEC200), size: 18),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -538,7 +539,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
         leading: IconButton(
           key: const Key('appointment_back_button'),
           tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
+          icon: const Icon(AppIcons.chevronLeft, color: Colors.white, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -584,7 +585,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                       border: Border.all(color: const Color(0xFFEEC200).withAlpha(80)),
                     ),
                     child: const Icon(
-                      Icons.access_time_filled,
+                      AppIcons.clockFilled,
                       color: Color(0xFFEEC200),
                       size: 26,
                     ),
@@ -702,7 +703,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                         'Opening chat with ${_appointment.clientName}...',
                       );
                     },
-                    icon: const Icon(Icons.chat_bubble_outline, color: Color(0xFFEEC200)),
+                    icon: const Icon(AppIcons.chat, color: Color(0xFFEEC200)),
                   ),
                 ],
               ),
@@ -744,7 +745,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                           errorWidget: Container(
                             color: const Color(0xFF262929),
                             alignment: Alignment.center,
-                            child: const Icon(Icons.brush, color: Color(0xFF8C9191)),
+                            child: const Icon(AppIcons.brushFilled, color: Color(0xFF8C9191)),
                           ),
                         ),
                       ),
@@ -768,7 +769,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                       child: Row(
                         children: [
                           const Icon(
-                            Icons.healing_outlined,
+                            AppIcons.healing,
                             color: Color(0xFFEEC200),
                             size: 16,
                           ),
@@ -822,7 +823,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      const Icon(Icons.location_on_outlined, size: 16, color: Color(0xFF8C9191)),
+                      const Icon(AppIcons.location, size: 16, color: Color(0xFF8C9191)),
                       const SizedBox(width: 4),
                       Text(
                         _appointment.placement,
@@ -832,7 +833,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                         ),
                       ),
                       const SizedBox(width: 16),
-                      const Icon(Icons.timer_outlined, size: 16, color: Color(0xFF8C9191)),
+                      const Icon(AppIcons.timer, size: 16, color: Color(0xFF8C9191)),
                       const SizedBox(width: 4),
                       Text(
                         _appointment.duration,
@@ -930,8 +931,8 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
               AppButtons.primaryCTA(
                 key: const Key('artist_checkin_release_escrow_button'),
                 onPressed: _openEscrowCheckInSheet,
-                icon: Icons.verified_user_outlined,
-                text: 'Check In & Release Deposit',
+                icon: AppIcons.verifiedUser,
+                text: 'Check In Client',
                 backgroundColor: const Color(0xFFEEC200),
                 foregroundColor: const Color(0xFF121414),
               ),

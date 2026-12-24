@@ -9,6 +9,7 @@ import '../../../../theme/app_typography.dart';
 import '../../../../widgets/adaptive_glass_container.dart';
 import '../../../../widgets/fade_page_route.dart';
 import '../screens/account_recovery_hub_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Modal bottom sheet invoked from the verification screen when an OTP code
 /// has not arrived or cooldown has elapsed.
@@ -134,7 +135,7 @@ class DeliveryTroubleshootingSheet extends ConsumerWidget {
                         ),
                       ),
                       child: const Icon(
-                        Icons.mark_email_unread_outlined,
+                        AppIcons.emailUnread,
                         color: AppTheme.gold,
                         size: 24,
                       ),
@@ -177,7 +178,7 @@ class DeliveryTroubleshootingSheet extends ConsumerWidget {
                   child: Row(
                     children: [
                       Icon(
-                        isPhone ? Icons.phone_iphone : Icons.alternate_email,
+                        isPhone ? AppIcons.phoneMobile : AppIcons.alternateEmail,
                         color: AppTheme.navInactive,
                         size: 20,
                       ),
@@ -239,7 +240,7 @@ class DeliveryTroubleshootingSheet extends ConsumerWidget {
                 // Channel Options List
                 _buildChannelTile(
                   key: const Key('delivery_resend_sms_option'),
-                  icon: Icons.sms_outlined,
+                  icon: AppIcons.sms,
                   title: 'Resend SMS code',
                   subtitle: 'Send a fresh 6-digit text message to this device',
                   onTap: () {
@@ -250,7 +251,7 @@ class DeliveryTroubleshootingSheet extends ConsumerWidget {
                 AppGaps.gapSm,
                 _buildChannelTile(
                   key: const Key('delivery_voice_option'),
-                  icon: Icons.phone_in_talk_outlined,
+                  icon: AppIcons.phoneInTalk,
                   title: 'Voice Call verification',
                   subtitle: 'Receive an automated phone call dictating your code',
                   onTap: () {
@@ -261,7 +262,7 @@ class DeliveryTroubleshootingSheet extends ConsumerWidget {
                 AppGaps.gapSm,
                 _buildChannelTile(
                   key: const Key('delivery_switch_email_option'),
-                  icon: Icons.mail_outline_rounded,
+                  icon: AppIcons.email,
                   title: 'Switch to backup email',
                   subtitle: 'Verify using your linked recovery email address',
                   onTap: () {
@@ -285,7 +286,7 @@ class DeliveryTroubleshootingSheet extends ConsumerWidget {
                       );
                     },
                     icon: const Icon(
-                      Icons.help_outline_rounded,
+                      AppIcons.help,
                       color: AppTheme.gold,
                       size: 16,
                     ),
@@ -374,7 +375,7 @@ class DeliveryTroubleshootingSheet extends ConsumerWidget {
                     ),
                   ),
                   const Icon(
-                    Icons.chevron_right_rounded,
+                    AppIcons.chevronRight,
                     color: AppTheme.navInactive,
                     size: 20,
                   ),

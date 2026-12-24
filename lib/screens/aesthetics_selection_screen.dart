@@ -18,6 +18,7 @@ import '../features/onboarding/shared/onboarding_step_scaffold.dart';
 import 'account_creation_screen.dart';
 import 'profile_setup_screen.dart';
 import 'main_feed_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class AestheticsSelectionScreen extends StatefulWidget {
   final bool isGuest;
@@ -277,7 +278,7 @@ class _AestheticsSelectionScreenState extends State<AestheticsSelectionScreen>
           leading: IconButton(
             key: const Key('aesthetics_back_button'),
             tooltip: 'Back',
-            icon: const Icon(Icons.arrow_back, color: Color(0xFFF9FAFA)),
+            icon: const Icon(AppIcons.arrowBack, color: Color(0xFFF9FAFA)),
             onPressed: _handleBack,
           ),
           title: widget.isGuest

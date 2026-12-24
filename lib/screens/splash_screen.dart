@@ -19,6 +19,7 @@ import 'artist_onboarding/artist_info_screen.dart';
 import 'email_verification_screen.dart';
 import '../features/onboarding/shared/age_denied_screen.dart';
 import '../features/onboarding/shared/age_verification_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class SplashScreen extends StatefulWidget {
   /// The duration to keep the splash screen visible before routing.
@@ -394,7 +395,7 @@ class _SplashScreenState extends State<SplashScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
-                            Icons.wifi_off_rounded,
+                            AppIcons.wifiOff,
                             color: Color(0xFFEF4444),
                             size: 32,
                           ),
@@ -412,7 +413,7 @@ class _SplashScreenState extends State<SplashScreen> {
                           ElevatedButton.icon(
                             key: const Key('splash_retry_button'),
                             onPressed: _initializeAppAndRoute,
-                            icon: const Icon(Icons.refresh, size: 16),
+                            icon: const Icon(AppIcons.refresh, size: 16),
                             label: const Text('Retry'),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFFEEC200),

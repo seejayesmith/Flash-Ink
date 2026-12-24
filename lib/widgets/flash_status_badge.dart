@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_radius.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Shared pill badge for flash listings.
 ///
@@ -51,8 +52,8 @@ class FlashStatusBadge extends StatelessWidget {
         : const Color(0xFFEEC200);
     final String label = isClaimed ? 'CLAIMED' : '1 of 1';
     final IconData icon = isClaimed
-        ? Icons.lock_outline
-        : Icons.stars_rounded;
+        ? AppIcons.lock
+        : AppIcons.stars;
 
     return Container(
       padding: EdgeInsets.symmetric(

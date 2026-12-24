@@ -60,6 +60,8 @@ class UserRepository {
   Future<UserProfile> saveClientOnboarding({
     required String uid,
     String? email,
+    String? firstName,
+    String? lastName,
     String? displayName,
     String? username,
     String? photoUrl,
@@ -72,6 +74,17 @@ class UserRepository {
     bool? notificationsEnabled,
     bool profileCompleted = true,
   }) async {
+    final cleanFirstName = firstName?.trim();
+    final cleanLastName = lastName?.trim();
+    final combinedFullName = [
+      if (cleanFirstName != null && cleanFirstName.isNotEmpty) cleanFirstName,
+      if (cleanLastName != null && cleanLastName.isNotEmpty) cleanLastName,
+    ].join(' ');
+    final resolvedDisplayName =
+        (displayName != null && displayName.trim().isNotEmpty)
+            ? displayName.trim()
+            : (combinedFullName.isNotEmpty ? combinedFullName : null);
+
     double? resolvedLat = latitude;
     double? resolvedLng = longitude;
     String? resolvedCityState = cityState;
@@ -98,7 +111,13 @@ class UserRepository {
       return UserProfile(
         uid: uid,
         email: email ?? '',
-        displayName: displayName,
+        firstName: (cleanFirstName != null && cleanFirstName.isNotEmpty)
+            ? cleanFirstName
+            : null,
+        lastName: (cleanLastName != null && cleanLastName.isNotEmpty)
+            ? cleanLastName
+            : null,
+        displayName: resolvedDisplayName,
         username: username,
         photoUrl: photoUrl,
         createdAt: DateTime.now(),
@@ -132,7 +151,11 @@ class UserRepository {
       if (!existing.exists) 'role': 'client',
       if (!existing.exists) 'createdAt': FieldValue.serverTimestamp(),
       'email': ?email,
-      'displayName': ?displayName,
+      if (cleanFirstName != null && cleanFirstName.isNotEmpty)
+        'firstName': cleanFirstName,
+      if (cleanLastName != null && cleanLastName.isNotEmpty)
+        'lastName': cleanLastName,
+      'displayName': ?resolvedDisplayName,
       'username': ?resolvedUsername,
       'photoUrl': ?photoUrl,
       'photoURL': ?photoUrl,

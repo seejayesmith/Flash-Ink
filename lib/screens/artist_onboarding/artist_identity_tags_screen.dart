@@ -9,6 +9,7 @@ import '../../widgets/fade_page_route.dart';
 import '../../widgets/tattoo_background_wrapper.dart';
 import '../../features/onboarding/shared/onboarding_step_scaffold.dart';
 import 'artist_choose_style_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class ArtistIdentityTagsScreen extends StatefulWidget {
   final String artistName;
@@ -41,13 +42,7 @@ class ArtistIdentityTagsScreen extends StatefulWidget {
 }
 
 class _ArtistIdentityTagsScreenState extends State<ArtistIdentityTagsScreen> {
-  final Set<String> _selectedTags = {
-    'Vegan Inks',
-    'Queer-Owned',
-    'Private Studio',
-    'Deep Skin Experienced',
-    'Scent-Free',
-  };
+  final Set<String> _selectedTags = {};
 
   static const Map<String, List<String>> _sections = {
     'STYLE': [
@@ -139,6 +134,7 @@ class _ArtistIdentityTagsScreenState extends State<ArtistIdentityTagsScreen> {
           'Help clients find a space where they feel welcome by tagging your identity, vibe, and accommodations',
       ctaText: 'Done',
       ctaKey: const Key('done_identity_button'),
+      isCtaEnabled: _selectedTags.isNotEmpty,
       onCtaPressed: _proceedToChooseStyle,
       backgroundOverlay: const TattooBackgroundWrapper(child: SizedBox.expand()),
       child: Column(
@@ -213,7 +209,7 @@ class _ArtistIdentityTagsScreenState extends State<ArtistIdentityTagsScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (isSelected) ...[
-                            const Icon(Icons.check,
+                            const Icon(AppIcons.check,
                                 size: 14, color: Color(0xFFEEC200)),
                             const SizedBox(width: 6),
                           ],

@@ -18,6 +18,7 @@ import '../../../../widgets/flash_snack_bar.dart';
 import '../../../messages/domain/models/message_thread.dart';
 import '../../../messages/presentation/screens/chat_conversation_screen.dart';
 import '../../domain/models/appointment_item.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Comprehensive modal sheet displaying complete appointment session breakdown,
 /// including self-booked touch-up eligibility and booking for completed tattoos.
@@ -308,7 +309,7 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
         child: Row(
           children: [
             const Icon(
-              Icons.check_circle_outline_rounded,
+              AppIcons.checkCircle,
               color: Color(0xFF22C55E),
               size: 18,
             ),
@@ -347,7 +348,7 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
           Row(
             children: [
               const Icon(
-                Icons.shield_outlined,
+                AppIcons.shield,
                 color: AppTheme.gold,
                 size: 18,
               ),
@@ -422,7 +423,7 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
             AppButtons.primaryCTA(
               key: const Key('client_show_checkin_code_button'),
               onPressed: _isLoadingCheckIn ? null : _handleGenerateCheckInCode,
-              icon: Icons.qr_code_2_rounded,
+              icon: AppIcons.qrCode,
               text: _isLoadingCheckIn
                   ? 'Generating Code...'
                   : 'Show Check-In Code',
@@ -458,7 +459,7 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
             Row(
               children: [
                 const Icon(
-                  Icons.healing_outlined,
+                  AppIcons.healing,
                   color: AppTheme.gold,
                   size: 18,
                 ),
@@ -502,7 +503,7 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
                   ),
                 );
               },
-              icon: Icons.event_available_outlined,
+              icon: AppIcons.eventAvailable,
               text: eligibility.isFree
                   ? 'Book Free Touch-up'
                   : 'Book Touch-up (\$${eligibility.feeDollars})',
@@ -533,7 +534,7 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
             Row(
               children: [
                 const Icon(
-                  Icons.hourglass_top_rounded,
+                  AppIcons.hourglass,
                   color: AppTheme.gold,
                   size: 18,
                 ),
@@ -580,7 +581,7 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
             Row(
               children: [
                 const Icon(
-                  Icons.chat_bubble_outline_rounded,
+                  AppIcons.chat,
                   color: AppTheme.gold,
                   size: 18,
                 ),
@@ -610,7 +611,7 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
             AppButtons.secondaryCTA(
               key: const Key('touch_up_message_artist_button'),
               onPressed: () => _openChatWithArtist(context),
-              icon: Icons.chat_outlined,
+              icon: AppIcons.chat,
               text: 'Message ${appointment.artistName} in Chat',
               borderColor: AppTheme.goldBorder,
               foregroundColor: AppTheme.gold,
@@ -634,7 +635,7 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
         child: Row(
           children: [
             const Icon(
-              Icons.event_repeat_rounded,
+              AppIcons.eventRepeat,
               color: AppTheme.gold,
               size: 18,
             ),
@@ -797,21 +798,21 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
             const SizedBox(height: 16),
 
             // Session Logistics
-            _buildInfoRow(Icons.calendar_today_outlined, 'Date & Time',
+            _buildInfoRow(AppIcons.calendar, 'Date & Time',
                 '${_formatDate(appointment.dateTime)} at ${appointment.timeSlot}'),
             const SizedBox(height: 10),
             _buildInfoRow(
               appointment.isExactLocationUnlocked()
-                  ? Icons.location_on_outlined
-                  : Icons.lock_clock_outlined,
+                  ? AppIcons.location
+                  : AppIcons.lockClock,
               'Studio Address',
               appointment.effectiveStudioAddress(),
             ),
             const SizedBox(height: 10),
-            _buildInfoRow(Icons.pan_tool_outlined, 'Placement', appointment.placement),
+            _buildInfoRow(AppIcons.handStop, 'Placement', appointment.placement),
             if (appointment.isSilentAppointment) ...[
               const SizedBox(height: 10),
-              _buildInfoRow(Icons.volume_off_outlined, 'Session Type', 'Silent Appointment requested'),
+              _buildInfoRow(AppIcons.volumeOff, 'Session Type', 'Silent Appointment requested'),
             ],
             const SizedBox(height: 16),
 
@@ -883,7 +884,7 @@ class _AppointmentDetailModalState extends State<AppointmentDetailModal> {
                         studioName: appointment.studioName,
                       );
                     },
-                    icon: Icons.directions,
+                    icon: AppIcons.directions,
                     text: 'Directions',
                     borderColor: AppTheme.goldBorder,
                     foregroundColor: AppTheme.gold,

@@ -6,6 +6,7 @@ import '../widgets/adaptive_glass_container.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../services/auth_service.dart';
 import 'account_creation_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class RoleSelectionScreen extends StatefulWidget {
   final AuthService? authService;
@@ -79,7 +80,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                 ),
               ),
               Icon(
-                isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
+                isSelected ? AppIcons.checkCircleFilled : AppIcons.radioUnchecked,
                 color: isSelected
                     ? const Color(0xFFEEC200)
                     : const Color(0xFF4D5252),
@@ -229,14 +230,14 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                                         title: 'I get tattoos',
                                         description:
                                             'Discover artists, book\nappointments, and build your\ncollection.',
-                                        icon: Icons.favorite,
+                                        icon: AppIcons.favoriteFilled,
                                       ),
                                       _buildRoleCard(
                                         role: 'artist',
                                         title: 'I make tattoos',
                                         description:
                                             'Manage bookings, showcase your\nportfolio, and connect with\nclients.',
-                                        icon: Icons.brush,
+                                        icon: AppIcons.brushFilled,
                                       ),
                                     ],
                                   ),

@@ -23,6 +23,7 @@ import '../../widgets/guest_auth_prompt_bottom_sheet.dart';
 import '../artist/presentation/screens/artist_profile_screen.dart';
 import '../explore/domain/models/explore_studio.dart';
 import 'studio_map_screen.dart' show kDefaultGoogleMapsApiKey;
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Session-scoped reactive bookmark state for favorited tattoo studios.
 class FavoriteStudiosNotifier extends Notifier<Set<String>> {
@@ -593,7 +594,7 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
                             ),
                           ),
                           child: const Icon(
-                            Icons.arrow_back,
+                            AppIcons.arrowBack,
                             color: AppTheme.textPrimary,
                             size: 20,
                           ),
@@ -614,7 +615,7 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
               children: [
                 _buildCircleBarButton(
                   buttonKey: const Key('studio_share_button'),
-                  icon: Icons.share_outlined,
+                  icon: AppIcons.share,
                   iconColor: AppTheme.textPrimary,
                   tooltip: 'Share Shop',
                   onTap: () => _handleShare(studioName),
@@ -622,7 +623,7 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
                 const SizedBox(width: 2),
                 _buildCircleBarButton(
                   buttonKey: const Key('studio_favorite_button'),
-                  icon: isStudioFavorited ? Icons.favorite : Icons.favorite_border,
+                  icon: isStudioFavorited ? AppIcons.favoriteFilled : AppIcons.favorite,
                   iconColor: isStudioFavorited
                       ? _coralHeartColor
                       : AppTheme.textPrimary,
@@ -806,7 +807,7 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
                   ),
                   child: Center(
                     child: Icon(
-                      Icons.storefront_rounded,
+                      AppIcons.storefrontFilled,
                       color: AppTheme.gold.withAlpha(80),
                       size: 64,
                     ),
@@ -913,7 +914,7 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
               Row(
                 children: [
                   const Icon(
-                    Icons.location_on_rounded,
+                    AppIcons.locationFilled,
                     color: AppTheme.gold,
                     size: 15,
                   ),
@@ -992,7 +993,7 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 const Icon(
-                                  Icons.star_rounded,
+                                  AppIcons.starFilled,
                                   color: AppTheme.gold,
                                   size: 19,
                                 ),
@@ -1130,7 +1131,7 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
                         flex: hasPhoneNumber ? 5 : 1,
                         child: _buildQuickActionPill(
                           key: const Key('studio_info_website_row'),
-                          icon: Icons.language_rounded,
+                          icon: AppIcons.language,
                           label: 'Website',
                           onTap: () {
                             if (websiteUri != null && websiteUri.isNotEmpty) {
@@ -1149,7 +1150,7 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
                         flex: hasPhoneNumber ? 8 : 1,
                         child: _buildQuickActionPill(
                           key: const Key('studio_info_phone_row'),
-                          icon: Icons.phone_rounded,
+                          icon: AppIcons.phone,
                           label: hasPhoneNumber ? phoneNumber : 'Call Shop',
                           onTap: () {
                             if (hasPhoneNumber) {
@@ -1168,7 +1169,7 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
                         flex: hasPhoneNumber ? 6 : 1,
                         child: _buildQuickActionPill(
                           key: const Key('studio_directions_button'),
-                          icon: Icons.near_me_rounded,
+                          icon: AppIcons.nearMe,
                           label: 'Directions',
                           onTap: () => _handleDirections(effectiveStudio),
                         ),
@@ -1269,7 +1270,7 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
               border: Border.all(color: AppTheme.goldBadgeBorder),
             ),
             child: const Icon(
-              Icons.storefront_outlined,
+              AppIcons.storefront,
               color: AppTheme.gold,
               size: 20,
             ),
@@ -1329,7 +1330,7 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
                   child: Row(
                     children: [
                       const Icon(
-                        Icons.schedule_rounded,
+                        AppIcons.clock,
                         color: AppTheme.gold,
                         size: 18,
                       ),
@@ -1359,8 +1360,8 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
                       ],
                       Icon(
                         _hoursExpanded
-                            ? Icons.keyboard_arrow_up_rounded
-                            : Icons.keyboard_arrow_down_rounded,
+                            ? AppIcons.chevronUp
+                            : AppIcons.chevronDown,
                         color: AppTheme.navInactive,
                       ),
                     ],
@@ -1439,8 +1440,8 @@ class _StudioProfileContentState extends ConsumerState<_StudioProfileContent> {
                             5,
                             (idx) => Icon(
                               idx < review.rating.round()
-                                  ? Icons.star_rounded
-                                  : Icons.star_border_rounded,
+                                  ? AppIcons.starFilled
+                                  : AppIcons.star,
                               color: AppTheme.gold,
                               size: 14,
                             ),
@@ -1545,7 +1546,7 @@ class _StudioResidentArtistCard extends StatelessWidget {
                       : Container(
                           color: AppTheme.onyxContainer,
                           child: const Icon(
-                            Icons.person,
+                            AppIcons.personFilled,
                             color: AppTheme.gold,
                             size: 32,
                           ),
@@ -1651,7 +1652,7 @@ class _StudioResidentArtistCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
-                              Icons.star_rounded,
+                              AppIcons.starFilled,
                               color: AppTheme.gold,
                               size: 17,
                             ),

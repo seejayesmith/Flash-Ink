@@ -6,6 +6,7 @@ import '../../../theme/app_radius.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/adaptive_glass_container.dart';
 import '../../../widgets/flash_snack_bar.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Shows a shared confirmation dialog when blocking date(s) that already have
 /// confirmed appointments or active 24h custom holds.
@@ -327,7 +328,7 @@ class _ManageTimeOffSheetState extends State<ManageTimeOffSheet> {
                   key: const Key('time_off_close_button'),
                   tooltip: 'Close',
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, color: AppTheme.navInactiveAlt),
+                  icon: const Icon(AppIcons.close, color: AppTheme.navInactiveAlt),
                 ),
               ],
             ),
@@ -369,7 +370,7 @@ class _ManageTimeOffSheetState extends State<ManageTimeOffSheet> {
                     _viewMonth =
                         DateTime(_viewMonth.year, _viewMonth.month - 1, 1);
                   }),
-                  icon: const Icon(Icons.chevron_left, color: Colors.white),
+                  icon: const Icon(AppIcons.chevronLeft, color: Colors.white),
                 ),
                 Flexible(
                   child: FittedBox(
@@ -391,7 +392,7 @@ class _ManageTimeOffSheetState extends State<ManageTimeOffSheet> {
                     _viewMonth =
                         DateTime(_viewMonth.year, _viewMonth.month + 1, 1);
                   }),
-                  icon: const Icon(Icons.chevron_right, color: Colors.white),
+                  icon: const Icon(AppIcons.chevronRight, color: Colors.white),
                 ),
               ],
             ),

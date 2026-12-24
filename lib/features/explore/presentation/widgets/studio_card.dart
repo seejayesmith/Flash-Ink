@@ -4,6 +4,7 @@ import '../../../../theme/app_radius.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../widgets/flash_image.dart';
 import '../../domain/models/explore_studio.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Card component displaying tattoo studio details, resident artists, and style specialties.
 class StudioCard extends StatelessWidget {
@@ -71,7 +72,7 @@ class StudioCard extends StatelessWidget {
                       bottom: 10,
                       child: Row(
                         children: [
-                          const Icon(Icons.star, color: AppTheme.gold, size: 14),
+                          const Icon(AppIcons.starFilled, color: AppTheme.gold, size: 14),
                           const SizedBox(width: 4),
                           Text(
                             '${studio.rating} (${studio.reviewCount} reviews)',
@@ -137,7 +138,7 @@ class StudioCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   Row(
                     children: [
-                      const Icon(Icons.location_on_outlined, color: AppTheme.navInactive, size: 13),
+                      const Icon(AppIcons.location, color: AppTheme.navInactive, size: 13),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(

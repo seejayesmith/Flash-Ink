@@ -28,6 +28,7 @@ import '../widgets/artist_stats_row.dart';
 import '../widgets/custom_request_banner.dart';
 import '../widgets/flash_piece_card.dart';
 import '../widgets/studio_policies_card.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Segmented view modes for the artist showcase grid.
 enum ArtistShowcaseTab {
@@ -476,7 +477,7 @@ class _ArtistProfileContentState extends ConsumerState<_ArtistProfileContent> {
                             ),
                           ),
                           child: const Icon(
-                            Icons.arrow_back,
+                            AppIcons.arrowBack,
                             color: AppTheme.textPrimary,
                             size: 20,
                           ),
@@ -532,7 +533,7 @@ class _ArtistProfileContentState extends ConsumerState<_ArtistProfileContent> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.stars_rounded, color: AppTheme.gold, size: 22),
+                      const Icon(AppIcons.stars, color: AppTheme.gold, size: 22),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -636,6 +637,8 @@ class _ArtistProfileContentState extends ConsumerState<_ArtistProfileContent> {
                             builder: (context) => FlashDetailsScreen(
                               flash: item,
                               artist: effectiveArtist,
+                              isVipEarlyAccess: widget.isVipEarlyAccess,
+                              authService: widget.authService,
                             ),
                           ),
                         );
@@ -1066,7 +1069,7 @@ class _BannerSourceBottomSheet extends StatelessWidget {
                                     shape: BoxShape.circle,
                                   ),
                                   child: const Icon(
-                                    Icons.check,
+                                    AppIcons.check,
                                     size: 12,
                                     color: AppTheme.onyxBackground,
                                   ),
@@ -1083,7 +1086,7 @@ class _BannerSourceBottomSheet extends StatelessWidget {
             const SizedBox(height: 18),
             _buildOptionTile(
               key: const Key('banner_source_camera'),
-              icon: Icons.camera_alt_outlined,
+              icon: AppIcons.camera,
               label: 'Take a Picture',
               subtitle: 'Capture a new photo for your header banner',
               onTap: () => _pickAndCrop(context, ImageSource.camera),
@@ -1091,7 +1094,7 @@ class _BannerSourceBottomSheet extends StatelessWidget {
             const SizedBox(height: 10),
             _buildOptionTile(
               key: const Key('banner_source_gallery'),
-              icon: Icons.photo_library_outlined,
+              icon: AppIcons.photoLibrary,
               label: 'Upload a Photo',
               subtitle: 'Choose any image from your photo library',
               onTap: () => _pickAndCrop(context, ImageSource.gallery),
@@ -1100,7 +1103,7 @@ class _BannerSourceBottomSheet extends StatelessWidget {
               const SizedBox(height: 10),
               _buildOptionTile(
                 key: const Key('banner_source_reset'),
-                icon: Icons.autorenew_rounded,
+                icon: AppIcons.autorenew,
                 label: 'Reset to Most Recent Flash',
                 subtitle: 'Automatically display your latest uploaded flash photo',
                 iconColor: AppTheme.gold,
@@ -1198,7 +1201,7 @@ class _BannerSourceBottomSheet extends StatelessWidget {
                   ),
                 ),
                 const Icon(
-                  Icons.chevron_right_rounded,
+                  AppIcons.chevronRight,
                   color: Color(0xFF919696),
                   size: 20,
                 ),

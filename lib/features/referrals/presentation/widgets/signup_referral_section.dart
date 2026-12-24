@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../theme/app_radius.dart';
 import '../../../../theme/app_theme.dart';
 import '../../domain/models/client_referral_summary.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Compact referral invite banner or collapsible code input for client sign-up.
 class SignupReferralSection extends StatefulWidget {
@@ -189,8 +190,8 @@ class _SignupReferralSectionState extends State<SignupReferralSection> {
                   const SizedBox(width: 4),
                   Icon(
                     _isExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
+                        ? AppIcons.chevronUp
+                        : AppIcons.chevronDown,
                     color: AppTheme.navInactive,
                     size: 16,
                   ),

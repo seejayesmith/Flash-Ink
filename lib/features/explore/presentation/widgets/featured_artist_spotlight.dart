@@ -7,6 +7,7 @@ import '../../../../theme/app_radius.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../widgets/flash_image.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Row 2: Featured Artist spotlight card (not location based).
 class FeaturedArtistSpotlight extends StatelessWidget {
@@ -69,7 +70,7 @@ class FeaturedArtistSpotlight extends StatelessWidget {
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) => Container(
                             color: AppTheme.onyxContainer,
-                            child: const Icon(Icons.person, color: AppTheme.gold),
+                            child: const Icon(AppIcons.personFilled, color: AppTheme.gold),
                           ),
                         ),
                       ),
@@ -83,7 +84,7 @@ class FeaturedArtistSpotlight extends StatelessWidget {
                             children: [
                               Flexible(
                                 child: Text(
-                                  artist.name,
+                                  artist.displayHandle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.plusJakartaSans(
@@ -109,7 +110,7 @@ class FeaturedArtistSpotlight extends StatelessWidget {
                           const SizedBox(height: 2),
                           Row(
                             children: [
-                              const Icon(Icons.star, color: AppTheme.gold, size: 13),
+                              const Icon(AppIcons.starFilled, color: AppTheme.gold, size: 13),
                               const SizedBox(width: 3),
                               Expanded(
                                 child: Text(

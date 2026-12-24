@@ -11,6 +11,7 @@ import '../../widgets/keyboard_collapse_button.dart';
 import '../../widgets/tattoo_background_wrapper.dart';
 import '../../features/onboarding/shared/onboarding_step_scaffold.dart';
 import 'artist_stripe_setup_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class ArtistChooseStyleScreen extends StatefulWidget {
   final String artistName;
@@ -58,11 +59,7 @@ class _ArtistChooseStyleScreenState extends State<ArtistChooseStyleScreen> {
     'Japanese',
   ];
 
-  final Set<String> _selectedStyles = {
-    'Vegan Inks',
-    'Fine-line',
-    'Traditional',
-  };
+  final Set<String> _selectedStyles = {};
 
   void _toggleStyle(String style) {
     setState(() {
@@ -190,6 +187,7 @@ class _ArtistChooseStyleScreenState extends State<ArtistChooseStyleScreen> {
       subtitle: 'Pick the styles you specialize in so clients searching for your specific aesthetic can easily find your profile and flash',
       ctaText: 'Done',
       ctaKey: const Key('done_styles_button'),
+      isCtaEnabled: _selectedStyles.isNotEmpty,
       onCtaPressed: () => _proceedToShareScreen(),
       backgroundOverlay: const TattooBackgroundWrapper(child: SizedBox.expand()),
       child: Column(
@@ -242,7 +240,7 @@ class _ArtistChooseStyleScreenState extends State<ArtistChooseStyleScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (isSelected) ...[
-                                  const Icon(Icons.check,
+                                  const Icon(AppIcons.check,
                                       size: 14, color: Color(0xFFEEC200)),
                                   const SizedBox(width: 6),
                                 ],
@@ -294,7 +292,7 @@ class _ArtistChooseStyleScreenState extends State<ArtistChooseStyleScreen> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.add,
+                              const Icon(AppIcons.add,
                                   size: 14, color: Color(0xFF919696)),
                               const SizedBox(width: 6),
                               Text(

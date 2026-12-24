@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import 'flash_image.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Custom painter for the dashed circular guide ring around the profile avatar.
 class DashedCirclePainter extends CustomPainter {
@@ -199,7 +200,7 @@ class ProfileAvatarPlaceholder extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: const Icon(
-                    Icons.camera_alt_outlined,
+                    AppIcons.camera,
                     size: 56,
                     color: Color(0xFF8C9191),
                   ),
@@ -239,7 +240,7 @@ class ProfileAvatarPlaceholder extends StatelessWidget {
                               ],
                             ),
                             child: const Icon(
-                              Icons.add,
+                              AppIcons.add,
                               color: Color(0xFF121414),
                               size: 24,
                             ),
@@ -344,7 +345,7 @@ class ProfileAvatarPlaceholder extends StatelessWidget {
                             ],
                           ),
                           child: const Icon(
-                            Icons.edit_outlined,
+                            AppIcons.edit,
                             color: Color(0xFF121414),
                             size: 20,
                           ),

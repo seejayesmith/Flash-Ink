@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Status of a client on an artist's VIP waitlist.
 enum WaitlistStatus {
-  waiting('Waiting', Color(0xFFEEC200), Icons.hourglass_top_rounded),
-  earlyAccessSent('Early Access Sent', Color(0xFF38BDF8), Icons.send_rounded),
-  booked('Booked', Color(0xFF22C55E), Icons.check_circle_rounded),
-  archived('Archived', Color(0xFF919696), Icons.archive_outlined);
+  waiting('Waiting', Color(0xFFEEC200), AppIcons.hourglass),
+  earlyAccessSent('Early Access Sent', Color(0xFF38BDF8), AppIcons.send),
+  booked('Booked', Color(0xFF22C55E), AppIcons.checkCircleFilled),
+  archived('Archived', Color(0xFF919696), AppIcons.archive);
 
   final String label;
   final Color badgeColor;

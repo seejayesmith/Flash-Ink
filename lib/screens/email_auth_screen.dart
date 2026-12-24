@@ -16,6 +16,7 @@ import '../widgets/flash_snack_bar.dart';
 import '../widgets/pinned_bottom_action_scaffold.dart';
 import 'artist_onboarding/artist_info_screen.dart';
 import 'profile_setup_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class EmailAuthScreen extends StatefulWidget {
   final String role;
@@ -318,8 +319,8 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                       ),
                       child: Icon(
                         _linkSent
-                            ? Icons.mark_email_read_outlined
-                            : Icons.mail_outline,
+                            ? AppIcons.emailRead
+                            : AppIcons.email,
                         color: const Color(0xFFEEC200),
                         size: 36,
                       ),
@@ -362,7 +363,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
                       hintText: 'you@example.com',
-                      prefixIcon: Icons.email_outlined,
+                      prefixIcon: AppIcons.email,
                       validator: (v) {
                         final trimmed = v?.trim() ?? '';
                         if (trimmed.isEmpty ||
@@ -390,7 +391,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                       child: Row(
                         children: [
                           const Icon(
-                            Icons.error_outline,
+                            AppIcons.error,
                             color: Color(0xFFEF4444),
                             size: 18,
                           ),

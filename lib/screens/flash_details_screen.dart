@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../core/mock/mock_data_config.dart';
 import '../models/artist.dart';
 import '../providers/app_providers.dart';
 import '../services/auth_service.dart';
+import '../services/notification_service.dart';
 import '../theme/app_buttons.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/flash_image.dart';
@@ -13,15 +15,20 @@ import '../widgets/flash_snack_bar.dart';
 import '../widgets/flash_status_badge.dart';
 import '../widgets/guest_auth_prompt_bottom_sheet.dart';
 import 'booking/flash_booking_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class FlashDetailsScreen extends StatelessWidget {
   final FlashArtwork flash;
   final Artist? artist;
+  final bool isVipEarlyAccess;
+  final AuthService? authService;
 
   const FlashDetailsScreen({
     super.key,
     required this.flash,
     this.artist,
+    this.isVipEarlyAccess = false,
+    this.authService,
   });
 
   @override
@@ -29,6 +36,8 @@ class FlashDetailsScreen extends StatelessWidget {
     final content = _FlashDetailsContent(
       flash: flash,
       artist: artist,
+      isVipEarlyAccess: isVipEarlyAccess,
+      authService: authService,
     );
     final hasScope =
         context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
@@ -42,10 +51,14 @@ class FlashDetailsScreen extends StatelessWidget {
 class _FlashDetailsContent extends ConsumerStatefulWidget {
   final FlashArtwork flash;
   final Artist? artist;
+  final bool isVipEarlyAccess;
+  final AuthService? authService;
 
   const _FlashDetailsContent({
     required this.flash,
     this.artist,
+    this.isVipEarlyAccess = false,
+    this.authService,
   });
 
   @override
@@ -55,6 +68,7 @@ class _FlashDetailsContent extends ConsumerStatefulWidget {
 
 class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
   bool _isClaimed = false;
+  bool _isUpdatingBooksAlert = false;
 
   @override
   void initState() {
@@ -98,10 +112,99 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
   }
 
 
+  Artist? _resolveEffectiveArtist() {
+    final artistId = (widget.artist?.id.trim().isNotEmpty == true)
+        ? widget.artist!.id.trim()
+        : widget.flash.artistId.trim();
+    if (artistId.isEmpty) return widget.artist;
+    if (MockDataConfig.isEnabled && widget.artist != null) {
+      return widget.artist;
+    }
+    final liveArtistAsync =
+        ref.watch(artistDetailWithDistanceProvider(artistId));
+    return liveArtistAsync.maybeWhen(
+      data: (live) => live ?? widget.artist,
+      orElse: () => widget.artist,
+    );
+  }
+
+  String _resolveArtistId(Artist? artist) {
+    final fromArtist = artist?.id.trim() ?? '';
+    if (fromArtist.isNotEmpty) return fromArtist;
+    return widget.flash.artistId.trim();
+  }
+
+  String _resolveArtistName(Artist? artist) {
+    final fromArtist = artist?.name.trim() ?? '';
+    if (fromArtist.isNotEmpty) return fromArtist;
+    final fromFlash = widget.flash.artistName?.trim() ?? '';
+    if (fromFlash.isNotEmpty) return fromFlash;
+    return 'this artist';
+  }
+
+  Future<void> _toggleBooksOpenNotification(Artist? artist) async {
+    if (_isUpdatingBooksAlert) return;
+
+    final firestore = ref.read(firebaseFirestoreProvider);
+    final authenticated = await GuestAuthPromptBottomSheet.ensureAuthenticated(
+      context,
+      actionType: AuthActionPromptType.waitlist,
+      authService: widget.authService,
+      firestore: firestore,
+    );
+    if (!authenticated || !mounted) return;
+
+    final artistId = _resolveArtistId(artist);
+    if (artistId.isEmpty) return;
+
+    final artistName = _resolveArtistName(artist);
+    final currentlySubscribed =
+        ref.read(savedArtistIdsProvider).contains(artistId);
+    final nextSubscribed = !currentlySubscribed;
+
+    setState(() => _isUpdatingBooksAlert = true);
+    try {
+      await ref
+          .read(savedArtistIdsProvider.notifier)
+          .setSaved(artistId, isSaved: nextSubscribed);
+
+      if (nextSubscribed) {
+        final uid = ref.read(activeUidProvider) ??
+            widget.authService?.currentUser?.uid ??
+            AuthService.devMockUser?.uid;
+        if (uid != null && uid.isNotEmpty) {
+          await NotificationService.updatePreference(
+            uid,
+            key: 'booksOpenAlerts',
+            value: true,
+            firestore: firestore,
+          );
+        }
+      }
+
+      if (!mounted) return;
+      if (nextSubscribed) {
+        FlashSnackBar.showSuccess(
+          context,
+          "We'll notify you as soon as $artistName opens their books.",
+        );
+      } else {
+        FlashSnackBar.showInfo(
+          context,
+          'Books open alerts turned off for $artistName.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isUpdatingBooksAlert = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final flash = widget.flash;
-    final artist = widget.artist;
+    final artist = _resolveEffectiveArtist();
     final isFavorited = ref.watch(savedFlashIdsProvider).contains(flash.id);
 
     return Scaffold(
@@ -118,7 +221,7 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
         leading: IconButton(
           tooltip: 'Back',
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: const Icon(Icons.arrow_back, color: Color(0xFFF9FAFA)),
+          icon: const Icon(AppIcons.arrowBack, color: Color(0xFFF9FAFA)),
           onPressed: () => Navigator.pop(context, _isClaimed),
         ),
         title: Text(
@@ -136,7 +239,7 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
             tooltip: isFavorited ? 'Remove from saved' : 'Save flash artwork',
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             icon: Icon(
-              isFavorited ? Icons.favorite : Icons.favorite_border,
+              isFavorited ? AppIcons.favoriteFilled : AppIcons.favorite,
               color: isFavorited ? const Color(0xFFEF4444) : const Color(0xFFF9FAFA),
             ),
             onPressed: () async {
@@ -293,7 +396,7 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
                                           fit: BoxFit.cover,
                                           errorBuilder: (_, _, _) => Container(
                                             color: const Color(0xFF262929),
-                                            child: const Icon(Icons.person, color: Color(0xFFEEC200), size: 20),
+                                            child: const Icon(AppIcons.personFilled, color: Color(0xFFEEC200), size: 20),
                                           ),
                                         )
                                       : Image.asset(
@@ -301,7 +404,7 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
                                           fit: BoxFit.cover,
                                           errorBuilder: (_, _, _) => Container(
                                             color: const Color(0xFF262929),
-                                            child: const Icon(Icons.person, color: Color(0xFFEEC200), size: 20),
+                                            child: const Icon(AppIcons.personFilled, color: Color(0xFFEEC200), size: 20),
                                           ),
                                         ),
                                 ),
@@ -331,7 +434,7 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
                                 ),
                               ),
                               const Icon(
-                                Icons.chevron_right,
+                                AppIcons.chevronRight,
                                 color: Color(0xFF919696),
                               ),
                             ],
@@ -342,7 +445,7 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
                       const SizedBox(height: 12),
                     ],
                     const SizedBox(height: AppSpacing.spaceLg),
-                    _buildInlineCTA(flash),
+                    _buildInlineCTA(flash, artist),
                   ],
                 ),
               ),
@@ -350,20 +453,84 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
           );
         }
 
-  bool _isOwnFlashListing(FlashArtwork flash) {
-    String? currentUid = AuthService.devMockUser?.uid;
+  bool _isOwnFlashListing(FlashArtwork flash, Artist? artist) {
+    String? currentUid =
+        widget.authService?.currentUser?.uid ?? AuthService.devMockUser?.uid;
     if (currentUid == null || currentUid.isEmpty) {
       try {
         currentUid = FirebaseAuth.instance.currentUser?.uid;
       } catch (_) {}
     }
     if (currentUid == null || currentUid.isEmpty) return false;
-    final artistId = widget.artist?.id ?? flash.artistId;
+    final artistId = _resolveArtistId(artist);
     return artistId.isNotEmpty && artistId == currentUid;
   }
 
-  Widget _buildInlineCTA(FlashArtwork flash) {
-    final bool isOwnListing = _isOwnFlashListing(flash);
+  Widget _buildInlineCTA(FlashArtwork flash, Artist? artist) {
+    final bool isOwnListing = _isOwnFlashListing(flash, artist);
+    final bool isBooksClosed =
+        artist != null && !artist.isBooksOpen && !widget.isVipEarlyAccess;
+    final String artistId = _resolveArtistId(artist);
+    final String artistName = _resolveArtistName(artist);
+
+    if (!isOwnListing && !_isClaimed && isBooksClosed) {
+      final bool isSubscribed = artistId.isNotEmpty &&
+          ref.watch(savedArtistIdsProvider).contains(artistId);
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isSubscribed)
+            AppButtons.secondaryCTA(
+              key: const Key('flash_details_notify_books_open_button'),
+              onPressed: () => _toggleBooksOpenNotification(artist),
+              text: 'Notifying When Books Open',
+              icon: AppIcons.notificationsActive,
+              isLoading: _isUpdatingBooksAlert,
+              borderColor: const Color(0xFFEEC200),
+              foregroundColor: const Color(0xFFEEC200),
+              backgroundColor: const Color(0xFF262214),
+            )
+          else
+            AppButtons.primaryCTA(
+              key: const Key('flash_details_notify_books_open_button'),
+              onPressed: () => _toggleBooksOpenNotification(artist),
+              text: 'Notify Me When Books Are Open',
+              icon: AppIcons.notifications,
+              isLoading: _isUpdatingBooksAlert,
+              backgroundColor: const Color(0xFFEEC200),
+              foregroundColor: const Color(0xFF121414),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  AppIcons.info,
+                  color: Color(0xFF919696),
+                  size: 14,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    isSubscribed
+                        ? "You'll get a push alert as soon as $artistName opens their books"
+                        : "$artistName's books are currently closed • Get alerted when bookings open",
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: const Color(0xFF919696),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
     final bool isDisabled = _isClaimed || isOwnListing;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -385,7 +552,7 @@ class _FlashDetailsContentState extends ConsumerState<_FlashDetailsContent> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Icon(
-                  Icons.info_outline,
+                  AppIcons.info,
                   color: Color(0xFF919696),
                   size: 14,
                 ),

@@ -9,6 +9,7 @@ import '../theme/app_radius.dart';
 import '../theme/app_theme.dart';
 import 'adaptive_glass_container.dart';
 import 'app_underlined_field.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Modal bottom sheet that prompts users to re-authenticate when attempting
 /// sensitive actions (such as account deletion) when Firebase throws `requires-recent-login`.
@@ -345,7 +346,7 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
                       ),
                     ),
                     child: const Icon(
-                      Icons.shield_outlined,
+                      AppIcons.shield,
                       color: AppTheme.gold,
                       size: 24,
                     ),
@@ -393,7 +394,7 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Icon(
-                      Icons.info_outline,
+                      AppIcons.info,
                       color: Color(0xFF8C9191),
                       size: 18,
                     ),
@@ -430,7 +431,7 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
                   child: Row(
                     children: [
                       const Icon(
-                        Icons.error_outline,
+                        AppIcons.error,
                         color: Color(0xFFEF4444),
                         size: 18,
                       ),
@@ -511,7 +512,7 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
           AppButtons.primaryCTA(
             key: const Key('reauth_send_email_link_button'),
             onPressed: _isSendingEmailLink ? null : _sendEmailReauthLink,
-            icon: Icons.mark_email_read_outlined,
+            icon: AppIcons.emailRead,
             text: 'Send Verification Link',
             isLoading: _isSendingEmailLink,
             backgroundColor: AppTheme.gold,
@@ -539,7 +540,7 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
                   )
                 else
                   const Icon(
-                    Icons.mark_email_read_outlined,
+                    AppIcons.emailRead,
                     color: AppTheme.gold,
                     size: 20,
                   ),
@@ -608,7 +609,7 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
           AppButtons.primaryCTA(
             key: const Key('reauth_send_code_button'),
             onPressed: _isSendingCode ? null : _sendPhoneCode,
-            icon: Icons.sms_outlined,
+            icon: AppIcons.sms,
             text: 'Send Verification SMS',
             isLoading: _isSendingCode,
             backgroundColor: AppTheme.gold,
@@ -633,7 +634,7 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
               hintText: '123456',
               prefixIcon: const Padding(
                 padding: EdgeInsets.only(right: 12.0),
-                child: Icon(Icons.lock_clock_outlined, size: 20),
+                child: Icon(AppIcons.lockClock, size: 20),
               ),
               prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 24),
             ),
@@ -696,7 +697,7 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
           AppButtons.primaryCTA(
             key: const Key('reauth_google_button'),
             onPressed: _isSubmitting ? null : _submitGoogle,
-            icon: Icons.g_mobiledata,
+            icon: AppIcons.google,
             text: 'Verify with Google',
             isLoading: _isSubmitting,
           )
@@ -704,7 +705,7 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
           AppButtons.destructiveCTA(
             key: const Key('reauth_google_button'),
             onPressed: _isSubmitting ? null : _submitGoogle,
-            icon: Icons.g_mobiledata,
+            icon: AppIcons.google,
             text: 'Verify with Google & Delete',
             isLoading: _isSubmitting,
           ),
@@ -717,7 +718,7 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
       return AppButtons.primaryCTA(
         key: const Key('reauth_apple_button'),
         onPressed: _isSubmitting ? null : _submitApple,
-        icon: Icons.apple,
+        icon: AppIcons.apple,
         text: 'Verify with Apple',
         isLoading: _isSubmitting,
       );
@@ -725,7 +726,7 @@ class _ReauthenticationBottomSheetState extends State<ReauthenticationBottomShee
     return AppButtons.destructiveCTA(
       key: const Key('reauth_apple_button'),
       onPressed: _isSubmitting ? null : _submitApple,
-      icon: Icons.apple,
+      icon: AppIcons.apple,
       text: 'Verify with Apple & Delete',
       isLoading: _isSubmitting,
     );

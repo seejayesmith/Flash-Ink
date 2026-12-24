@@ -10,6 +10,7 @@ import '../../widgets/adaptive_glass_container.dart';
 import '../../widgets/app_underlined_field.dart';
 import '../../widgets/flash_image.dart';
 import '../../widgets/flash_snack_bar.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Bottom sheet dialog for artists to add friends, family, or VIP clients to their waitlist.
 /// Supports both searching registered Flash users and manual entry for friends not yet on Flash.
@@ -219,7 +220,7 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
                   key: const Key('close_waitlist_sheet'),
                   tooltip: 'Close',
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF8C9191)),
+                  icon: const Icon(AppIcons.close, color: Color(0xFF8C9191)),
                 ),
               ],
             ),
@@ -247,14 +248,14 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
                       Expanded(
                         child: _buildModeTab(
                           index: 0,
-                          icon: Icons.search_rounded,
+                          icon: AppIcons.search,
                           label: 'Flash Profiles',
                         ),
                       ),
                       Expanded(
                         child: _buildModeTab(
                           index: 1,
-                          icon: Icons.person_add_alt_1_rounded,
+                          icon: AppIcons.personAdd,
                           label: 'Manual Contact',
                         ),
                       ),
@@ -295,9 +296,9 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Expanded(child: _buildTypePill('Custom', Icons.brush_rounded)),
+                    Expanded(child: _buildTypePill('Custom', AppIcons.brushFilled)),
                     const SizedBox(width: 12),
-                    Expanded(child: _buildTypePill('Flash', Icons.flash_on_rounded)),
+                    Expanded(child: _buildTypePill('Flash', AppIcons.flashFilled)),
                   ],
                 ),
 
@@ -478,7 +479,7 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
             ).copyWith(
               leadingDistribution: TextLeadingDistribution.even,
             ),
-            prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF919696), size: 20),
+            prefixIcon: const Icon(AppIcons.search, color: Color(0xFF919696), size: 20),
             filled: true,
             fillColor: const Color(0xFF1B1E1E),
             border: OutlineInputBorder(
@@ -524,7 +525,7 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
                 TextButton.icon(
                   onPressed: () => setState(() => _activeTabIndex = 1),
                   icon: const Icon(
-                    Icons.person_add_alt_1_rounded,
+                    AppIcons.personAdd,
                     color: Color(0xFFEEC200),
                     size: 16,
                   ),
@@ -584,7 +585,7 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
                                       ),
                                     )
                                   : const Icon(
-                                      Icons.person_rounded,
+                                      AppIcons.personFilled,
                                       color: Color(0xFFEEC200),
                                       size: 18,
                                     ),
@@ -613,7 +614,7 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
                               ),
                             ),
                             if (isSelected)
-                              const Icon(Icons.check_circle_rounded, color: Color(0xFFEEC200), size: 18),
+                              const Icon(AppIcons.checkCircleFilled, color: Color(0xFFEEC200), size: 18),
                           ],
                         ),
                       ),
@@ -871,7 +872,7 @@ class _AddWaitlistEntrySheetState extends State<AddWaitlistEntrySheet> {
                       if (isSelected)
                         Container(
                           color: const Color(0xFFEEC200).withAlpha(80),
-                          child: const Icon(Icons.check_rounded,
+                          child: const Icon(AppIcons.check,
                               color: Colors.white, size: 20),
                         ),
                     ],

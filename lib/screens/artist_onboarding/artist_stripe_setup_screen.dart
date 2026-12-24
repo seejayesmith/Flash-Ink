@@ -16,6 +16,7 @@ import '../../widgets/fade_page_route.dart';
 import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/tattoo_background_wrapper.dart';
 import 'artist_share_link_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Step 9 of 10 in Artist Onboarding: Connect or create a live Stripe Express
 /// payout account, or defer setup until later (with explicit notice that books
@@ -240,7 +241,7 @@ class _ArtistStripeSetupScreenState extends State<ArtistStripeSetupScreen>
               text: _status.hasAccount
                   ? 'Continue Stripe Setup'
                   : 'Connect or Create Stripe Account',
-              icon: Icons.open_in_new_rounded,
+              icon: AppIcons.openInNew,
               isLoading: _isLaunchingOrChecking,
               onPressed: _isLaunchingOrChecking ? null : _handleConnectStripe,
               backgroundColor: AppTheme.gold,
@@ -283,7 +284,7 @@ class _ArtistStripeSetupScreenState extends State<ArtistStripeSetupScreen>
                         ),
                       ),
                       child: const Icon(
-                        Icons.account_balance_outlined,
+                        AppIcons.accountBalance,
                         color: Color(0xFFA5A0FF),
                         size: 20,
                       ),
@@ -316,21 +317,21 @@ class _ArtistStripeSetupScreenState extends State<ArtistStripeSetupScreen>
                 ),
                 const SizedBox(height: 18),
                 _buildBenefitRow(
-                  icon: Icons.link_rounded,
+                  icon: AppIcons.link,
                   title: 'Link existing or create new',
                   description:
                       'Already use Stripe? Sign in to link it, or create a new Express account in ~3 minutes.',
                 ),
                 const SizedBox(height: 14),
                 _buildBenefitRow(
-                  icon: Icons.verified_user_outlined,
+                  icon: AppIcons.verifiedUser,
                   title: 'Protected deposit escrow',
                   description:
                       'Client deposits are held safely and sent directly to your bank or debit card.',
                 ),
                 const SizedBox(height: 14),
                 _buildBenefitRow(
-                  icon: Icons.bolt_rounded,
+                  icon: AppIcons.flashFilled,
                   title: '0% fee on your first 2 bookings',
                   description:
                       'Keep 100% of your platform fee allowance on your first two Flash.Ink bookings.',
@@ -413,7 +414,7 @@ class _ArtistStripeSetupScreenState extends State<ArtistStripeSetupScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(
-            Icons.check_circle_rounded,
+            AppIcons.checkCircleFilled,
             color: Color(0xFF22C55E),
             size: 22,
           ),
@@ -461,7 +462,7 @@ class _ArtistStripeSetupScreenState extends State<ArtistStripeSetupScreen>
       child: Row(
         children: [
           const Icon(
-            Icons.hourglass_top_rounded,
+            AppIcons.hourglass,
             color: AppTheme.gold,
             size: 20,
           ),
@@ -511,7 +512,7 @@ class _ArtistStripeSetupScreenState extends State<ArtistStripeSetupScreen>
           const Padding(
             padding: EdgeInsets.only(top: 1),
             child: Icon(
-              Icons.lock_clock_outlined,
+              AppIcons.lockClock,
               color: AppTheme.gold,
               size: 20,
             ),

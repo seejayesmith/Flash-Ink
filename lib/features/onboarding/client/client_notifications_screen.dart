@@ -12,6 +12,7 @@ import '../../../widgets/flash_switch.dart';
 import '../../../widgets/tattoo_background_wrapper.dart';
 import '../../../screens/main_feed_screen.dart';
 import '../shared/onboarding_step_scaffold.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Client Onboarding Step 3: Notification Permissions
 class ClientNotificationsScreen extends StatefulWidget {
@@ -258,7 +259,7 @@ class _ClientNotificationsScreenState extends State<ClientNotificationsScreen>
                 _buildStaggeredItem(
                   index: 0,
                   child: _buildBenefitRow(
-                    icon: Icons.flash_on,
+                    icon: AppIcons.flashFilled,
                     title: 'Instant Flash Drops',
                     description:
                         'Claim exclusive pieces before they are booked by other collectors.',
@@ -268,7 +269,7 @@ class _ClientNotificationsScreenState extends State<ClientNotificationsScreen>
                 _buildStaggeredItem(
                   index: 1,
                   child: _buildBenefitRow(
-                    icon: Icons.calendar_month_outlined,
+                    icon: AppIcons.calendarMonth,
                     title: 'Books Open Alerts',
                     description:
                         'VIP notifications the second your favorited artists open booking windows.',
@@ -278,7 +279,7 @@ class _ClientNotificationsScreenState extends State<ClientNotificationsScreen>
                 _buildStaggeredItem(
                   index: 2,
                   child: _buildBenefitRow(
-                    icon: Icons.chat_bubble_outline,
+                    icon: AppIcons.chat,
                     title: 'Direct Messages & Updates',
                     description:
                         'Chat responses, consultation quotes, and reminder alerts.',

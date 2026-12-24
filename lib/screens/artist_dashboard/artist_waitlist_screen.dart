@@ -13,6 +13,7 @@ import '../../widgets/user_avatar.dart';
 import 'add_waitlist_entry_sheet.dart';
 import 'books_open_options_modal.dart';
 import 'early_access_outreach_sheet.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Full-featured VIP Waitlist & Early Access Management Screen for tattoo artists.
 class ArtistWaitlistScreen extends StatefulWidget {
@@ -116,7 +117,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                 ),
                 const SizedBox(height: 16),
                 ListTile(
-                  leading: const Icon(Icons.edit_rounded, color: Color(0xFFEEC200)),
+                  leading: const Icon(AppIcons.edit, color: Color(0xFFEEC200)),
                   title: const Text('Edit Entry Details', style: TextStyle(color: Colors.white)),
                   onTap: () {
                     Navigator.pop(context);
@@ -124,7 +125,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.copy_rounded, color: Color(0xFF38BDF8)),
+                  leading: const Icon(AppIcons.copy, color: Color(0xFF38BDF8)),
                   title: const Text('Copy VIP Booking Link', style: TextStyle(color: Colors.white)),
                   onTap: () {
                     Navigator.pop(context);
@@ -133,7 +134,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                 ),
                 if (entry.status != WaitlistStatus.booked)
                   ListTile(
-                    leading: const Icon(Icons.check_circle_rounded, color: Color(0xFF22C55E)),
+                    leading: const Icon(AppIcons.checkCircleFilled, color: Color(0xFF22C55E)),
                     title: const Text('Mark as Booked', style: TextStyle(color: Colors.white)),
                     onTap: () {
                       Navigator.pop(context);
@@ -145,7 +146,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                   ),
                 if (entry.status != WaitlistStatus.earlyAccessSent)
                   ListTile(
-                    leading: const Icon(Icons.send_rounded, color: Color(0xFF38BDF8)),
+                    leading: const Icon(AppIcons.send, color: Color(0xFF38BDF8)),
                     title: const Text('Send Early Access Invite', style: TextStyle(color: Colors.white)),
                     onTap: () {
                       Navigator.pop(context);
@@ -159,7 +160,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                     },
                   ),
                 ListTile(
-                  leading: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444)),
+                  leading: const Icon(AppIcons.delete, color: Color(0xFFEF4444)),
                   title: const Text('Remove from Waitlist', style: TextStyle(color: Color(0xFFEF4444))),
                   onTap: () {
                     Navigator.pop(context);
@@ -277,7 +278,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
           IconButton(
             tooltip: 'Back',
             onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+            icon: const Icon(AppIcons.chevronLeft, color: Colors.white, size: 20),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -312,7 +313,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                 color: const Color(0xFFEEC200),
                 borderRadius: BorderRadius.circular(AppRadius.radiusSm),
               ),
-              child: const Icon(Icons.add_rounded, color: Color(0xFF121414), size: 20),
+              child: const Icon(AppIcons.add, color: Color(0xFF121414), size: 20),
             ),
           ),
         ],
@@ -352,7 +353,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                     color: const Color(0xFFEEC200).withAlpha(30),
                     borderRadius: BorderRadius.circular(AppRadius.radiusSm),
                   ),
-                  child: const Icon(Icons.stars_rounded, color: Color(0xFFEEC200), size: 18),
+                  child: const Icon(AppIcons.stars, color: Color(0xFFEEC200), size: 18),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -390,7 +391,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                         onBooksUpdated: () => setState(() {}),
                       );
                     },
-                    icon: const Icon(Icons.checklist_rounded, size: 16),
+                    icon: const Icon(AppIcons.checklist, size: 16),
                     label: const Text('Outreach Checklist'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFFEEC200),
@@ -456,7 +457,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                 color: const Color(0xFF282C2C),
                 borderRadius: BorderRadius.circular(AppRadius.radiusSm),
               ),
-              child: const Icon(Icons.lock_clock_rounded, color: Color(0xFF8C9191), size: 18),
+              child: const Icon(AppIcons.lockClock, color: Color(0xFF8C9191), size: 18),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -526,7 +527,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.check_circle_rounded, color: Color(0xFF22C55E), size: 18),
+          const Icon(AppIcons.checkCircleFilled, color: Color(0xFF22C55E), size: 18),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -611,7 +612,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
               children: [
                 const Padding(
                   padding: EdgeInsets.only(left: 14, right: 10),
-                  child: Icon(Icons.search_rounded, color: Color(0xFF8C9191), size: 18),
+                  child: Icon(AppIcons.search, color: Color(0xFF8C9191), size: 18),
                 ),
                 Expanded(
                   child: TextField(
@@ -654,7 +655,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
         const SizedBox(width: 10),
         ElevatedButton.icon(
           onPressed: () => _openAddSheet(),
-          icon: const Icon(Icons.person_add_alt_1_rounded, size: 15),
+          icon: const Icon(AppIcons.personAdd, size: 15),
           label: const Text('Add Friend'),
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFFEEC200),
@@ -809,7 +810,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                               if (entry.isRegisteredFlashUser)
                                 const Tooltip(
                                   message: 'Flash User',
-                                  child: Icon(Icons.verified_rounded, color: Color(0xFF38BDF8), size: 14),
+                                  child: Icon(AppIcons.verified, color: Color(0xFF38BDF8), size: 14),
                                 )
                               else
                                 Container(
@@ -898,7 +899,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                     ),
                     IconButton(
                       tooltip: 'More actions',
-                      icon: const Icon(Icons.more_vert_rounded, color: Color(0xFF8C9191), size: 18),
+                      icon: const Icon(AppIcons.moreVert, color: Color(0xFF8C9191), size: 18),
                       onPressed: () => _showEntryActions(entry),
                     ),
                   ],
@@ -930,10 +931,10 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                         spacing: 12,
                         runSpacing: 4,
                         children: [
-                          _buildDetailIconText(Icons.location_on_outlined, entry.placement),
+                          _buildDetailIconText(AppIcons.location, entry.placement),
                           if (entry.budget != null)
-                            _buildDetailIconText(Icons.attach_money_rounded, '\$${entry.budget}'),
-                          _buildDetailIconText(Icons.schedule_rounded, entry.availabilityPreference),
+                            _buildDetailIconText(AppIcons.attachMoney, '\$${entry.budget}'),
+                          _buildDetailIconText(AppIcons.clock, entry.availabilityPreference),
                         ],
                       ),
                     ],
@@ -948,7 +949,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () => _copyVipLink(entry),
-                        icon: const Icon(Icons.copy_rounded, size: 13),
+                        icon: const Icon(AppIcons.copy, size: 13),
                         label: const Text('Copy VIP Link'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: const Color(0xFFC7CDCD),
@@ -981,7 +982,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                               'Early access sent to ${entry.clientName}!',
                             );
                           },
-                          icon: const Icon(Icons.send_rounded, size: 13),
+                          icon: const Icon(AppIcons.send, size: 13),
                           label: const Text('Invite VIP'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFEEC200),
@@ -1010,7 +1011,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
                             );
                             setState(() {});
                           },
-                          icon: const Icon(Icons.check_circle_outline_rounded, size: 13),
+                          icon: const Icon(AppIcons.checkCircle, size: 13),
                           label: const Text('Mark Booked'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF22C55E),
@@ -1069,7 +1070,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
       ),
       child: Column(
         children: [
-          const Icon(Icons.people_outline_rounded, color: Color(0xFF8C9191), size: 40),
+          const Icon(AppIcons.people, color: Color(0xFF8C9191), size: 40),
           const SizedBox(height: 12),
           Text(
             'No contacts found in this view',
@@ -1091,7 +1092,7 @@ class _ArtistWaitlistScreenState extends State<ArtistWaitlistScreen> {
           const SizedBox(height: 16),
           ElevatedButton.icon(
             onPressed: () => _openAddSheet(),
-            icon: const Icon(Icons.add_rounded, size: 16),
+            icon: const Icon(AppIcons.add, size: 16),
             label: const Text('Add to Waitlist'),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFEEC200),

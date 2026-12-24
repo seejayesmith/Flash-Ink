@@ -15,6 +15,7 @@ import '../../../../widgets/card_expand_page_route.dart';
 import '../../../../widgets/client_empty_state.dart';
 import '../../../../widgets/flash_card.dart';
 import '../../../../widgets/flash_tab_header.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Screen dedicated to displaying the user's bookmarked flash pieces and favorited artists.
 class SavedBookmarksScreen extends StatelessWidget {
@@ -257,7 +258,7 @@ class _SavedBookmarksScreenContentState
                 tooltip: 'Back',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: const Icon(
-                  Icons.arrow_back_ios_new_rounded,
+                  AppIcons.chevronLeft,
                   color: AppTheme.textPrimary,
                   size: 20,
                 ),
@@ -282,7 +283,7 @@ class _SavedBookmarksScreenContentState
   Widget _buildArtistsTab(List<Artist> savedArtists, double bottomPadding) {
     if (savedArtists.isEmpty) {
       return _buildEmptyState(
-        icon: Icons.person_search_rounded,
+        icon: AppIcons.personSearch,
         title: 'No favorited artists yet',
         subtitle:
             'Explore local and trending artists and tap the heart icon to save them to your bookmarks.',
@@ -340,7 +341,7 @@ class _SavedBookmarksScreenContentState
   ) {
     if (savedFlashItems.isEmpty) {
       return _buildEmptyState(
-        icon: Icons.bookmark_border_rounded,
+        icon: AppIcons.bookmark,
         title: 'No saved flash pieces',
         subtitle:
             'Browse available designs in the feed and tap the bookmark or heart icon to save your favorites.',

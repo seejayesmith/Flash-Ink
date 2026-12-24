@@ -67,6 +67,8 @@ class _MainFeedContentState extends ConsumerState<_MainFeedContent> {
   late int _activeTabIndex;
   late int _previousTabIndex;
   String? _lastHydratedUid;
+  String? _lastBoundNotifUid;
+  bool? _lastBoundNotifUseMock;
 
   @override
   void initState() {
@@ -82,6 +84,18 @@ class _MainFeedContentState extends ConsumerState<_MainFeedContent> {
   }
 
   void _syncClientDataIfNeeded(String? activeUid, bool useMock) {
+    if (_lastBoundNotifUid != activeUid || _lastBoundNotifUseMock != useMock) {
+      _lastBoundNotifUid = activeUid;
+      _lastBoundNotifUseMock = useMock;
+      unawaited(
+        NotificationService.bindNotificationsForUser(
+          activeUid,
+          firestore: ref.read(firebaseFirestoreProvider),
+          useMock: useMock,
+        ),
+      );
+    }
+
     if (useMock || activeUid == null || activeUid.trim().isEmpty) {
       _lastHydratedUid = null;
       return;

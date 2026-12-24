@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Shared confirmation modal for permanent account deletion across both
 /// Client and Artist account flows.
@@ -92,7 +93,7 @@ class _DeleteAccountConfirmationDialogState
               shape: BoxShape.circle,
             ),
             child: const Icon(
-              Icons.warning_amber_rounded,
+              AppIcons.warning,
               color: _dangerRed,
               size: 24,
             ),
@@ -146,7 +147,7 @@ class _DeleteAccountConfirmationDialogState
                       const Padding(
                         padding: EdgeInsets.only(top: 6),
                         child: Icon(
-                          Icons.circle,
+                          AppIcons.circleFilled,
                           size: 5,
                           color: _dangerRed,
                         ),

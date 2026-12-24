@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// An interactive favorite heart button with a micro-scale bounce pulse animation.
 class AnimatedFavoriteButton extends StatefulWidget {
@@ -110,7 +111,7 @@ class _AnimatedFavoriteButtonState extends State<AnimatedFavoriteButton>
                   ),
                 ),
                 child: Icon(
-                  widget.isFavorited ? Icons.favorite : Icons.favorite_border,
+                  widget.isFavorited ? AppIcons.favoriteFilled : AppIcons.favorite,
                   color: widget.isFavorited
                       ? widget.activeColor
                       : const Color(0xFFF9FAFA),

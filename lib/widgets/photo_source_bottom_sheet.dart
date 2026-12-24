@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import 'adaptive_glass_container.dart';
 import 'flash_snack_bar.dart';
 import 'photo_crop_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 enum _PhotoSourceAction {
   camera,
@@ -250,7 +251,7 @@ class PhotoSourceBottomSheet extends StatelessWidget {
               // Option: Take Photo
               _buildOptionCard(
                 key: const Key('photo_source_camera'),
-                icon: Icons.camera_alt_outlined,
+                icon: AppIcons.camera,
                 iconColor: AppTheme.gold,
                 title: 'Take Photo',
                 subtitle: 'Capture a new selfie or image using your camera',
@@ -261,7 +262,7 @@ class PhotoSourceBottomSheet extends StatelessWidget {
               // Option: Choose from Library
               _buildOptionCard(
                 key: const Key('photo_source_gallery'),
-                icon: Icons.photo_library_outlined,
+                icon: AppIcons.photoLibrary,
                 iconColor: AppTheme.gold,
                 title: 'Choose from Library',
                 subtitle: 'Browse your camera roll and saved photos',
@@ -272,7 +273,7 @@ class PhotoSourceBottomSheet extends StatelessWidget {
               // Option: Sample Flash Art (Dev)
               _buildOptionCard(
                 key: const Key('photo_source_sample'),
-                icon: Icons.auto_awesome,
+                icon: AppIcons.sparkleFilled,
                 iconColor: const Color(0xFFE5A93C),
                 title: 'Use Sample Flash (Dev)',
                 subtitle: 'Load traditional moth flash artwork for testing',
@@ -284,7 +285,7 @@ class PhotoSourceBottomSheet extends StatelessWidget {
                 const SizedBox(height: 10),
                 _buildOptionCard(
                   key: const Key('photo_source_remove'),
-                  icon: Icons.delete_outline_rounded,
+                  icon: AppIcons.delete,
                   iconColor: const Color(0xFFEF4444),
                   title: 'Remove Photo',
                   subtitle: 'Revert to default gold & charcoal silhouette avatar',
@@ -370,7 +371,7 @@ class PhotoSourceBottomSheet extends StatelessWidget {
                 ),
               ),
               const Icon(
-                Icons.chevron_right_rounded,
+                AppIcons.chevronRight,
                 color: Color(0xFF4D5252),
                 size: 20,
               ),

@@ -30,6 +30,7 @@ import 'app_info_screen.dart';
 import 'splash_screen.dart';
 import '../services/location_service.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Client Account Screen
 ///
@@ -58,6 +59,8 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
   bool _hasArtistProfile = false;
 
   // Profile fields
+  String _firstName = '';
+  String _lastName = '';
   String _username = 'flashclient';
   String _email = 'client@flash.ink';
   bool _emailVerified = false;
@@ -66,6 +69,24 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
   bool _phoneVerified = true;
   String? _photoUrl;
   List<String> _aesthetics = ['traditional', 'fineline', 'blackwork'];
+
+  String get _fullName => [_firstName.trim(), _lastName.trim()]
+      .where((part) => part.isNotEmpty)
+      .join(' ');
+
+  (String, String) _splitFullName(String? rawName) {
+    final trimmed = rawName?.trim() ?? '';
+    if (trimmed.isEmpty || trimmed.startsWith('@')) {
+      return ('', '');
+    }
+    final parts = trimmed
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return ('', '');
+    if (parts.length == 1) return (parts.first, '');
+    return (parts.first, parts.sublist(1).join(' '));
+  }
 
   // Notification preferences
   bool _flashDropAlerts = true;
@@ -272,6 +293,15 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
       } catch (_) {}
       if (mounted) {
         setState(() {
+          String? userDisplayName;
+          try {
+            userDisplayName = user.displayName;
+          } catch (_) {}
+          final (authFirst, authLast) = _splitFullName(userDisplayName);
+          if (authFirst.isNotEmpty || authLast.isNotEmpty) {
+            _firstName = authFirst;
+            _lastName = authLast;
+          }
           String? userEmail;
           try {
             userEmail = user.email;
@@ -324,6 +354,22 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
           setState(() {
             if (data['username'] != null) {
               _username = data['username'] as String;
+            }
+            final storedFirst = (data['firstName'] as String?)?.trim() ?? '';
+            final storedLast = (data['lastName'] as String?)?.trim() ?? '';
+            if (storedFirst.isNotEmpty || storedLast.isNotEmpty) {
+              _firstName = storedFirst;
+              _lastName = storedLast;
+            } else if (data['displayName'] is String) {
+              final rawDisplay = (data['displayName'] as String).trim();
+              if (rawDisplay.isNotEmpty &&
+                  rawDisplay.toLowerCase() != _username.toLowerCase()) {
+                final (parsedFirst, parsedLast) = _splitFullName(rawDisplay);
+                if (parsedFirst.isNotEmpty || parsedLast.isNotEmpty) {
+                  _firstName = parsedFirst;
+                  _lastName = parsedLast;
+                }
+              }
             }
             if (data['email'] != null) {
               _email = data['email'] as String;
@@ -733,10 +779,21 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => ClientEditProfileScreen(
+          initialFirstName: _firstName,
+          initialLastName: _lastName,
           initialUsername: _username,
           currentUid: currentUser?.uid,
           firestore: injectedDb,
-          onSave: (newUsername) async {
+          onSaveProfile: ({
+            required String firstName,
+            required String lastName,
+            required String username,
+          }) async {
+            final cleanFirst = firstName.trim();
+            final cleanLast = lastName.trim();
+            final fullName = [cleanFirst, cleanLast]
+                .where((part) => part.isNotEmpty)
+                .join(' ');
             final user = _authService.currentUser;
             if (user != null) {
               final isTest =
@@ -744,29 +801,39 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
               if (injectedDb != null || !isTest) {
                 await UsernameService(firestore: injectedDb).claimUsername(
                   uid: user.uid,
-                  rawUsername: newUsername,
+                  rawUsername: username,
                   previousUsername: previousUsername,
                   emptyMessage: 'Username cannot be empty',
                 );
               }
+              final resolvedDisplayName =
+                  fullName.isNotEmpty ? fullName : username;
               await _updateFirestoreUser(user.uid, {
-                'username': newUsername,
+                'firstName': cleanFirst,
+                'lastName': cleanLast,
+                'displayName': resolvedDisplayName,
+                'username': username,
               });
+              try {
+                await user.updateDisplayName(resolvedDisplayName);
+              } catch (_) {}
               if (_hasArtistProfile) {
                 try {
                   await _resolveFirestore()
                       .collection('artists')
                       .doc(user.uid)
                       .set({
-                    'username': newUsername,
-                    'instagramHandle': '@$newUsername',
+                    'username': username,
+                    'instagramHandle': '@$username',
                   }, SetOptions(merge: true));
                 } catch (_) {}
               }
             }
             if (mounted) {
               setState(() {
-                _username = newUsername;
+                _firstName = cleanFirst;
+                _lastName = cleanLast;
+                _username = username;
               });
             }
           },
@@ -776,6 +843,8 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
 
     if (result != null && mounted) {
       setState(() {
+        _firstName = result['firstName'] ?? _firstName;
+        _lastName = result['lastName'] ?? _lastName;
         _username = result['username'] ?? _username;
       });
       FlashSnackBar.showSuccess(
@@ -844,7 +913,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
           tooltip: 'Back',
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
+            AppIcons.chevronLeft,
             color: AppTheme.textPrimary,
             size: 20,
           ),
@@ -885,11 +954,11 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
               _buildSettingsContainer([
                 _buildSettingsTile(
                   tileKey: const Key('switch_to_artist_mode_button'),
-                  icon: Icons.swap_horiz_rounded,
+                  icon: AppIcons.swapHoriz,
                   title: 'Switch to Artist Mode',
                   subtitle: 'Manage your studio books, flash drops & appointments',
                   trailing: const Icon(
-                    Icons.chevron_right,
+                    AppIcons.chevronRight,
                     color: AppTheme.gold,
                     size: 18,
                   ),
@@ -904,10 +973,19 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
             const SizedBox(height: 10),
             _buildSettingsContainer([
               _buildSettingsTile(
-                icon: Icons.alternate_email,
+                tileKey: const Key('account_name_tile'),
+                icon: AppIcons.person,
+                title: 'Name',
+                subtitle: _fullName.isNotEmpty ? _fullName : 'Add your name',
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
+                onTap: _showEditProfileDialog,
+              ),
+              const Divider(color: AppTheme.darkBorder, height: 1),
+              _buildSettingsTile(
+                icon: AppIcons.alternateEmail,
                 title: 'Username',
                 subtitle: '@$_username',
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: _showEditProfileDialog,
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
@@ -954,7 +1032,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
             const SizedBox(height: 10),
             _buildSettingsContainer([
               _buildSwitchTile(
-                icon: Icons.flash_on_outlined,
+                icon: AppIcons.flash,
                 title: 'Flash Drop Alerts',
                 subtitle: 'Notify immediately when followed artists drop flash',
                 value: _flashDropAlerts,
@@ -965,7 +1043,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
               _buildSwitchTile(
-                icon: Icons.event_available_outlined,
+                icon: AppIcons.eventAvailable,
                 title: 'Books Open Alerts',
                 subtitle:
                     'Notify when followed artists open books or VIP early access',
@@ -977,7 +1055,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
               _buildSwitchTile(
-                icon: Icons.calendar_today_outlined,
+                icon: AppIcons.calendar,
                 title: 'Appointment Reminders',
                 subtitle: '24-hour and 2-hour session reminders via push',
                 value: _bookingReminders,
@@ -988,7 +1066,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
               _buildSwitchTile(
-                icon: Icons.chat_bubble_outline,
+                icon: AppIcons.chat,
                 title: 'Direct Messages',
                 subtitle: 'Alerts when artists reply to your inquiries',
                 value: _artistMessages,
@@ -1007,7 +1085,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
             _buildSettingsContainer([
               _buildSwitchTile(
                 tileKey: const Key('client_location_permissions_tile'),
-                icon: Icons.location_on_outlined,
+                icon: AppIcons.location,
                 title: 'Location Permissions',
                 subtitle: _locationPermissionSummary,
                 value: _locationPermissionEnabled,
@@ -1022,10 +1100,10 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
             const SizedBox(height: 10),
             _buildSettingsContainer([
               _buildSettingsTile(
-                icon: Icons.help_outline,
+                icon: AppIcons.help,
                 title: 'Help Center & FAQ',
                 subtitle: 'Answers to frequently asked questions',
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: () => _showInfoModal(
                   'Help Center',
                   'Need assistance? Our support team is active 7 days a week. Email us at support@flash.ink or message through our concierge.',
@@ -1033,10 +1111,10 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
               _buildSettingsTile(
-                icon: Icons.description_outlined,
+                icon: AppIcons.document,
                 title: 'Terms of Service',
                 subtitle: 'Client terms and agreements',
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: () => _showInfoModal(
                   'Terms of Service',
                   'By using Flash.Ink, you agree to our platform terms, client verification requirements, and intellectual property protections for tattoo artists.',
@@ -1044,10 +1122,10 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
               _buildSettingsTile(
-                icon: Icons.privacy_tip_outlined,
+                icon: AppIcons.privacyTip,
                 title: 'Privacy Policy',
                 subtitle: 'How your data is safeguarded and encrypted',
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: () => _showInfoModal(
                   'Privacy Policy',
                   'Your personal identity, phone verification data, and payment information are strictly encrypted with TLS and AES-256 standards.',
@@ -1142,7 +1220,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                                               color: const Color(0xFF262929),
                                               child: const Center(
                                                 child: Icon(
-                                                  Icons.person_outline,
+                                                  AppIcons.person,
                                                   color: AppTheme.gold,
                                                   size: 40,
                                                 ),
@@ -1154,7 +1232,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                                           color: const Color(0xFF262929),
                                           child: const Center(
                                             child: Icon(
-                                              Icons.person_outline,
+                                              AppIcons.person,
                                               color: AppTheme.gold,
                                               size: 40,
                                             ),
@@ -1192,8 +1270,8 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                                 ),
                                 child: Icon(
                                   hasPhoto
-                                      ? Icons.edit_outlined
-                                      : Icons.camera_alt_outlined,
+                                      ? AppIcons.edit
+                                      : AppIcons.camera,
                                   size: 13,
                                   color: AppTheme.onyxBackground,
                                 ),
@@ -1208,21 +1286,43 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
               ),
               const SizedBox(width: 8),
 
-              // Username, Email, and Collector Label
+              // Name, Username, Email, and Collector Label
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '@$_username',
-                      key: const Key('account_username'),
-                      style: GoogleFonts.plusJakartaSans(
-                        color: AppTheme.textPrimary,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: -0.3,
+                    if (_fullName.isNotEmpty) ...[
+                      Text(
+                        _fullName,
+                        key: const Key('account_full_name'),
+                        style: GoogleFonts.plusJakartaSans(
+                          color: AppTheme.textPrimary,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -0.3,
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '@$_username',
+                        key: const Key('account_username'),
+                        style: GoogleFonts.plusJakartaSans(
+                          color: const Color(0xFFD8DDDD),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ] else
+                      Text(
+                        '@$_username',
+                        key: const Key('account_username'),
+                        style: GoogleFonts.plusJakartaSans(
+                          color: AppTheme.textPrimary,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
                     const SizedBox(height: 4),
                     Text(
                       _email,
@@ -1375,7 +1475,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                 tapTargetSize: MaterialTapTargetSize.padded,
               ),
               onPressed: _showAestheticsSelectorModal,
-              icon: const Icon(Icons.tune, color: AppTheme.gold, size: 14),
+              icon: const Icon(AppIcons.filter, color: AppTheme.gold, size: 14),
               label: Text(
                 'Edit',
                 style: GoogleFonts.plusJakartaSans(
@@ -1545,7 +1645,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
         key: const Key('account_sign_out_button'),
         onPressed: _handleSignOut,
         icon: const Icon(
-          Icons.logout,
+          AppIcons.logout,
           color: AppTheme.gold,
           size: 18,
         ),
@@ -1578,7 +1678,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
         key: const Key('account_delete_account_button'),
         onPressed: _isDeleting ? null : _handleDeleteAccount,
         icon: const Icon(
-          Icons.delete_outline,
+          AppIcons.delete,
           color: Color(0xFFEF4444),
           size: 18,
         ),

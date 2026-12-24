@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Marks a subtree as having a floating [FlashBottomNavBar] at the bottom
 /// so [FlashSnackBar] automatically positions itself above the navigation pill.
@@ -26,6 +27,29 @@ class FlashNavBarScope extends InheritedWidget {
   @override
   bool updateShouldNotify(FlashNavBarScope oldWidget) =>
       hasFloatingNavBar != oldWidget.hasFloatingNavBar;
+}
+
+/// Declares an explicit bottom clearance for floating [FlashSnackBar] toasts
+/// inside screens with a docked bottom composer (such as chat input bars) so
+/// confirmation toasts never cover or block taps on the text input field.
+class FlashSnackBarBottomInsetScope extends InheritedWidget {
+  final double bottomInset;
+
+  const FlashSnackBarBottomInsetScope({
+    super.key,
+    required this.bottomInset,
+    required super.child,
+  });
+
+  static double? of(BuildContext context) {
+    return context
+        .dependOnInheritedWidgetOfExactType<FlashSnackBarBottomInsetScope>()
+        ?.bottomInset;
+  }
+
+  @override
+  bool updateShouldNotify(FlashSnackBarBottomInsetScope oldWidget) =>
+      bottomInset != oldWidget.bottomInset;
 }
 
 /// Semantic variants for [FlashSnackBar].
@@ -117,10 +141,14 @@ class FlashSnackBar {
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     scaffoldMessenger.clearSnackBars();
 
+    final scopedBottomInset = FlashSnackBarBottomInsetScope.of(context);
     final hasFloatingNavBar = FlashNavBarScope.of(context);
-    final bottomMargin = hasFloatingNavBar
-        ? AppTheme.navBarHeight + AppTheme.navBarBottomMargin + AppSpacing.spaceSm
-        : AppSpacing.spaceMd;
+    final bottomMargin = scopedBottomInset ??
+        (hasFloatingNavBar
+            ? AppTheme.navBarHeight +
+                AppTheme.navBarBottomMargin +
+                AppSpacing.spaceSm
+            : AppSpacing.spaceMd);
 
     final resolvedMargin = margin ??
         EdgeInsets.fromLTRB(
@@ -292,7 +320,7 @@ class FlashSnackBar {
                               customBorder: const CircleBorder(),
                               child: const Center(
                                 child: Icon(
-                                  Icons.close,
+                                  AppIcons.close,
                                   color: AppTheme.navInactive,
                                   size: 18,
                                 ),
@@ -326,11 +354,11 @@ class FlashSnackBar {
   static IconData _iconForType(FlashSnackBarType type) {
     switch (type) {
       case FlashSnackBarType.success:
-        return Icons.check_circle_outline_rounded;
+        return AppIcons.checkCircle;
       case FlashSnackBarType.error:
-        return Icons.error_outline_rounded;
+        return AppIcons.error;
       case FlashSnackBarType.info:
-        return Icons.info_outline_rounded;
+        return AppIcons.info;
     }
   }
 

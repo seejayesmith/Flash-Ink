@@ -22,6 +22,7 @@ import '../../widgets/user_avatar.dart';
 import 'artist_account_screen.dart';
 import 'artist_upload_flash_screen.dart';
 import '../../features/artist/presentation/widgets/flash_piece_card.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 enum CollectionsFilter {
   available('Available'),
@@ -417,7 +418,7 @@ class _ArtistCollectionsScreenState extends State<ArtistCollectionsScreen> {
                   // Action buttons
                   ElevatedButton.icon(
                     key: const Key('modal_edit_flash_button'),
-                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    icon: const Icon(AppIcons.edit, size: 18),
                     label: const Text('Edit Artwork Details'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFEEC200),
@@ -439,7 +440,7 @@ class _ArtistCollectionsScreenState extends State<ArtistCollectionsScreen> {
                   OutlinedButton.icon(
                     key: const Key('modal_toggle_status_button'),
                     icon: Icon(
-                      isClaimed ? Icons.check_circle_outline : Icons.block_outlined,
+                      isClaimed ? AppIcons.checkCircle : AppIcons.block,
                       size: 18,
                     ),
                     label: Text(isClaimed ? 'Mark as Available' : 'Mark as Claimed'),
@@ -461,7 +462,7 @@ class _ArtistCollectionsScreenState extends State<ArtistCollectionsScreen> {
 
                   OutlinedButton.icon(
                     key: const Key('modal_delete_flash_button'),
-                    icon: const Icon(Icons.delete_outline, color: AppTheme.favoriteActive, size: 18),
+                    icon: const Icon(AppIcons.delete, color: AppTheme.favoriteActive, size: 18),
                     label: Text(
                       'Delete Flash Piece',
                       style: GoogleFonts.plusJakartaSans(
@@ -528,6 +529,7 @@ class _ArtistCollectionsScreenState extends State<ArtistCollectionsScreen> {
       logoKey: const Key('collections_tattoo_machine_logo'),
       onLogoTap: widget.onNavigateToDashboard,
       messagesKey: const Key('top_action_messages_button'),
+      notificationsKey: const Key('collections_notifications_button'),
       avatarKey: const Key('collections_artist_avatar_button'),
       onMessagesTap: _navigateToMessages,
       onAvatarTap: _navigateToAccount,
@@ -612,7 +614,7 @@ class _ArtistCollectionsScreenState extends State<ArtistCollectionsScreen> {
               border: Border.all(color: const Color(0xFF333737)),
             ),
             child: const Icon(
-              Icons.collections_outlined,
+              AppIcons.photoLibrary,
               color: Color(0xFFEEC200),
               size: 40,
             ),
@@ -644,7 +646,7 @@ class _ArtistCollectionsScreenState extends State<ArtistCollectionsScreen> {
           ElevatedButton.icon(
             key: const Key('empty_state_upload_flash_button'),
             onPressed: () => _openUploadScreen(),
-            icon: const Icon(Icons.add, size: 18),
+            icon: const Icon(AppIcons.add, size: 18),
             label: const Text('Upload Flash Work'),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFEEC200),
@@ -712,7 +714,7 @@ class _ArtistCollectionsScreenState extends State<ArtistCollectionsScreen> {
                 ElevatedButton.icon(
                   key: const Key('add_new_flash_button'),
                   onPressed: () => _openUploadScreen(),
-                  icon: const Icon(Icons.add, size: 18),
+                  icon: const Icon(AppIcons.add, size: 18),
                   label: const Text('New Flash'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFEEC200),

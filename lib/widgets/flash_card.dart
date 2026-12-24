@@ -10,6 +10,7 @@ import 'flash_status_badge.dart';
 import 'adaptive_glass_container.dart';
 import 'animated_favorite_button.dart';
 import 'guest_auth_prompt_bottom_sheet.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// A card component dedicated to displaying a purchasable tattoo flash design.
 ///
@@ -144,7 +145,7 @@ class FlashCard extends StatelessWidget {
                         final attributionRow = Row(
                           children: [
                             const Icon(
-                              Icons.brush_outlined,
+                              AppIcons.brush,
                               size: 13,
                               color: Color(0xFFEEC200),
                             ),
@@ -258,7 +259,7 @@ class FlashCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(
-                          Icons.draw_outlined,
+                          AppIcons.draw,
                           color: Color(0xFFEEC200),
                           size: 38,
                         ),
@@ -391,11 +392,11 @@ class FlashCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(child: _buildSpecChip(Icons.straighten_outlined, flash.dimensions)),
+          Expanded(child: _buildSpecChip(AppIcons.straighten, flash.dimensions)),
           Container(width: 1, height: 16, color: const Color(0xFF333737)),
-          Expanded(child: _buildSpecChip(Icons.timer_outlined, flash.estimatedTime)),
+          Expanded(child: _buildSpecChip(AppIcons.timer, flash.estimatedTime)),
           Container(width: 1, height: 16, color: const Color(0xFF333737)),
-          Expanded(child: _buildSpecChip(Icons.place_outlined, flash.location)),
+          Expanded(child: _buildSpecChip(AppIcons.location, flash.location)),
         ],
       ),
     );
@@ -438,7 +439,7 @@ class FlashCard extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.lock_outline, size: 16, color: Color(0xFF6B7280)),
+            const Icon(AppIcons.lock, size: 16, color: Color(0xFF6B7280)),
             const SizedBox(width: 6),
             Text(
               'Piece Already Claimed',
@@ -568,7 +569,7 @@ void showFlashBookingSheet(
                             color: const Color(0xFF262929),
                             child: const Center(
                               child: Icon(
-                                Icons.draw_outlined,
+                                AppIcons.draw,
                                 color: Color(0xFFEEC200),
                                 size: 48,
                               ),
@@ -629,7 +630,7 @@ void showFlashBookingSheet(
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.info_outline, size: 14, color: Color(0xFF919696)),
+                      const Icon(AppIcons.info, size: 14, color: Color(0xFF919696)),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(

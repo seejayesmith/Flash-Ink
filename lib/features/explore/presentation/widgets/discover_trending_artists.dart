@@ -5,6 +5,7 @@ import '../../../artist/presentation/screens/artist_profile_screen.dart';
 import '../../../../theme/app_radius.dart';
 import '../../../../theme/app_spacing.dart';
 import '../../../../theme/app_theme.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Row 1: Trending artists in the local area rendered as an elegant horizontal scrolling carousel.
 class DiscoverTrendingArtists extends StatelessWidget {
@@ -58,7 +59,7 @@ class DiscoverTrendingArtists extends StatelessWidget {
   Widget _buildArtistItem(BuildContext context, Artist artist) {
     return Semantics(
       button: true,
-      label: '${artist.name}, ${artist.studioType}, ${artist.rating.toStringAsFixed(1)} stars',
+      label: '${artist.displayHandle}, ${artist.studioType}, ${artist.rating.toStringAsFixed(1)} stars',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
@@ -103,7 +104,7 @@ class DiscoverTrendingArtists extends StatelessWidget {
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) => Container(
                         color: AppTheme.onyxContainer,
-                        child: const Icon(Icons.person, color: AppTheme.gold, size: 26),
+                        child: const Icon(AppIcons.personFilled, color: AppTheme.gold, size: 26),
                       ),
                     ),
                   ),
@@ -126,7 +127,7 @@ class DiscoverTrendingArtists extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              artist.name,
+              artist.displayHandle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.plusJakartaSans(
@@ -139,7 +140,7 @@ class DiscoverTrendingArtists extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.star, color: AppTheme.gold, size: 12),
+                const Icon(AppIcons.starFilled, color: AppTheme.gold, size: 12),
                 const SizedBox(width: 3),
                 Text(
                   artist.rating.toStringAsFixed(1),

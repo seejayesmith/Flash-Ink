@@ -21,6 +21,7 @@ import '../../widgets/photo_crop_screen.dart';
 import '../../widgets/tattoo_background_wrapper.dart';
 import '../../features/onboarding/shared/onboarding_step_scaffold.dart';
 import 'artist_identity_tags_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class UploadedFlashItem {
   final String id;
@@ -209,7 +210,7 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
                       children: [
                         ListTile(
                           key: const Key('photo_option_crop'),
-                          leading: const Icon(Icons.crop, color: Color(0xFFEEC200)),
+                          leading: const Icon(AppIcons.crop, color: Color(0xFFEEC200)),
                           title: Text(
                             'Resize & Crop Framing',
                             style: GoogleFonts.plusJakartaSans(
@@ -231,7 +232,7 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
                         ),
                         ListTile(
                           key: const Key('photo_option_gallery'),
-                          leading: const Icon(Icons.photo_library, color: Color(0xFFEEC200)),
+                          leading: const Icon(AppIcons.photoLibraryFilled, color: Color(0xFFEEC200)),
                           title: Text(
                             'Choose Different Photo from Gallery',
                             style: GoogleFonts.plusJakartaSans(color: Colors.white),
@@ -243,7 +244,7 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
                         ),
                         ListTile(
                           key: const Key('photo_option_camera'),
-                          leading: const Icon(Icons.camera_alt, color: Color(0xFFEEC200)),
+                          leading: const Icon(AppIcons.cameraFilled, color: Color(0xFFEEC200)),
                           title: Text(
                             'Take a New Photo',
                             style: GoogleFonts.plusJakartaSans(color: Colors.white),
@@ -255,7 +256,7 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
                         ),
                         ListTile(
                           key: const Key('photo_option_sample'),
-                          leading: const Icon(Icons.auto_awesome, color: Color(0xFFEEC200)),
+                          leading: const Icon(AppIcons.sparkleFilled, color: Color(0xFFEEC200)),
                           title: Text(
                             'Use Sample Flash: Traditional Panther',
                             style: GoogleFonts.plusJakartaSans(color: Colors.white),
@@ -307,7 +308,7 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
                       if (_activeImageBytes != null || _activeAssetPath != null)
                         ListTile(
                           key: const Key('photo_source_crop'),
-                          leading: const Icon(Icons.crop, color: Color(0xFFEEC200)),
+                          leading: const Icon(AppIcons.crop, color: Color(0xFFEEC200)),
                           title: Text(
                             'Resize & Crop Current Photo',
                             style: GoogleFonts.plusJakartaSans(
@@ -321,7 +322,7 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
                           },
                         ),
                       ListTile(
-                        leading: const Icon(Icons.photo_library, color: Color(0xFFEEC200)),
+                        leading: const Icon(AppIcons.photoLibraryFilled, color: Color(0xFFEEC200)),
                         title: Text(
                           'Choose from Gallery',
                           style: GoogleFonts.plusJakartaSans(color: Colors.white),
@@ -332,7 +333,7 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
                         },
                       ),
                       ListTile(
-                        leading: const Icon(Icons.camera_alt, color: Color(0xFFEEC200)),
+                        leading: const Icon(AppIcons.cameraFilled, color: Color(0xFFEEC200)),
                         title: Text(
                           'Take a Photo',
                           style: GoogleFonts.plusJakartaSans(color: Colors.white),
@@ -343,7 +344,7 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
                         },
                       ),
                       ListTile(
-                        leading: const Icon(Icons.auto_awesome, color: Color(0xFFEEC200)),
+                        leading: const Icon(AppIcons.sparkleFilled, color: Color(0xFFEEC200)),
                         title: Text(
                           'Use Sample Flash: Traditional Panther',
                           style: GoogleFonts.plusJakartaSans(color: Colors.white),
@@ -599,7 +600,7 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
                     border: Border.all(color: const Color(0xFF333636)),
                   ),
                   child: const Icon(
-                    Icons.file_upload_outlined,
+                    AppIcons.fileUpload,
                     size: 24,
                     color: Color(0xFFEEC200),
                   ),
@@ -661,7 +662,7 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
                           : (_activeAssetPath != null
                               ? Image.asset(_activeAssetPath!,
                                   fit: BoxFit.cover)
-                              : const Icon(Icons.image,
+                              : const Icon(AppIcons.image,
                                   size: 60, color: Color(0xFF6B7280))),
                     ),
                   ),
@@ -700,7 +701,7 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.crop,
+                                const Icon(AppIcons.crop,
                                     size: 14, color: Color(0xFFEEC200)),
                                 const SizedBox(width: 5),
                                 Text(
@@ -744,7 +745,7 @@ class _ArtistFlashUploadScreenState extends State<ArtistFlashUploadScreen> {
                             color: Color(0xCC121414),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.edit,
+                          child: const Icon(AppIcons.edit,
                               size: 16, color: Colors.white),
                         ),
                       ),

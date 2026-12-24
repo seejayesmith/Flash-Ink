@@ -4,6 +4,7 @@ import '../../../models/artist_dashboard/artist_books_schedule.dart';
 import '../../../models/artist_dashboard/book_drop.dart';
 import '../../../repositories/artist_dashboard_repository.dart';
 import '../../../theme/app_theme.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Interactive calendar card with month/year dropdown pills, horizontal month swipe,
 /// day-capacity indicator dots, and an animated 3x4 month picker grid.
@@ -119,7 +120,7 @@ class ArtistCalendarCard extends StatelessWidget {
       children: [
         _buildNavButton(
           key: const Key('calendar_prev_month_button'),
-          icon: Icons.chevron_left,
+          icon: AppIcons.chevronLeft,
           tooltip: 'Previous month',
           onTap: onPrevMonth,
         ),
@@ -176,7 +177,7 @@ class ArtistCalendarCard extends StatelessWidget {
                                 duration: const Duration(milliseconds: 250),
                                 curve: Curves.easeInOutCubic,
                                 child: Icon(
-                                  Icons.keyboard_arrow_down,
+                                  AppIcons.chevronDown,
                                   color: isPickingMonth
                                       ? AppTheme.gold
                                       : AppTheme.navInactiveAlt,
@@ -251,7 +252,7 @@ class ArtistCalendarCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               const Icon(
-                                Icons.keyboard_arrow_down,
+                                AppIcons.chevronDown,
                                 color: AppTheme.navInactiveAlt,
                                 size: 18,
                               ),
@@ -268,7 +269,7 @@ class ArtistCalendarCard extends StatelessWidget {
         ),
         _buildNavButton(
           key: const Key('calendar_next_month_button'),
-          icon: Icons.chevron_right,
+          icon: AppIcons.chevronRight,
           tooltip: 'Next month',
           onTap: onNextMonth,
         ),

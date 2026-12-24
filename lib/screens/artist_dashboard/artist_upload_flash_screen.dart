@@ -22,6 +22,7 @@ import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/flash_switch.dart';
 import '../../widgets/photo_crop_screen.dart';
 import '../../widgets/pinned_bottom_action_scaffold.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Full-screen modal flow allowing artists to upload a new flash piece or
 /// edit existing flash artwork details.
@@ -242,7 +243,7 @@ class _ArtistUploadFlashScreenState extends State<ArtistUploadFlashScreen> {
                         if (_imageBytes != null || _assetPath != null)
                           ListTile(
                             key: const Key('photo_option_crop'),
-                            leading: const Icon(Icons.crop, color: Color(0xFFEEC200)),
+                            leading: const Icon(AppIcons.crop, color: Color(0xFFEEC200)),
                             title: Text(
                               'Resize & Crop Framing',
                               style: GoogleFonts.plusJakartaSans(
@@ -257,7 +258,7 @@ class _ArtistUploadFlashScreenState extends State<ArtistUploadFlashScreen> {
                           ),
                         ListTile(
                           key: const Key('photo_option_gallery'),
-                          leading: const Icon(Icons.photo_library, color: Color(0xFFEEC200)),
+                          leading: const Icon(AppIcons.photoLibraryFilled, color: Color(0xFFEEC200)),
                           title: Text(
                             'Choose from Gallery',
                             style: GoogleFonts.plusJakartaSans(color: Colors.white),
@@ -269,7 +270,7 @@ class _ArtistUploadFlashScreenState extends State<ArtistUploadFlashScreen> {
                         ),
                         ListTile(
                           key: const Key('photo_option_camera'),
-                          leading: const Icon(Icons.camera_alt, color: Color(0xFFEEC200)),
+                          leading: const Icon(AppIcons.cameraFilled, color: Color(0xFFEEC200)),
                           title: Text(
                             'Take a New Photo',
                             style: GoogleFonts.plusJakartaSans(color: Colors.white),
@@ -281,7 +282,7 @@ class _ArtistUploadFlashScreenState extends State<ArtistUploadFlashScreen> {
                         ),
                         ListTile(
                           key: const Key('photo_option_sample'),
-                          leading: const Icon(Icons.auto_awesome, color: Color(0xFFEEC200)),
+                          leading: const Icon(AppIcons.sparkleFilled, color: Color(0xFFEEC200)),
                           title: Text(
                             'Use Sample Flash Artwork',
                             style: GoogleFonts.plusJakartaSans(color: Colors.white),
@@ -455,7 +456,7 @@ class _ArtistUploadFlashScreenState extends State<ArtistUploadFlashScreen> {
                           border: Border.all(color: const Color(0xFF333737)),
                         ),
                         child: const Icon(
-                          Icons.add_photo_alternate_outlined,
+                          AppIcons.addPhoto,
                           color: Color(0xFFEEC200),
                           size: 36,
                         ),
@@ -497,7 +498,7 @@ class _ArtistUploadFlashScreenState extends State<ArtistUploadFlashScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.edit, color: Color(0xFFEEC200), size: 14),
+                          const Icon(AppIcons.edit, color: Color(0xFFEEC200), size: 14),
                           const SizedBox(width: 6),
                           Text(
                             'Edit Photo',
@@ -608,7 +609,7 @@ class _ArtistUploadFlashScreenState extends State<ArtistUploadFlashScreen> {
                     Row(
                       children: [
                         Icon(
-                          _isRepeatable ? Icons.repeat : Icons.stars_rounded,
+                          _isRepeatable ? AppIcons.repeat : AppIcons.stars,
                           color: const Color(0xFFEEC200),
                           size: 18,
                         ),

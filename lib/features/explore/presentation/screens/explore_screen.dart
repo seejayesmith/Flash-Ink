@@ -9,8 +9,9 @@ import '../../../../services/auth_service.dart';
 import '../../../../services/google_places_service.dart';
 import '../../../../services/location_service.dart';
 import '../../../../services/studio_map_service.dart';
-import '../../../../widgets/flash_snack_bar.dart';
 import '../../../../widgets/flash_tab_header.dart';
+import '../../../../widgets/notification_bell_button.dart';
+import '../../../../widgets/notifications_sheet.dart';
 import '../../../../widgets/outward_reveal_route.dart';
 import '../../../../theme/app_buttons.dart';
 import '../../../../theme/app_radius.dart';
@@ -24,6 +25,7 @@ import 'saved_bookmarks_screen.dart';
 import '../widgets/discover_trending_artists.dart';
 import '../widgets/featured_artist_spotlight.dart';
 import '../widgets/trending_studios_section.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// ExploreScreen (Search & Discovery):
 /// - Standalone search bar
@@ -448,8 +450,8 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
               hasScrollBody: false,
               child: ClientEmptyState(
                 icon: _searchQuery.trim().isEmpty
-                    ? Icons.explore_off_outlined
-                    : Icons.search_off_rounded,
+                    ? AppIcons.exploreOff
+                    : AppIcons.searchOff,
                 title: _searchQuery.trim().isEmpty
                     ? (_nearbyError != null ? 'Unable to Load Shops' : 'No Tattoo Shops Found')
                     : 'No Results Found',
@@ -463,7 +465,7 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
                   backgroundColor: AppTheme.onyxContainer,
                   foregroundColor: AppTheme.gold,
                   borderColor: AppTheme.goldBorder,
-                  icon: Icons.map_outlined,
+                  icon: AppIcons.map,
                   text: 'Search Shops on Map',
                   width: 220,
                   onPressed: () {
@@ -510,7 +512,7 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
                 alignment: PlaceholderAlignment.middle,
                 child: Padding(
                   padding: EdgeInsets.only(right: 4),
-                  child: Icon(Icons.location_on, color: AppTheme.gold, size: 12),
+                  child: Icon(AppIcons.locationFilled, color: AppTheme.gold, size: 12),
                 ),
               ),
               TextSpan(text: headerLocation),
@@ -526,24 +528,20 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
         ),
       ),
       actions: [
-        IconButton(
-          tooltip: 'Notifications',
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: const Icon(Icons.notifications_none_rounded, color: AppTheme.textPrimary),
-          onPressed: () {
-            FlashSnackBar.showInfo(
-              context,
-              'No new notifications',
-              duration: const Duration(seconds: 1),
-            );
-          },
+        NotificationBellButton(
+          key: const Key('explore_notifications_button'),
+          circled: false,
+          onTap: () => NotificationsSheet.show(
+            context,
+            firestore: ref.read(firebaseFirestoreProvider),
+          ),
         ),
         IconButton(
           key: const Key('explore_bookmark_button'),
           tooltip: 'Saved & Bookmarks',
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(
-            Icons.bookmark_outline_rounded,
+            AppIcons.bookmark,
             color: AppTheme.textPrimary,
             size: 24,
           ),
@@ -587,7 +585,7 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
                 children: [
                   const Padding(
                     padding: EdgeInsets.only(left: 14, right: 10),
-                    child: Icon(Icons.search, color: AppTheme.navInactive, size: 20),
+                    child: Icon(AppIcons.search, color: AppTheme.navInactive, size: 20),
                   ),
                   Expanded(
                     child: TextField(
@@ -645,7 +643,7 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
                       tooltip: 'Clear search',
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
-                      icon: const Icon(Icons.close, color: AppTheme.navInactive, size: 18),
+                      icon: const Icon(AppIcons.close, color: AppTheme.navInactive, size: 18),
                       onPressed: () {
                         _searchController.clear();
                         setState(() {
@@ -673,7 +671,7 @@ class _ExploreScreenContentState extends ConsumerState<_ExploreScreenContent> {
                   height: 48,
                   alignment: Alignment.center,
                   child: const Icon(
-                    Icons.map_outlined,
+                    AppIcons.map,
                     color: AppTheme.textPrimary,
                     size: 28,
                   ),

@@ -6,6 +6,7 @@ import '../widgets/fade_page_route.dart';
 import '../widgets/flash_glass_app_bar.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/pinned_bottom_action_scaffold.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Onboarding verification step shown after sending a passwordless
 /// `verifyBeforeUpdateEmail` link to a Phone-OTP user's backup email.
@@ -177,7 +178,7 @@ class _BackupEmailVerificationScreenState
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(
-                Icons.mark_email_unread_outlined,
+                AppIcons.emailUnread,
                 size: 64,
                 color: Color(0xFFEEC200),
               ),

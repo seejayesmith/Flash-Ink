@@ -30,6 +30,7 @@ import '../widgets/username_input_formatter.dart';
 import 'aesthetics_selection_screen.dart';
 import 'app_info_screen.dart';
 import 'client_backup_contact_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 ClientBackupContactMode? _resolveBackupContactMode(AuthService authService) {
   final user = authService.currentUser;
@@ -88,12 +89,18 @@ typedef _UsernameInputFormatter = UsernameInputFormatter;
 
 class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   late final AuthService _authService = widget.authService ?? AuthService();
+  final _firstNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
   final _usernameController = TextEditingController();
+  final FocusNode _firstNameFocusNode = FocusNode();
+  final FocusNode _lastNameFocusNode = FocusNode();
   final FocusNode _usernameFocusNode = FocusNode();
   late final TapGestureRecognizer _termsTapRecognizer;
   late final TapGestureRecognizer _privacyTapRecognizer;
   bool _agreedToTerms = false;
   bool _isLoading = false;
+  String? _firstNameError;
+  String? _lastNameError;
   String? _usernameError;
   int _currentPage = 0;
 
@@ -103,9 +110,44 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   @override
   void initState() {
     super.initState();
+    _prefillNameFromAuthUser();
     _usernameFocusNode.addListener(_handleUsernameFocusChange);
     _termsTapRecognizer = TapGestureRecognizer()..onTap = _openTermsOfService;
     _privacyTapRecognizer = TapGestureRecognizer()..onTap = _openPrivacyPolicy;
+  }
+
+  void _prefillNameFromAuthUser() {
+    User? user;
+    try {
+      user = _authService.currentUser;
+    } catch (_) {}
+    if (user == null || user is DevMockUser) return;
+
+    bool isAnonymous = false;
+    try {
+      isAnonymous = user.isAnonymous;
+    } catch (_) {}
+    if (isAnonymous) return;
+
+    String? rawDisplayName;
+    try {
+      rawDisplayName = user.displayName?.trim();
+    } catch (_) {}
+    if (rawDisplayName == null ||
+        rawDisplayName.isEmpty ||
+        rawDisplayName.startsWith('@')) {
+      return;
+    }
+
+    final parts = rawDisplayName
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return;
+    _firstNameController.text = parts.first;
+    if (parts.length > 1) {
+      _lastNameController.text = parts.sublist(1).join(' ');
+    }
   }
 
   void _openTermsOfService() {
@@ -151,6 +193,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   void dispose() {
     _termsTapRecognizer.dispose();
     _privacyTapRecognizer.dispose();
+    _firstNameFocusNode.dispose();
+    _lastNameFocusNode.dispose();
+    _firstNameController.dispose();
+    _lastNameController.dispose();
     _usernameFocusNode.removeListener(_handleUsernameFocusChange);
     _usernameFocusNode.dispose();
     _usernameController.dispose();
@@ -207,6 +253,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           }
         }
 
+        final firstName = _firstNameController.text.trim();
+        final lastName = _lastNameController.text.trim();
+        final fullName = [firstName, lastName]
+            .where((part) => part.isNotEmpty)
+            .join(' ');
         final cleanUsername =
             _usernameController.text.trim().replaceAll('@', '');
         String? userEmail;
@@ -218,16 +269,28 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           existingDisplayName = user.displayName;
         } catch (_) {}
 
+        final resolvedDisplayName = fullName.isNotEmpty
+            ? fullName
+            : ((existingDisplayName != null &&
+                    existingDisplayName.trim().isNotEmpty)
+                ? existingDisplayName.trim()
+                : cleanUsername);
+
         final updateData = <String, dynamic>{
           'uid': user.uid,
           'username': cleanUsername,
-          'displayName': (existingDisplayName != null &&
-                  existingDisplayName.trim().isNotEmpty)
-              ? existingDisplayName
-              : cleanUsername,
+          if (firstName.isNotEmpty) 'firstName': firstName,
+          if (lastName.isNotEmpty) 'lastName': lastName,
+          'displayName': resolvedDisplayName,
           if (userEmail != null && userEmail.isNotEmpty) 'email': userEmail,
           'profileCompleted': true,
         };
+
+        if (fullName.isNotEmpty) {
+          try {
+            await user.updateDisplayName(fullName);
+          } catch (_) {}
+        }
 
         if (photoUrl != null) {
           updateData['photoURL'] = photoUrl;
@@ -324,12 +387,22 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   Future<void> _nextStep() async {
     FocusScope.of(context).unfocus();
+    final firstName = _firstNameController.text.trim();
+    final lastName = _lastNameController.text.trim();
+    final firstNameError =
+        firstName.isEmpty ? 'Please enter your first name' : null;
+    final lastNameError =
+        lastName.isEmpty ? 'Please enter your last name' : null;
     final formatError = UsernameService.validateFormat(
       _usernameController.text,
       emptyMessage: 'Please enter a username',
     );
-    if (formatError != null) {
-      setState(() => _usernameError = formatError);
+    if (firstNameError != null || lastNameError != null || formatError != null) {
+      setState(() {
+        _firstNameError = firstNameError;
+        _lastNameError = lastNameError;
+        _usernameError = formatError;
+      });
       return;
     }
 
@@ -364,6 +437,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     }
 
     setState(() {
+      _firstNameError = null;
+      _lastNameError = null;
       _usernameError = null;
       _currentPage = 1;
     });
@@ -404,6 +479,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       _usernameController.text = '@$autoHandle';
     }
     setState(() {
+      _firstNameError = null;
+      _lastNameError = null;
       _usernameError = null;
       _currentPage = 1;
     });
@@ -411,14 +488,101 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   Widget _buildUsernameStep() {
     return FlowPageLayout(
-      title: 'Add a username',
-      subtitle: 'You can change this later',
+      title: 'Set up your profile',
+      subtitle: 'Add your name and username—you can change these later',
       ctaText: 'Continue',
       onCtaPressed: _nextStep,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const AppFieldLabel('First Name'),
+                    TextField(
+                      key: const Key('first_name_input_field'),
+                      controller: _firstNameController,
+                      focusNode: _firstNameFocusNode,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.givenName],
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(50),
+                      ],
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppTheme.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      onChanged: (_) {
+                        if (_firstNameError != null) {
+                          setState(() => _firstNameError = null);
+                        }
+                      },
+                      decoration: AppInputDecoration.underlined(
+                        hintText: 'Alex',
+                        errorText: _firstNameError,
+                      ).copyWith(errorMaxLines: 2),
+                      onSubmitted: (_) => _lastNameFocusNode.requestFocus(),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const AppFieldLabel('Last Name'),
+                    TextField(
+                      key: const Key('last_name_input_field'),
+                      controller: _lastNameController,
+                      focusNode: _lastNameFocusNode,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.familyName],
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(50),
+                      ],
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppTheme.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      onChanged: (_) {
+                        if (_lastNameError != null) {
+                          setState(() => _lastNameError = null);
+                        }
+                      },
+                      decoration: AppInputDecoration.underlined(
+                        hintText: 'Rivers',
+                        errorText: _lastNameError,
+                      ).copyWith(errorMaxLines: 2),
+                      onSubmitted: (_) => _usernameFocusNode.requestFocus(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Your real name stays private and is only shared with an artist when you book.',
+            key: const Key('client_name_privacy_note'),
+            style: GoogleFonts.plusJakartaSans(
+              color: const Color(0xFF919696),
+              fontSize: 12,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 20),
           const AppFieldLabel('Username'),
             TextField(
               key: const Key('username_input_field'),
@@ -602,7 +766,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           appBar: FlashGlassAppBar(
             leading: _currentPage > 0
                 ? IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Color(0xFFF9FAFA)),
+                    icon: const Icon(AppIcons.arrowBack, color: Color(0xFFF9FAFA)),
                     onPressed: () {
                       FocusScope.of(context).unfocus();
                       setState(() => _currentPage--);

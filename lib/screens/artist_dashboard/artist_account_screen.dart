@@ -30,6 +30,7 @@ import '../app_info_screen.dart';
 import '../main_feed_screen.dart';
 import '../splash_screen.dart';
 import '../../features/artist/presentation/screens/artist_profile_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Artist Account Screen
 ///
@@ -844,7 +845,7 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
           key: const Key('artist_account_back_button'),
           tooltip: 'Back',
           icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
+            AppIcons.chevronLeft,
             color: AppTheme.textPrimary,
             size: 20,
           ),
@@ -863,7 +864,7 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
           IconButton(
             key: const Key('artist_account_view_public_profile_button'),
             icon: const Icon(
-              Icons.remove_red_eye_outlined,
+              AppIcons.visibility,
               color: AppTheme.gold,
               size: 22,
             ),
@@ -892,11 +893,11 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
             _buildSettingsContainer([
               _buildSettingsTile(
                 key: const Key('switch_to_client_mode_button'),
-                icon: Icons.swap_horiz_rounded,
+                icon: AppIcons.swapHoriz,
                 title: 'Switch to Client Mode',
                 subtitle: 'Browse artists, explore flash drops & book tattoos',
                 trailing: const Icon(
-                  Icons.chevron_right,
+                  AppIcons.chevronRight,
                   color: AppTheme.gold,
                   size: 18,
                 ),
@@ -911,18 +912,18 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
             const SizedBox(height: 10),
             _buildSettingsContainer([
               _buildSettingsTile(
-                icon: Icons.article_outlined,
+                icon: AppIcons.article,
                 title: 'Artist Bio',
                 subtitle: _bio,
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: _showEditProfileDialog,
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
               _buildSettingsTile(
-                icon: Icons.storefront_outlined,
+                icon: AppIcons.storefront,
                 title: 'Studio & Location',
                 subtitle: _location,
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: _showEditProfileDialog,
               ),
             ]),
@@ -934,10 +935,10 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
             const SizedBox(height: 10),
             _buildSettingsContainer([
               _buildSettingsTile(
-                icon: Icons.alternate_email,
+                icon: AppIcons.alternateEmail,
                 title: 'Username',
                 subtitle: '@$_username',
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: _showEditProfileDialog,
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
@@ -984,7 +985,7 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
             const SizedBox(height: 10),
             _buildSettingsContainer([
               _buildSwitchTile(
-                icon: Icons.notifications_active_outlined,
+                icon: AppIcons.notificationsActive,
                 title: 'New Booking Requests',
                 subtitle: 'Notify immediately when clients request or claim flash',
                 value: _bookingAlerts,
@@ -995,7 +996,7 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
               _buildSwitchTile(
-                icon: Icons.calendar_today_outlined,
+                icon: AppIcons.calendar,
                 title: 'Appointment Reminders',
                 subtitle: '24-hour and 2-hour session reminders with clients',
                 value: _reminderAlerts,
@@ -1006,7 +1007,7 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
               _buildSwitchTile(
-                icon: Icons.chat_bubble_outline,
+                icon: AppIcons.chat,
                 title: 'Client Messages',
                 subtitle: 'Alerts when clients send you inquiries or replies',
                 value: _clientMessages,
@@ -1024,10 +1025,10 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
             const SizedBox(height: 10),
             _buildSettingsContainer([
               _buildSettingsTile(
-                icon: Icons.health_and_safety_outlined,
+                icon: AppIcons.healthSafety,
                 title: 'Health & Safety Standards',
                 subtitle: 'Bloodborne pathogen protocol, sterilization & studio standards',
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: () => _showInfoModal(
                   'Health & Safety Protocol',
                   'All resident and guest tattooers on Flash.Ink operate in state-licensed studios adhering to OSHA Bloodborne Pathogen standards, single-use sterilized needle cartridges, and medical-grade disinfectants.',
@@ -1036,29 +1037,29 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
               const Divider(color: AppTheme.darkBorder, height: 1),
               _buildSettingsTile(
                 key: const Key('artist_manage_policies_tile'),
-                icon: Icons.gavel_outlined,
+                icon: AppIcons.gavel,
                 title: 'Studio Guidelines & Cancellation',
                 subtitle: 'Create or edit cancellation, refund & deposit policies',
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: _showManagePoliciesScreen,
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
               _buildSettingsTile(
                 key: const Key('artist_booking_confirmation_message_tile'),
-                icon: Icons.mark_chat_read_outlined,
+                icon: AppIcons.chatRead,
                 title: 'Booking Confirmation Message',
                 subtitle: _flashBookingConfirmationEnabled
                     ? 'Auto-sent in chat after Flash bookings'
                     : 'Auto-send paused',
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: _showBookingConfirmationMessageScreen,
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
               _buildSettingsTile(
-                icon: Icons.healing_outlined,
+                icon: AppIcons.healing,
                 title: 'Tattoo Aftercare Guide',
                 subtitle: 'Standardized healing instructions and recommended balms',
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: () => _showInfoModal(
                   'Aftercare Instructions',
                   'Leave second-skin barrier on for 3-5 days unless leaking. Wash gently with antibacterial soap and warm water. Apply a thin layer of unscented moisturizer twice daily.',
@@ -1073,10 +1074,10 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
             const SizedBox(height: 10),
             _buildSettingsContainer([
               _buildSettingsTile(
-                icon: Icons.help_outline,
+                icon: AppIcons.help,
                 title: 'Help Center & FAQ',
                 subtitle: 'Answers to frequently asked questions for artists',
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: () => _showInfoModal(
                   'Help Center',
                   'Need assistance with artist tools, booking settings, or payout transfers? Reach our artist support desk at artist-support@flash.ink or through our concierge.',
@@ -1084,10 +1085,10 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
               _buildSettingsTile(
-                icon: Icons.description_outlined,
+                icon: AppIcons.document,
                 title: 'Terms of Service',
                 subtitle: 'Artist terms, licensing, and platform agreements',
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: () => _showInfoModal(
                   'Terms of Service',
                   'By using Flash.Ink as a verified artist, you retain copyright of your original flash artworks and grant Flash.Ink a license to display portfolio images. Client contact information must remain confidential and handled in compliance with privacy laws.',
@@ -1095,10 +1096,10 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
               ),
               const Divider(color: AppTheme.darkBorder, height: 1),
               _buildSettingsTile(
-                icon: Icons.privacy_tip_outlined,
+                icon: AppIcons.privacyTip,
                 title: 'Privacy Policy',
                 subtitle: 'Artist confidentiality and data encryption',
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: () => _showInfoModal(
                   'Privacy Policy',
                   'Artist banking information, client consultation notes, and contact details are strictly encrypted with TLS and AES-256 standards.',
@@ -1114,10 +1115,10 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
             _buildSettingsContainer([
               _buildSettingsTile(
                 key: const Key('artist_account_settings_tile'),
-                icon: Icons.shield_outlined,
+                icon: AppIcons.shield,
                 title: 'Account Settings',
                 subtitle: 'Manage security credentials, email, location permissions, and delete account',
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF919696), size: 18),
+                trailing: const Icon(AppIcons.chevronRight, color: Color(0xFF919696), size: 18),
                 onTap: _showAccountSettingsModal,
               ),
             ]),
@@ -1202,7 +1203,7 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
                                             color: const Color(0xFF262929),
                                             alignment: Alignment.center,
                                             child: const Icon(
-                                              Icons.person_outline,
+                                              AppIcons.person,
                                               color: AppTheme.gold,
                                               size: 40,
                                             ),
@@ -1212,7 +1213,7 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
                                           color: const Color(0xFF262929),
                                           alignment: Alignment.center,
                                           child: const Icon(
-                                            Icons.person_outline,
+                                            AppIcons.person,
                                             color: AppTheme.gold,
                                             size: 40,
                                           ),
@@ -1245,8 +1246,8 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
                               ),
                               child: Icon(
                                 hasPhoto
-                                    ? Icons.edit_outlined
-                                    : Icons.camera_alt_outlined,
+                                    ? AppIcons.edit
+                                    : AppIcons.camera,
                                 size: 13,
                                 color: AppTheme.onyxBackground,
                               ),
@@ -1296,7 +1297,7 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined, color: AppTheme.navInactive, size: 13),
+                        const Icon(AppIcons.location, color: AppTheme.navInactive, size: 13),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
@@ -1430,7 +1431,7 @@ class _ArtistAccountScreenState extends State<ArtistAccountScreen> {
         key: const Key('artist_account_sign_out_button'),
         onPressed: _handleSignOut,
         icon: const Icon(
-          Icons.logout,
+          AppIcons.logout,
           color: AppTheme.gold,
           size: 18,
         ),

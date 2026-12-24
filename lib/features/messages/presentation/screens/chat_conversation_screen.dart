@@ -4,14 +4,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/mock/mock_data_config.dart';
+import '../../../../core/utils/keyboard_focus_recovery.dart';
 import '../../../../models/artist_dashboard/artist_books_schedule.dart';
-import '../../../../models/user.dart';
-import '../../../../providers/app_providers.dart';
 import '../../../../repositories/artist_dashboard_repository.dart';
 import '../../../../screens/booking/touch_up_booking_screen.dart';
 import '../../../../services/booking_sync_service.dart';
@@ -27,11 +25,10 @@ import '../../../../widgets/flash_snack_bar.dart';
 import '../../../../widgets/keyboard_collapse_button.dart';
 import '../../../../widgets/user_avatar.dart';
 import '../../../appointments/domain/models/appointment_item.dart';
-import '../../../referrals/domain/models/client_referral_summary.dart';
-import '../../../referrals/presentation/widgets/chat_referral_prompt_card.dart';
 import '../../domain/models/message_thread.dart';
 import '../widgets/booking_receipt_message_tile.dart';
 import '../widgets/proposal_options_message_tile.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Interactive conversation screen for chatting directly between a client and a tattoo artist.
 class ChatConversationScreen extends StatefulWidget {
@@ -42,7 +39,6 @@ class ChatConversationScreen extends StatefulWidget {
   final DateTime? nowOverride;
   final TouchUpService? touchUpService;
   final FirebaseFirestore? firestore;
-  final ClientReferralSummary? referralSummaryOverride;
 
   const ChatConversationScreen({
     super.key,
@@ -53,7 +49,6 @@ class ChatConversationScreen extends StatefulWidget {
     this.nowOverride,
     this.touchUpService,
     this.firestore,
-    this.referralSummaryOverride,
   });
 
   @override
@@ -72,7 +67,6 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _messagesSub;
   bool _isUploadingAttachment = false;
   bool _hasDraftText = false;
-  bool _dismissedReferralCard = false;
 
   @override
   void initState() {
@@ -101,6 +95,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     });
     _startThreadMessagesListener(_thread.id);
     _backfillSenderAvatarIfNeeded();
+    unawaited(KeyboardFocusRecovery.ensureWindowReadyForInput());
   }
 
   DateTime? _latestVisibleTimestamp([List<ChatMessage>? msgs]) {
@@ -311,13 +306,39 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     }
   }
 
-  void _dismissKeyboard() {
-    _messageFocusNode.unfocus();
+  void _ensureKeyboardVisible() {
+    final isKeyboardVisible =
+        mounted && MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (!isKeyboardVisible) {
+      unawaited(KeyboardFocusRecovery.ensureWindowReadyForInput());
+    }
+    if (!_messageFocusNode.hasFocus) {
+      _messageFocusNode.requestFocus();
+      return;
+    }
+    if (!isKeyboardVisible) {
+      final editableState = _messageFocusNode.context
+          ?.findAncestorStateOfType<EditableTextState>();
+      editableState?.requestKeyboard();
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+    }
+  }
+
+  void _dismissKeyboard({bool forceHideChannel = false}) {
+    final isKeyboardVisible =
+        mounted && MediaQuery.viewInsetsOf(context).bottom > 0;
+    final hadFocus = _messageFocusNode.hasFocus ||
+        FocusManager.instance.primaryFocus != null;
+    if (_messageFocusNode.hasFocus) {
+      _messageFocusNode.unfocus();
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     if (mounted) {
       FocusScope.of(context).unfocus();
     }
-    SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    if (forceHideChannel || hadFocus || isKeyboardVisible) {
+      SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    }
   }
 
   Future<void> _backfillSenderAvatarIfNeeded() async {
@@ -362,9 +383,10 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   @override
   void deactivate() {
-    _messageFocusNode.unfocus();
-    FocusManager.instance.primaryFocus?.unfocus();
-    SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    if (_messageFocusNode.hasFocus) {
+      _messageFocusNode.unfocus();
+      SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    }
     super.deactivate();
   }
 
@@ -378,10 +400,13 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     MessageThread.unreadUpdateNotifier.removeListener(_onThreadStoreUpdated);
     ClientAppointment.appointmentsUpdateNotifier
         .removeListener(_onAppointmentsUpdated);
+    final hadFocus = _messageFocusNode.hasFocus;
     _messageFocusNode.removeListener(_onFocusChange);
     _textController.removeListener(_onTextChanged);
-    _messageFocusNode.unfocus();
-    SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    if (hadFocus) {
+      _messageFocusNode.unfocus();
+      SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    }
     _messageFocusNode.dispose();
     _textController.dispose();
     _scrollController.dispose();
@@ -714,7 +739,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.photo_library_rounded, color: AppTheme.gold),
+                leading: const Icon(AppIcons.photoLibraryFilled, color: AppTheme.gold),
                 title: Text(
                   'Photo Library',
                   style: GoogleFonts.plusJakartaSans(color: AppTheme.textPrimary),
@@ -725,7 +750,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.camera_alt_rounded, color: AppTheme.gold),
+                leading: const Icon(AppIcons.cameraFilled, color: AppTheme.gold),
                 title: Text(
                   'Camera',
                   style: GoogleFonts.plusJakartaSans(color: AppTheme.textPrimary),
@@ -736,7 +761,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.insert_drive_file_rounded, color: AppTheme.gold),
+                leading: const Icon(AppIcons.document, color: AppTheme.gold),
                 title: Text(
                   'Choose File (PDF, Docs)',
                   style: GoogleFonts.plusJakartaSans(color: AppTheme.textPrimary),
@@ -907,7 +932,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                         : const SizedBox(
                             height: 240,
                             child: Center(
-                              child: Icon(Icons.broken_image_outlined, color: AppTheme.navInactive),
+                              child: Icon(AppIcons.brokenImage, color: AppTheme.navInactive),
                             ),
                           ),
               ),
@@ -920,7 +945,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     minWidth: 48,
                     minHeight: 48,
                   ),
-                  icon: const Icon(Icons.close, color: AppTheme.textPrimary),
+                  icon: const Icon(AppIcons.close, color: AppTheme.textPrimary),
                   onPressed: () => Navigator.pop(dialogContext),
                 ),
               ),
@@ -989,7 +1014,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     return Container(
       color: AppTheme.onyxSurface,
       child: const Center(
-        child: Icon(Icons.image_outlined, color: AppTheme.navInactive, size: 32),
+        child: Icon(AppIcons.image, color: AppTheme.navInactive, size: 32),
       ),
     );
   }
@@ -1022,7 +1047,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.insert_drive_file_rounded, color: AppTheme.gold, size: 22),
+                  const Icon(AppIcons.document, color: AppTheme.gold, size: 22),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Column(
@@ -1050,7 +1075,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Icon(Icons.open_in_new_rounded, color: AppTheme.gold, size: 16),
+                  const Icon(AppIcons.openInNew, color: AppTheme.gold, size: 16),
                 ],
               ),
             ),
@@ -1107,47 +1132,6 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     );
   }
 
-  int? _computeReferralAnchorIndex() {
-    if (widget.isArtistView || _dismissedReferralCard) return null;
-    final latestReceiptIndex = _messages.lastIndexWhere(
-      (m) => m.type == ChatMessageType.receipt,
-    );
-    if (latestReceiptIndex == -1) return null;
-    final nextIndex = latestReceiptIndex + 1;
-    if (nextIndex < _messages.length &&
-        _messages[nextIndex].isFromArtist &&
-        _messages[nextIndex].type == ChatMessageType.text) {
-      return nextIndex;
-    }
-    return latestReceiptIndex;
-  }
-
-  ClientReferralSummary _resolveReferralSummary(BuildContext context) {
-    if (widget.referralSummaryOverride != null) {
-      return widget.referralSummaryOverride!;
-    }
-    UserProfile? profile;
-    try {
-      final container = ProviderScope.containerOf(context, listen: false);
-      profile = container.read(currentUserProfileProvider).asData?.value;
-    } catch (_) {}
-    return ClientReferralSummary.fromUserProfile(profile);
-  }
-
-  Widget _buildChatReferralCard(
-    BuildContext context,
-    ClientReferralSummary summary,
-  ) {
-    return ChatReferralPromptCard(
-      summary: summary,
-      onDismiss: () {
-        setState(() {
-          _dismissedReferralCard = true;
-        });
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final headerTitle = widget.isArtistView
@@ -1162,15 +1146,19 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         ? _thread.clientAvatar
         : _thread.artistAvatar;
 
-    final referralAnchorIndex = _computeReferralAnchorIndex();
-    final referralSummary = referralAnchorIndex != null
-        ? _resolveReferralSummary(context)
-        : null;
     final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
+    final composerBottomInset =
+        (isKeyboardOpen ? 8.0 : MediaQuery.paddingOf(context).bottom + 8.0) +
+            64.0;
+
     return PopScope(
-      onPopInvokedWithResult: (didPop, _) => _dismissKeyboard(),
-      child: Scaffold(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _dismissKeyboard();
+      },
+      child: FlashSnackBarBottomInsetScope(
+        bottomInset: composerBottomInset,
+        child: Scaffold(
         backgroundColor: AppTheme.onyxBackground,
         appBar: AppBar(
           backgroundColor: AppTheme.onyxSurface,
@@ -1180,7 +1168,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             key: const Key('chat_back_button'),
             tooltip: 'Back',
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
+            icon: const Icon(AppIcons.arrowBack, color: AppTheme.textPrimary),
             onPressed: () {
               _dismissKeyboard();
               Navigator.pop(context);
@@ -1270,7 +1258,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 const Icon(
-                                  Icons.healing_outlined,
+                                  AppIcons.healing,
                                   color: AppTheme.gold,
                                   size: 14,
                                 ),
@@ -1303,7 +1291,12 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 excludeFromSemantics: true,
-                onTap: _dismissKeyboard,
+                onTap: () {
+                  if (_messageFocusNode.hasFocus ||
+                      MediaQuery.viewInsetsOf(context).bottom > 0) {
+                    _dismissKeyboard();
+                  }
+                },
                 child: ListView.builder(
                   controller: _scrollController,
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -1323,20 +1316,10 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                             !_isSameCalendarDay(prevMsg.timestamp, msg.timestamp));
 
                     if (msg.type == ChatMessageType.receipt) {
-                      final receiptTile = BookingReceiptMessageTile(
+                      return BookingReceiptMessageTile(
                         message: msg,
                         thread: _thread,
                       );
-                      if (index == referralAnchorIndex && referralSummary != null) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            receiptTile,
-                            _buildChatReferralCard(context, referralSummary),
-                          ],
-                        );
-                      }
-                      return receiptTile;
                     }
 
                     if (msg.type == ChatMessageType.proposal) {
@@ -1479,8 +1462,6 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                             ),
                           ),
                         ),
-                        if (index == referralAnchorIndex && referralSummary != null)
-                          _buildChatReferralCard(context, referralSummary),
                       ],
                     );
                   },
@@ -1543,50 +1524,63 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                     ),
                                   )
                                 : const Icon(
-                                    Icons.attach_file_rounded,
+                                    AppIcons.attachFile,
                                     color: AppTheme.navInactive,
                                     size: 20,
                                   ),
                             tooltip: 'Attach image or file',
                           ),
                           Expanded(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 48),
-                              child: Center(
-                                heightFactor: 1.0,
-                                child: TextField(
-                                  controller: _textController,
-                                  focusNode: _messageFocusNode,
-                                  minLines: 1,
-                                  maxLines: 4,
-                                  keyboardType: TextInputType.multiline,
-                                  textAlignVertical: TextAlignVertical.center,
-                                  textInputAction: TextInputAction.send,
-                                  onTapOutside: (_) => _dismissKeyboard(),
-                                  style: GoogleFonts.plusJakartaSans(
-                                    color: AppTheme.textPrimary,
-                                    fontSize: 14,
-                                    height: 1.35,
-                                  ),
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    hintText: 'Type a message to $headerTitle...',
-                                    hintStyle: GoogleFonts.plusJakartaSans(
-                                      color: AppTheme.navInactive,
-                                      fontSize: 13,
+                            child: TextFieldTapRegion(
+                              child: GestureDetector(
+                                key: const Key('chat_input_tap_area'),
+                                behavior: HitTestBehavior.opaque,
+                                excludeFromSemantics: true,
+                                onTap: _ensureKeyboardVisible,
+                                child: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(minHeight: 48),
+                                  child: Center(
+                                    heightFactor: 1.0,
+                                    child: TextField(
+                                      controller: _textController,
+                                      focusNode: _messageFocusNode,
+                                      minLines: 1,
+                                      maxLines: 4,
+                                      keyboardType: TextInputType.multiline,
+                                      textAlignVertical:
+                                          TextAlignVertical.center,
+                                      textInputAction: TextInputAction.send,
+                                      onTap: _ensureKeyboardVisible,
+                                      onTapOutside: (_) => _dismissKeyboard(),
+                                      style: GoogleFonts.plusJakartaSans(
+                                        color: AppTheme.textPrimary,
+                                        fontSize: 14,
+                                        height: 1.35,
+                                      ),
+                                      decoration: InputDecoration(
+                                        isDense: true,
+                                        hintText:
+                                            'Type a message to $headerTitle...',
+                                        hintStyle: GoogleFonts.plusJakartaSans(
+                                          color: AppTheme.navInactive,
+                                          fontSize: 13,
+                                        ),
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        disabledBorder: InputBorder.none,
+                                        contentPadding:
+                                            const EdgeInsets.fromLTRB(
+                                          0,
+                                          15,
+                                          14,
+                                          15,
+                                        ),
+                                      ),
+                                      onSubmitted: (_) => _sendMessage(),
                                     ),
-                                    border: InputBorder.none,
-                                    enabledBorder: InputBorder.none,
-                                    focusedBorder: InputBorder.none,
-                                    disabledBorder: InputBorder.none,
-                                    contentPadding: const EdgeInsets.fromLTRB(
-                                      0,
-                                      10,
-                                      14,
-                                      10,
-                                    ),
                                   ),
-                                  onSubmitted: (_) => _sendMessage(),
                                 ),
                               ),
                             ),
@@ -1598,7 +1592,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   if (_messageFocusNode.hasFocus || isKeyboardOpen) ...[
                     KeyboardCollapseButton(
                       buttonKey: const Key('chat_collapse_keyboard_button'),
-                      onPressed: _dismissKeyboard,
+                      onPressed: () =>
+                          _dismissKeyboard(forceHideChannel: true),
                     ),
                   ] else
                     const SizedBox(width: 5),
@@ -1630,7 +1625,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                           ),
                           child: Center(
                             child: Icon(
-                              Icons.send,
+                              AppIcons.send,
                               color: _hasDraftText
                                   ? AppTheme.onyxBackground
                                   : AppTheme.navInactive,
@@ -1646,6 +1641,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             ),
           ],
         ),
+      ),
       ),
       ),
     );

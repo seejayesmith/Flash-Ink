@@ -10,6 +10,7 @@ import '../../../../theme/app_theme.dart';
 import '../../../../widgets/adaptive_glass_container.dart';
 import '../../../../widgets/flash_snack_bar.dart';
 import '../../domain/models/client_referral_summary.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Bottom sheet allowing clients to copy or share their personal Flash invite link.
 class ReferralShareSheet extends StatelessWidget {
@@ -150,7 +151,7 @@ class ReferralShareSheet extends StatelessWidget {
               key: const Key('referral_share_copy_button'),
               onPressed: () => _copyLink(context),
               text: 'Copy invite link',
-              icon: Icons.copy_rounded,
+              icon: AppIcons.copy,
               backgroundColor: AppTheme.gold,
               foregroundColor: AppTheme.onyxBackground,
             ),
@@ -159,7 +160,7 @@ class ReferralShareSheet extends StatelessWidget {
               key: const Key('referral_share_messages_button'),
               onPressed: () => _sendViaMessages(context),
               text: 'Send via Messages',
-              icon: Icons.chat_bubble_outline_rounded,
+              icon: AppIcons.chat,
               borderColor: AppTheme.goldBorder,
               foregroundColor: AppTheme.textPrimary,
               backgroundColor: AppTheme.onyxContainer,

@@ -7,6 +7,7 @@ import '../../theme/app_radius.dart';
 import '../../widgets/adaptive_glass_container.dart';
 import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/user_avatar.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Modal bottom sheet providing the artist with a real-time outreach checklist
 /// for non-app friends & family, and confirming in-app delivery for registered Flash users.
@@ -119,7 +120,7 @@ class _EarlyAccessOutreachSheetState extends State<EarlyAccessOutreachSheet> {
                     ),
                   ),
                   child: const Icon(
-                    Icons.stars_rounded,
+                    AppIcons.stars,
                     color: Color(0xFFEEC200),
                     size: 22,
                   ),
@@ -177,7 +178,7 @@ class _EarlyAccessOutreachSheetState extends State<EarlyAccessOutreachSheet> {
                 IconButton(
                   tooltip: 'Close',
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF8C9191)),
+                  icon: const Icon(AppIcons.close, color: Color(0xFF8C9191)),
                 ),
               ],
             ),
@@ -201,7 +202,7 @@ class _EarlyAccessOutreachSheetState extends State<EarlyAccessOutreachSheet> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.info_outline_rounded, color: Color(0xFF8C9191), size: 18),
+                      const Icon(AppIcons.info, color: Color(0xFF8C9191), size: 18),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -399,7 +400,7 @@ class _EarlyAccessOutreachSheetState extends State<EarlyAccessOutreachSheet> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.check_rounded, color: Color(0xFF22C55E), size: 12),
+                      const Icon(AppIcons.check, color: Color(0xFF22C55E), size: 12),
                       const SizedBox(width: 4),
                       Text(
                         'Sent',
@@ -431,7 +432,7 @@ class _EarlyAccessOutreachSheetState extends State<EarlyAccessOutreachSheet> {
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: () => _simulateShare(entry),
-                  icon: const Icon(Icons.send_rounded, size: 14),
+                  icon: const Icon(AppIcons.send, size: 14),
                   label: const Text('Share Text Invite'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFEEC200),
@@ -452,7 +453,7 @@ class _EarlyAccessOutreachSheetState extends State<EarlyAccessOutreachSheet> {
               IconButton(
                 onPressed: () => _copyVipLink(entry),
                 tooltip: 'Copy VIP Link',
-                icon: const Icon(Icons.copy_rounded, color: Color(0xFFC7CDCD), size: 18),
+                icon: const Icon(AppIcons.copy, color: Color(0xFFC7CDCD), size: 18),
                 style: IconButton.styleFrom(
                   backgroundColor: const Color(0xFF262B2B),
                   shape: RoundedRectangleBorder(
@@ -502,7 +503,7 @@ class _EarlyAccessOutreachSheetState extends State<EarlyAccessOutreachSheet> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(Icons.verified_rounded, color: Color(0xFF38BDF8), size: 13),
+                    const Icon(AppIcons.verified, color: Color(0xFF38BDF8), size: 13),
                   ],
                 ),
                 Text(
@@ -524,7 +525,7 @@ class _EarlyAccessOutreachSheetState extends State<EarlyAccessOutreachSheet> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.done_all_rounded, color: Color(0xFF22C55E), size: 13),
+                const Icon(AppIcons.doneAll, color: Color(0xFF22C55E), size: 13),
                 const SizedBox(width: 4),
                 Text(
                   'Delivered',

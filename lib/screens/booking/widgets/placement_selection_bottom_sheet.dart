@@ -5,6 +5,7 @@ import '../../../theme/app_radius.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/adaptive_glass_container.dart';
 import '../../../widgets/app_underlined_field.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Bottom sheet allowing clients to pick a preset body placement or type a custom one.
 class PlacementSelectionBottomSheet extends StatefulWidget {
@@ -122,7 +123,7 @@ class _PlacementSelectionBottomSheetState
                   tooltip: 'Close',
                   constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   icon: const Icon(
-                    Icons.close_rounded,
+                    AppIcons.close,
                     color: AppTheme.navInactive,
                     size: 22,
                   ),
@@ -192,7 +193,7 @@ class _PlacementSelectionBottomSheetState
                               ),
                               if (isSelected)
                                 const Icon(
-                                  Icons.check_rounded,
+                                  AppIcons.check,
                                   color: AppTheme.gold,
                                   size: 20,
                                 ),

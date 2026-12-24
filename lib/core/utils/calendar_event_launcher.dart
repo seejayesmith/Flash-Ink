@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../models/artist_dashboard/artist_books_schedule.dart';
 import '../../repositories/artist_dashboard_repository.dart';
 import '../../widgets/flash_snack_bar.dart';
+import 'keyboard_focus_recovery.dart';
 
 /// Builds real tattoo session calendar [Event]s and launches the platform
 /// calendar sheet with visual & haptic confirmation upon completion.
@@ -144,20 +145,25 @@ class CalendarEventLauncher {
     lastAddedEvent = event;
 
     bool added;
-    if (debugAddEventCallback != null) {
-      added = await debugAddEventCallback!(event);
-    } else {
-      try {
-        final rawResult =
-            await _channel.invokeMethod<bool?>('add2Cal', event.toJson());
-        // Unmocked MethodChannel in headless widget tests returns null; treat as
-        // success unless the native handler or test mock explicitly returns false.
-        added = rawResult ?? true;
-      } on MissingPluginException {
-        added = true;
-      } catch (_) {
-        added = false;
+    KeyboardFocusRecovery.prepareForNativeModal();
+    try {
+      if (debugAddEventCallback != null) {
+        added = await debugAddEventCallback!(event);
+      } else {
+        try {
+          final rawResult =
+              await _channel.invokeMethod<bool?>('add2Cal', event.toJson());
+          // Unmocked MethodChannel in headless widget tests returns null; treat as
+          // success unless the native handler or test mock explicitly returns false.
+          added = rawResult ?? true;
+        } on MissingPluginException {
+          added = true;
+        } catch (_) {
+          added = false;
+        }
       }
+    } finally {
+      await KeyboardFocusRecovery.recoverAfterNativeModal();
     }
 
     if (added && context.mounted) {

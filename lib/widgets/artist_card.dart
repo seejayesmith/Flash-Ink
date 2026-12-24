@@ -6,6 +6,7 @@ import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import 'flash_image.dart';
 import 'animated_favorite_button.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Full artist showcase card for the "Browse Artists" feed.
 ///
@@ -156,7 +157,7 @@ class _ArtistCardState extends State<ArtistCard> {
                                 return Container(
                                   color: const Color(0xFF262929),
                                   child: const Icon(
-                                    Icons.person,
+                                    AppIcons.personFilled,
                                     color: Color(0xFFEEC200),
                                     size: 38,
                                   ),
@@ -166,7 +167,7 @@ class _ArtistCardState extends State<ArtistCard> {
                           : Container(
                               color: const Color(0xFF262929),
                               child: const Icon(
-                                Icons.person,
+                                AppIcons.personFilled,
                                 color: Color(0xFFEEC200),
                                 size: 38,
                               ),
@@ -233,9 +234,9 @@ class _ArtistCardState extends State<ArtistCard> {
                       final detailsColumn = Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Artist Name
+                          // Artist Handle
                           Text(
-                            artist.name,
+                            artist.displayHandle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.plusJakartaSans(
@@ -250,7 +251,7 @@ class _ArtistCardState extends State<ArtistCard> {
                           Row(
                             children: [
                               const Icon(
-                                Icons.storefront_outlined,
+                                AppIcons.storefront,
                                 size: 14,
                                 color: Color(0xFF919696),
                               ),
@@ -471,7 +472,7 @@ class _ArtistCardState extends State<ArtistCard> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(
-                        Icons.location_on_outlined,
+                        AppIcons.location,
                         size: 14,
                         color: Color(0xFF919696),
                       ),

@@ -9,6 +9,7 @@ import '../../../widgets/flash_image.dart';
 import '../../../widgets/flash_snack_bar.dart';
 import '../../../widgets/tattoo_machine_icon.dart';
 import '../appointment_detail_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Header row for the selected day's schedule, including session count badge
 /// and quick time-off / force-open toggle button.
@@ -39,19 +40,19 @@ class CalendarScheduleHeader extends StatelessWidget {
     final isWeekdayScheduled =
         schedule.workingDays.contains(selectedDate.weekday);
 
-    IconData toggleIcon = Icons.beach_access_outlined;
+    IconData toggleIcon = AppIcons.vacation;
     Color toggleColor = AppTheme.navInactiveAlt;
     String toggleTooltip = 'Block Date Off (Time Off)';
     if (isBlocked) {
-      toggleIcon = Icons.beach_access;
+      toggleIcon = AppIcons.vacationFilled;
       toggleColor = const Color(0xFFF97316);
       toggleTooltip = 'Unblock Date';
     } else if (!isWeekdayScheduled && !isForceOpened) {
-      toggleIcon = Icons.event_available_outlined;
+      toggleIcon = AppIcons.eventAvailable;
       toggleColor = AppTheme.gold;
       toggleTooltip = 'Open This Off-Day for Bookings';
     } else if (!isWeekdayScheduled && isForceOpened) {
-      toggleIcon = Icons.event_available;
+      toggleIcon = AppIcons.eventAvailableFilled;
       toggleColor = const Color(0xFF22C55E);
       toggleTooltip = 'Revert to Weekly Off-Day';
     }
@@ -197,7 +198,7 @@ class CalendarScheduleList extends StatelessWidget {
             child: Row(
               children: [
                 const Icon(
-                  Icons.beach_access,
+                  AppIcons.vacationFilled,
                   color: Color(0xFFF97316),
                   size: 16,
                 ),
@@ -244,7 +245,7 @@ class CalendarScheduleList extends StatelessWidget {
     if (isBlocked) {
       return _buildStatusCard(
         verticalPadding: 36,
-        icon: Icons.beach_access,
+        icon: AppIcons.vacationFilled,
         iconColor: const Color(0xFFF97316),
         iconSize: 36,
         title: 'Day Blocked for Time Off',
@@ -272,7 +273,7 @@ class CalendarScheduleList extends StatelessWidget {
     if (isWeeklyCapClosed) {
       return _buildStatusCard(
         verticalPadding: 32,
-        icon: Icons.event_note_rounded,
+        icon: AppIcons.eventNote,
         iconColor: AppTheme.gold,
         iconSize: 34,
         title: 'Weekly Cap Reached (${schedule.maxWorkingDaysPerWeek}d/wk)',
@@ -284,7 +285,7 @@ class CalendarScheduleList extends StatelessWidget {
     if (!isWeekdayScheduled && !isForceOpened) {
       return _buildStatusCard(
         verticalPadding: 32,
-        icon: Icons.nights_stay_outlined,
+        icon: AppIcons.nightsStay,
         iconColor: AppTheme.navInactiveAlt,
         iconSize: 34,
         title: 'Weekly Off Day',
@@ -314,7 +315,7 @@ class CalendarScheduleList extends StatelessWidget {
 
     return _buildStatusCard(
       verticalPadding: 36,
-      icon: Icons.event_available,
+      icon: AppIcons.eventAvailableFilled,
       iconColor: isForceOpened
           ? const Color(0xFF22C55E)
           : AppTheme.navInactiveAlt,
@@ -402,7 +403,7 @@ class CalendarScheduleList extends StatelessWidget {
               Row(
                 children: [
                   const Icon(
-                    Icons.hourglass_top_rounded,
+                    AppIcons.hourglass,
                     color: Color(0xFFA855F7),
                     size: 16,
                   ),
@@ -618,7 +619,7 @@ class CalendarScheduleList extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               const Icon(
-                                Icons.access_time_rounded,
+                                AppIcons.clock,
                                 size: 13,
                                 color: AppTheme.navInactiveAlt,
                               ),
@@ -646,7 +647,7 @@ class CalendarScheduleList extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               const Icon(
-                                Icons.payments_outlined,
+                                AppIcons.payments,
                                 size: 13,
                                 color: AppTheme.gold,
                               ),
@@ -757,7 +758,7 @@ class CalendarScheduleList extends StatelessWidget {
       alignment: Alignment.center,
       child: item.isConsultation
           ? const Icon(
-              Icons.forum_outlined,
+              AppIcons.forum,
               color: AppTheme.gold,
               size: 24,
             )

@@ -20,10 +20,13 @@ import '../widgets/flash_image.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/flash_switch.dart';
 import '../widgets/flash_tab_header.dart';
+import '../widgets/notification_bell_button.dart';
+import '../widgets/notifications_sheet.dart';
 import '../widgets/user_avatar.dart';
 import '../features/artist/presentation/screens/artist_profile_screen.dart';
 import 'client_account_screen.dart';
 import '../widgets/guest_auth_prompt_bottom_sheet.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 enum ArtistSortOption {
   recommended('Recommended', 'Sort by', 'Sort by'),
@@ -495,80 +498,91 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
     );
   }
 
-  /// Sticky Header: "Browse Artists" bold title + user avatar
+  /// Sticky Header: "Browse Artists" bold title + notification bell + user avatar
   Widget _buildHeader(String? avatarUrl) {
     return FlashTabHeader(
       title: 'Browse Artists',
-      action: Semantics(
-        button: true,
-        label: 'Account settings',
-        child: Tooltip(
-          message: 'Account',
-          child: GestureDetector(
-            key: const Key('client_avatar_button'),
-            behavior: HitTestBehavior.opaque,
-            onTap: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ClientAccountScreen(
-                    authService: widget.authService ?? _authService,
-                  ),
-                ),
-              );
-              if (mounted) {
-                ref.invalidate(currentUserProfileProvider);
-                setState(() {});
-              }
-            },
-            child: SizedBox(
-              width: 48,
-              height: 48,
-              child: Center(
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: const Color(0xFF4D4530),
-                      width: 1.5,
+      actions: [
+        NotificationBellButton(
+          key: const Key('feed_notifications_button'),
+          circled: true,
+          onTap: () => NotificationsSheet.show(
+            context,
+            firestore: ref.read(firebaseFirestoreProvider),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Semantics(
+          button: true,
+          label: 'Account settings',
+          child: Tooltip(
+            message: 'Account',
+            child: GestureDetector(
+              key: const Key('client_avatar_button'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ClientAccountScreen(
+                      authService: widget.authService ?? _authService,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withAlpha(80),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
                   ),
-                  child: ClipOval(
-                    child: UserAvatar.isValidUrl(avatarUrl)
-                        ? FlashImage(
-                            urlOrPath: avatarUrl!,
-                            width: 40,
-                            height: 40,
-                            fit: BoxFit.cover,
-                            errorWidget: const Center(
+                );
+                if (mounted) {
+                  ref.invalidate(currentUserProfileProvider);
+                  setState(() {});
+                }
+              },
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFF4D4530),
+                        width: 1.5,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withAlpha(80),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: ClipOval(
+                      child: UserAvatar.isValidUrl(avatarUrl)
+                          ? FlashImage(
+                              urlOrPath: avatarUrl!,
+                              width: 40,
+                              height: 40,
+                              fit: BoxFit.cover,
+                              errorWidget: const Center(
+                                child: Icon(
+                                  AppIcons.personFilled,
+                                  size: 22,
+                                ),
+                              ),
+                            )
+                          : const Center(
                               child: Icon(
-                                Icons.person,
+                                AppIcons.personFilled,
                                 size: 22,
                               ),
                             ),
-                          )
-                        : const Center(
-                            child: Icon(
-                              Icons.person,
-                              size: 22,
-                            ),
-                          ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -594,7 +608,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
           children: [
             const Padding(
               padding: EdgeInsets.only(left: 14, right: 10),
-              child: Icon(Icons.search, color: AppTheme.navInactive, size: 20),
+              child: Icon(AppIcons.search, color: AppTheme.navInactive, size: 20),
             ),
             Expanded(
               child: TextField(
@@ -638,7 +652,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                 tooltip: 'Clear search',
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
-                icon: const Icon(Icons.close, color: AppTheme.navInactive, size: 18),
+                icon: const Icon(AppIcons.close, color: AppTheme.navInactive, size: 18),
                 onPressed: () {
                   setState(() {
                     _searchController.clear();
@@ -683,7 +697,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
-                            Icons.swap_vert_rounded,
+                            AppIcons.swapVert,
                             size: 20,
                             color: Color(0xFFF9FAFA),
                           ),
@@ -726,7 +740,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                   // Outline "Filters" Chip with Settings/Sliders Icon
                   _buildOutlineChip(
                     key: const Key('filters_chip'),
-                    icon: Icons.tune,
+                    icon: AppIcons.filter,
                     label: filterLabel,
                     isActive: _hasActiveFilters,
                     onTap: _showFilterModal,
@@ -736,7 +750,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                   // Filled Yellow "Books Open" Chip
                   _buildFilledChip(
                     key: const Key('filter_chip_books_open'),
-                    icon: Icons.menu_book_rounded,
+                    icon: AppIcons.book,
             label: 'Books Open',
             isActive: _filterBooksOpen,
             onTap: () => setState(() => _filterBooksOpen = !_filterBooksOpen),
@@ -747,8 +761,8 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
           _buildFilledChip(
             key: const Key('filter_chip_favorited'),
             icon: _filterFavorited
-                ? Icons.favorite_rounded
-                : Icons.favorite_border_rounded,
+                ? AppIcons.favoriteFilled
+                : AppIcons.favorite,
             label: 'Favorited',
             isActive: _filterFavorited,
             onTap: () => setState(() => _filterFavorited = !_filterFavorited),
@@ -794,7 +808,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
           // Outline "Nearby" Chip
           _buildOutlineChip(
             key: const Key('filter_chip_nearby'),
-            icon: Icons.location_on_outlined,
+            icon: AppIcons.location,
             label: 'Nearby',
             isActive: _filterNearby,
             onTap: _handleNearbyChipTap,
@@ -839,10 +853,10 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
               ),
               child: Icon(
                 isFavoritedOnlyEmpty
-                    ? Icons.favorite_border_rounded
+                    ? AppIcons.favorite
                     : (isFilterEmpty
-                        ? Icons.search_off_rounded
-                        : Icons.auto_awesome_outlined),
+                        ? AppIcons.searchOff
+                        : AppIcons.sparkle),
                 color: const Color(0xFFEEC200),
                 size: 32,
               ),
@@ -1120,7 +1134,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                     ),
                     const SizedBox(height: 10),
                     _buildModalSwitchTile(
-                      icon: Icons.menu_book_rounded,
+                      icon: AppIcons.book,
                       title: 'Books Open Only',
                       subtitle: 'Artists currently accepting new bookings',
                       value: tempBooksOpen,
@@ -1128,7 +1142,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                     ),
                     const SizedBox(height: 8),
                     _buildModalSwitchTile(
-                      icon: Icons.favorite_rounded,
+                      icon: AppIcons.favoriteFilled,
                       title: 'Favorited Artists Only',
                       subtitle: 'Show only artists you have favorited',
                       value: tempFavorited,
@@ -1164,7 +1178,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                     ),
                     const SizedBox(height: 8),
                     _buildModalSwitchTile(
-                      icon: Icons.location_on_outlined,
+                      icon: AppIcons.location,
                       title: 'Nearby (Local Artists)',
                       subtitle: 'Artists located near you',
                       value: tempNearby,
@@ -1380,16 +1394,16 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                 IconData icon;
                 switch (option) {
                   case ArtistSortOption.recommended:
-                    icon = Icons.auto_awesome_rounded;
+                    icon = AppIcons.sparkleFilled;
                     break;
                   case ArtistSortOption.distance:
-                    icon = Icons.near_me_outlined;
+                    icon = AppIcons.nearMe;
                     break;
                   case ArtistSortOption.rating:
-                    icon = Icons.star_rounded;
+                    icon = AppIcons.starFilled;
                     break;
                   case ArtistSortOption.deposit:
-                    icon = Icons.attach_money_rounded;
+                    icon = AppIcons.attachMoney;
                     break;
                 }
 
@@ -1441,7 +1455,7 @@ class _BrowseArtistsContentState extends ConsumerState<_BrowseArtistsContent> {
                             ),
                             if (isSelected)
                               const Icon(
-                                Icons.check_circle_rounded,
+                                AppIcons.checkCircleFilled,
                                 color: Color(0xFFEEC200),
                                 size: 20,
                               )

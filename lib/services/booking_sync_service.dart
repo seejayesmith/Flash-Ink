@@ -15,6 +15,7 @@ import 'auth_service.dart';
 import 'booking/booking_cloud_hydrator.dart';
 import 'booking/chat_cloud_sync.dart';
 import 'booking/schedule_cloud_sync.dart';
+import 'notification_service.dart';
 import 'scheduling/slot_availability_engine.dart';
 
 /// Multi-device Cloud Firestore synchronization and notification service for bookings.
@@ -687,17 +688,24 @@ class BookingSyncService {
     DateTime? readAt,
     DateTime? seenThrough,
     FirebaseFirestore? firestore,
-  }) =>
-      ChatCloudSync.markThreadAsRead(
-        threadId: threadId,
-        isArtistView: isArtistView,
-        syncedPayloads: syncedPayloads,
-        enableCloudWrites: enableCloudWrites,
-        legacyThreadIds: legacyThreadIds,
-        readAt: readAt,
-        seenThrough: seenThrough,
+  }) async {
+    await ChatCloudSync.markThreadAsRead(
+      threadId: threadId,
+      isArtistView: isArtistView,
+      syncedPayloads: syncedPayloads,
+      enableCloudWrites: enableCloudWrites,
+      legacyThreadIds: legacyThreadIds,
+      readAt: readAt,
+      seenThrough: seenThrough,
+      firestore: firestore,
+    );
+    unawaited(
+      NotificationService.markThreadNotificationsAsRead(
+        threadId,
         firestore: firestore,
-      );
+      ),
+    );
+  }
 
   /// Attaches (or reuses) a live Firestore `.snapshots()` listener for all chat
   /// threads belonging to [userId].

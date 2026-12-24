@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'flash_image.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Circular user avatar that renders a profile photo when [imageUrl] is valid,
 /// and falls back cleanly to a non-`@` initial or person icon when unavailable.
@@ -52,7 +53,7 @@ class UserAvatar extends StatelessWidget {
         color: backgroundColor,
         alignment: Alignment.center,
         child: Icon(
-          Icons.person,
+          AppIcons.personFilled,
           color: foregroundColor,
           size: radius * 1.05,
         ),

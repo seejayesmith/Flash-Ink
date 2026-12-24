@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../services/auth/dev_mock_user.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/flash_glass_app_bar.dart';
+import '../widgets/flash_logo.dart';
 import '../widgets/flash_snack_bar.dart';
 import '../widgets/pinned_bottom_action_scaffold.dart';
 import '../widgets/reverse_slide_route.dart';
@@ -14,6 +15,7 @@ import 'artist_onboarding/artist_info_screen.dart';
 import 'auth_routing.dart';
 import 'profile_setup_screen.dart';
 import 'role_selection_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class EmailVerificationScreen extends StatefulWidget {
   final AuthService? authService;
@@ -152,6 +154,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
       backgroundColor: const Color(0xFF121414),
       extendBodyBehindAppBar: true,
       appBar: FlashGlassAppBar(
+        title: const FlashLogo(fontSize: 28),
         onBackPressed: () async {
           // Sign out the unverified user and go back
           await _authService.signOut();
@@ -214,12 +217,19 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
             key: const Key('email_verification_content'),
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.mark_email_unread_outlined,
-                size: 64,
-                color: Color(0xFFEEC200),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.spaceSm),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEEC200).withAlpha(25),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  AppIcons.emailRead,
+                  size: 36,
+                  color: Color(0xFFEEC200),
+                ),
               ),
-              AppGaps.gapLg,
+              AppGaps.gapMd,
               Text(
                 'Verify your email',
                 style: GoogleFonts.plusJakartaSans(

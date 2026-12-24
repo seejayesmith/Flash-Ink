@@ -17,6 +17,7 @@ import '../../widgets/flash_image.dart';
 import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/pinned_bottom_action_scaffold.dart';
 import '../../widgets/user_avatar.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Full-screen view presenting comprehensive booking request details and actions.
 class BookingRequestDetailScreen extends StatefulWidget {
@@ -381,7 +382,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                         child: const Align(
                                           alignment: Alignment(0.45, 0),
                                           child: Icon(
-                                            Icons.close_rounded,
+                                            AppIcons.close,
                                             color: Color(0xFFEEC200),
                                             size: 14,
                                           ),
@@ -434,7 +435,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                   key: const Key('proposal_calendar_prev_month'),
                                   tooltip: 'Previous month',
                                   icon: Icon(
-                                    Icons.chevron_left,
+                                    AppIcons.chevronLeft,
                                     color: displayMonth.isAfter(firstOfCurrentMonth)
                                         ? Colors.white
                                         : const Color(0xFF444848),
@@ -467,7 +468,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                   key: const Key('proposal_calendar_next_month'),
                                   tooltip: 'Next month',
                                   icon: const Icon(
-                                    Icons.chevron_right,
+                                    AppIcons.chevronRight,
                                     color: Colors.white,
                                     size: 20,
                                   ),
@@ -658,7 +659,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                 if (isGapWarning) ...[
                                   const SizedBox(width: 4),
                                   Icon(
-                                    Icons.warning_amber_rounded,
+                                    AppIcons.warning,
                                     size: 13,
                                     color: isSelected
                                         ? AppTheme.onyxBackground
@@ -705,7 +706,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                         Row(
                           children: [
                             const Icon(
-                              Icons.warning_amber_rounded,
+                              AppIcons.warning,
                               size: 13,
                               color: Color(0xFFF59E0B),
                             ),
@@ -832,7 +833,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                     IconButton(
                                       tooltip: 'Decrease estimated price',
                                       icon: const Icon(
-                                        Icons.remove_circle_outline,
+                                        AppIcons.removeCircle,
                                         color: Color(0xFF8C9191),
                                         size: 18,
                                       ),
@@ -851,7 +852,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                     IconButton(
                                       tooltip: 'Increase estimated price',
                                       icon: const Icon(
-                                        Icons.add_circle_outline,
+                                        AppIcons.addCircle,
                                         color: Color(0xFFEEC200),
                                         size: 18,
                                       ),
@@ -881,7 +882,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                     IconButton(
                                       tooltip: 'Decrease deposit',
                                       icon: const Icon(
-                                        Icons.remove_circle_outline,
+                                        AppIcons.removeCircle,
                                         color: Color(0xFF8C9191),
                                         size: 18,
                                       ),
@@ -902,7 +903,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                     IconButton(
                                       tooltip: 'Increase deposit',
                                       icon: const Icon(
-                                        Icons.add_circle_outline,
+                                        AppIcons.addCircle,
                                         color: Color(0xFFEEC200),
                                         size: 18,
                                       ),
@@ -1260,7 +1261,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                       const SizedBox(height: 10),
                       Row(
                         children: [
-                          const Icon(Icons.explore_outlined, color: Color(0xFF38BDF8), size: 16),
+                          const Icon(AppIcons.explore, color: Color(0xFF38BDF8), size: 16),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
@@ -1313,7 +1314,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
         leading: IconButton(
           key: const Key('request_back_button'),
           tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
+          icon: const Icon(AppIcons.chevronLeft, color: Colors.white, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -1381,7 +1382,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            const Icon(Icons.history, size: 14, color: Color(0xFF8C9191)),
+                            const Icon(AppIcons.history, size: 14, color: Color(0xFF8C9191)),
                             const SizedBox(width: 4),
                             Text(
                               'Submitted ${request.timeAgo}',
@@ -1435,7 +1436,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                           errorWidget: Container(
                             color: const Color(0xFF262929),
                             alignment: Alignment.center,
-                            child: const Icon(Icons.image_not_supported, color: Color(0xFF8C9191)),
+                            child: const Icon(AppIcons.brokenImage, color: Color(0xFF8C9191)),
                           ),
                         ),
                       ),
@@ -1462,7 +1463,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                                       color: const Color(0xFF262929),
                                       alignment: Alignment.center,
                                       child: const Icon(
-                                        Icons.image_not_supported,
+                                        AppIcons.brokenImage,
                                         color: Color(0xFF8C9191),
                                         size: 20,
                                       ),
@@ -1653,7 +1654,7 @@ class _BookingRequestDetailScreenState extends State<BookingRequestDetailScreen>
                     onPressed: () {
                       _openPassSheet();
                     },
-                    icon: const Icon(Icons.back_hand_outlined, size: 15, color: Color(0xFF8C9191)),
+                    icon: const Icon(AppIcons.handStop, size: 15, color: Color(0xFF8C9191)),
                     label: Text(
                       'Pass with Presets',
                       style: GoogleFonts.plusJakartaSans(

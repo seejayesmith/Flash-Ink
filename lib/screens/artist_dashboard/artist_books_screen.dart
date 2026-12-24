@@ -31,6 +31,7 @@ import 'books_open_options_modal.dart';
 import 'create_book_drop_screen.dart';
 import 'early_access_outreach_sheet.dart';
 import '../../features/messages/presentation/screens/messages_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Screen allowing tattoo artists to manage and create their "Books" schedule.
 ///
@@ -376,7 +377,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                           const Padding(
                             padding: EdgeInsets.symmetric(horizontal: 8),
                             child: Icon(
-                              Icons.arrow_forward,
+                              AppIcons.arrowForward,
                               color: AppTheme.gold,
                               size: 16,
                             ),
@@ -447,7 +448,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                                   key: const Key('range_calendar_prev_month'),
                                   tooltip: 'Previous month',
                                   icon: Icon(
-                                    Icons.chevron_left,
+                                    AppIcons.chevronLeft,
                                     color: canGoPrevMonth
                                         ? Colors.white
                                         : const Color(0xFF424747),
@@ -479,7 +480,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                                   key: const Key('range_calendar_next_month'),
                                   tooltip: 'Next month',
                                   icon: Icon(
-                                    Icons.chevron_right,
+                                    AppIcons.chevronRight,
                                     color: canGoNextMonth
                                         ? Colors.white
                                         : const Color(0xFF424747),
@@ -922,7 +923,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
       leadingWidget: canGoBack
           ? IconButton(
               tooltip: 'Back',
-              icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
+              icon: const Icon(AppIcons.chevronLeft, color: Colors.white, size: 20),
               onPressed: () {
                 if (widget.onBack != null) {
                   widget.onBack!();
@@ -935,6 +936,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
       logoKey: const Key('tattoo_machine_logo'),
       onLogoTap: widget.onNavigateToDashboard,
       messagesKey: const Key('books_messages_button'),
+      notificationsKey: const Key('books_notifications_button'),
       avatarKey: const Key('books_artist_avatar_button'),
       onMessagesTap: () {
         FocusManager.instance.primaryFocus?.unfocus();
@@ -1209,7 +1211,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                         onBooksUpdated: () => setState(() {}),
                       );
                     },
-                    icon: const Icon(Icons.send_rounded, size: 14),
+                    icon: const Icon(AppIcons.send, size: 14),
                     label: const Text('Outreach Checklist'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFFEEC200),
@@ -1288,7 +1290,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                         color: const Color(0xFFEEC200).withAlpha(25),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.people_alt_rounded, color: Color(0xFFEEC200), size: 15),
+                      child: const Icon(AppIcons.people, color: Color(0xFFEEC200), size: 15),
                     ),
                     const SizedBox(width: 8),
                     Flexible(
@@ -1425,7 +1427,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                         ),
                       ).then((_) => setState(() {}));
                     },
-                    icon: const Icon(Icons.people_outline_rounded, size: 16),
+                    icon: const Icon(AppIcons.people, size: 16),
                     label: const Text('Manage Waitlist'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFEEC200),
@@ -1459,7 +1461,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                     );
                   },
                   tooltip: 'Add Contact',
-                  icon: const Icon(Icons.person_add_alt_1_rounded, color: Color(0xFFEEC200), size: 18),
+                  icon: const Icon(AppIcons.personAdd, color: Color(0xFFEEC200), size: 18),
                   style: IconButton.styleFrom(
                     backgroundColor: const Color(0xFF262A2A),
                     minimumSize: const Size(48, 48),
@@ -1625,7 +1627,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.all_inclusive_rounded,
+                          AppIcons.infinity,
                           color: AppTheme.gold,
                           size: 18,
                         ),
@@ -1708,7 +1710,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 8),
                   child: Icon(
-                    Icons.arrow_forward,
+                    AppIcons.arrowForward,
                     color: Color(0xFF8C9191),
                     size: 16,
                   ),
@@ -1781,7 +1783,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
-                            Icons.edit_calendar_outlined,
+                            AppIcons.editCalendar,
                             color: AppTheme.gold,
                             size: 15,
                           ),
@@ -1999,7 +2001,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                   child: Row(
                     children: [
                       const Icon(
-                        Icons.event_busy_outlined,
+                        AppIcons.eventBusy,
                         size: 16,
                         color: Color(0xFFEEC200),
                       ),
@@ -2039,7 +2041,7 @@ class _ArtistBooksScreenState extends State<ArtistBooksScreen> {
                       ],
                       const SizedBox(width: 4),
                       const Icon(
-                        Icons.arrow_forward_rounded,
+                        AppIcons.arrowForward,
                         size: 15,
                         color: Color(0xFFEEC200),
                       ),

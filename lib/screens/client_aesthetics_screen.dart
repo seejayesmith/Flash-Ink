@@ -5,6 +5,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/aesthetic_style_grid.dart';
 import '../widgets/flash_glass_app_bar.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 class ClientAestheticsScreen extends StatefulWidget {
   final List<String> initialAesthetics;
@@ -146,7 +147,7 @@ class _ClientAestheticsScreenState extends State<ClientAestheticsScreen>
           key: const Key('client_aesthetics_back_button'),
           tooltip: 'Back',
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: const Icon(Icons.arrow_back, color: Color(0xFFF9FAFA)),
+          icon: const Icon(AppIcons.arrowBack, color: Color(0xFFF9FAFA)),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: Text(

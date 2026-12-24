@@ -9,6 +9,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/flash_image.dart';
 import '../../widgets/user_avatar.dart';
 import 'booking_request_detail_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Dedicated screen displaying all pending custom tattoo piece requests awaiting
 /// artist review, slot proposals, or approval.
@@ -92,7 +93,7 @@ class _PendingCustomRequestsScreenState
         leading: IconButton(
           key: const Key('pending_custom_requests_back_button'),
           tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back, color: Color(0xFFF9FAFA)),
+          icon: const Icon(AppIcons.arrowBack, color: Color(0xFFF9FAFA)),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -168,7 +169,7 @@ class _PendingCustomRequestsScreenState
                 border: Border.all(color: const Color(0xFF2E3232)),
               ),
               child: const Icon(
-                Icons.brush_outlined,
+                AppIcons.brush,
                 color: Color(0xFF919696),
                 size: 28,
               ),
@@ -277,7 +278,7 @@ class _PendingCustomRequestsScreenState
                               urlOrPath: previewImage,
                               fit: BoxFit.cover,
                               errorWidget: const Icon(
-                                Icons.brush,
+                                AppIcons.brushFilled,
                                 color: Color(0xFF8C9191),
                                 size: 26,
                               ),
@@ -333,7 +334,7 @@ class _PendingCustomRequestsScreenState
                         ),
                         const SizedBox(width: 4),
                         const Icon(
-                          Icons.arrow_forward_ios_rounded,
+                          AppIcons.chevronRight,
                           color: Color(0xFFEEC200),
                           size: 12,
                         ),

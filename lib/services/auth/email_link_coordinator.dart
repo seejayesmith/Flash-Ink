@@ -15,6 +15,7 @@ import '../auth_service.dart';
 import 'auth_formatters.dart';
 import 'email_link_auth_config.dart';
 import 'email_link_storage.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Coordinates incoming Firebase Passwordless Email Links from cold-start and
 /// foreground deep links across sign-in, guest upgrade, and re-authentication.
@@ -395,7 +396,7 @@ class _CrossDeviceEmailPromptDialogState
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
                 hintText: 'you@example.com',
-                prefixIcon: Icons.email_outlined,
+                prefixIcon: AppIcons.email,
                 validator: (value) {
                   final trimmed = value?.trim() ?? '';
                   if (trimmed.isEmpty ||
