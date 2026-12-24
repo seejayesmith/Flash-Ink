@@ -21,6 +21,7 @@ import '../../widgets/user_avatar.dart';
 import 'appointment_detail_screen.dart';
 import 'artist_account_screen.dart';
 import '../../features/messages/presentation/screens/messages_screen.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Enum representing the active view within the Artist Earnings screen.
 enum ArtistEarningsTab {
@@ -61,6 +62,9 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
   late final StripeService _stripeService =
       widget.stripeService ?? StripeService();
   ArtistEarningsData? _liveStripeEarnings;
+  String? _liveStripeErrorMessage;
+  String _liveExternalAccountLabel = '';
+  bool _isPayoutInFlight = false;
 
   ArtistEarningsData get _earningsData =>
       widget.earningsData ??
@@ -87,11 +91,26 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
   Future<void> _loadLiveStripeEarnings() async {
     final snapshot = await _stripeService.fetchLiveEarningsSnapshot();
     if (!mounted) return;
-    if (!snapshot.hasError && snapshot.hasAccount) {
-      setState(() {
-        _liveStripeEarnings = snapshot.toEarningsData();
-      });
+    setState(() {
+      if (snapshot.hasError) {
+        _liveStripeErrorMessage = snapshot.errorMessage;
+      } else {
+        _liveStripeErrorMessage = null;
+        _liveExternalAccountLabel = snapshot.externalAccountLabel;
+        if (snapshot.hasAccount) {
+          _liveStripeEarnings = snapshot.toEarningsData();
+        }
+      }
+    });
+  }
+
+  String get _payoutDestinationLabel {
+    if (_liveExternalAccountLabel.isNotEmpty) {
+      return _liveExternalAccountLabel;
     }
+    return MockDataConfig.isEnabled
+        ? 'Chase Bank •••• 4821'
+        : 'Connected Stripe Payout Account';
   }
 
   void _onRepositoryChanged() {
@@ -186,7 +205,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
                 const SizedBox(height: 20),
                 Row(
                   children: [
-                    const Icon(Icons.description_outlined, color: Color(0xFFEEC200), size: 28),
+                    const Icon(AppIcons.document, color: Color(0xFFEEC200), size: 28),
                     const SizedBox(width: 12),
                     Text(
                       'Tax Documents',
@@ -353,7 +372,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
                 const SizedBox(height: 20),
                 Row(
                   children: [
-                    const Icon(Icons.account_balance_outlined, color: Color(0xFFEEC200), size: 28),
+                    const Icon(AppIcons.accountBalance, color: Color(0xFFEEC200), size: 28),
                     const SizedBox(width: 12),
                     Text(
                       'Bank & Payout Info',
@@ -389,7 +408,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
                           color: const Color(0xFF1E2121),
                           borderRadius: BorderRadius.circular(AppRadius.radiusSm),
                         ),
-                        child: const Icon(Icons.account_balance, color: Colors.white, size: 24),
+                        child: const Icon(AppIcons.accountBalance, color: Colors.white, size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -397,7 +416,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Chase Bank •••• 4821',
+                              _payoutDestinationLabel,
                               style: GoogleFonts.plusJakartaSans(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
@@ -429,7 +448,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.flash_on, color: Color(0xFFEEC200), size: 20),
+                      const Icon(AppIcons.flashFilled, color: Color(0xFFEEC200), size: 20),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -509,7 +528,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
                         border: Border.all(color: AppTheme.goldBorder, width: 1),
                       ),
                       child: const Icon(
-                        Icons.bolt_rounded,
+                        AppIcons.flashFilled,
                         color: AppTheme.gold,
                         size: 24,
                       ),
@@ -628,11 +647,11 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.account_balance, color: Color(0xFF8C9191), size: 20),
+                      const Icon(AppIcons.accountBalance, color: Color(0xFF8C9191), size: 20),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Destination: Chase Bank •••• 4821',
+                          'Destination: $_payoutDestinationLabel',
                           style: GoogleFonts.plusJakartaSans(
                             color: Colors.white,
                             fontSize: 13,
@@ -662,26 +681,33 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
                 AppButtons.primaryCTA(
                   key: const Key('confirm_instant_transfer_button'),
                   onPressed: () async {
+                    if (_isPayoutInFlight) return;
+                    _isPayoutInFlight = true;
                     final hostContext = this.context;
                     Navigator.pop(sheetContext);
-                    final payoutRes = await _stripeService.initiateLiveInstantPayout(
-                      amount: nextPayout,
-                    );
-                    if (!hostContext.mounted) return;
-                    if (payoutRes.initiated) {
-                      FlashSnackBar.showSuccess(
-                        hostContext,
-                        'Transfer of \$${netAmount.toStringAsFixed(2)} initiated via Stripe Direct Deposit.',
+                    try {
+                      final payoutRes =
+                          await _stripeService.initiateLiveInstantPayout(
+                        amount: nextPayout,
                       );
-                      if (!MockDataConfig.isEnabled) {
-                        _loadLiveStripeEarnings();
+                      if (!hostContext.mounted) return;
+                      if (payoutRes.initiated) {
+                        FlashSnackBar.showSuccess(
+                          hostContext,
+                          'Transfer of \$${netAmount.toStringAsFixed(2)} initiated via Stripe Direct Deposit.',
+                        );
+                        if (!MockDataConfig.isEnabled) {
+                          _loadLiveStripeEarnings();
+                        }
+                      } else {
+                        FlashSnackBar.showError(
+                          hostContext,
+                          payoutRes.errorMessage ??
+                              'Unable to initiate Stripe transfer right now.',
+                        );
                       }
-                    } else {
-                      FlashSnackBar.showError(
-                        hostContext,
-                        payoutRes.errorMessage ??
-                            'Unable to initiate Stripe transfer right now.',
-                      );
+                    } finally {
+                      _isPayoutInFlight = false;
                     }
                   },
                   text: 'Transfer \$${netAmount.toStringAsFixed(2)} Now via Stripe',
@@ -699,14 +725,14 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
                         'Redirecting to Stripe Express Dashboard...',
                       );
                       final res =
-                          await StripeService().launchStripeExpressDashboard();
+                          await _stripeService.launchStripeExpressDashboard();
                       if (!res.launched &&
                           res.errorMessage != null &&
                           hostContext.mounted) {
                         FlashSnackBar.showError(hostContext, res.errorMessage!);
                       }
                     },
-                    icon: const Icon(Icons.open_in_new, size: 14, color: Color(0xFF8C9191)),
+                    icon: const Icon(AppIcons.openInNew, size: 14, color: Color(0xFF8C9191)),
                     label: Text(
                       'Manage in Stripe Express',
                       style: GoogleFonts.plusJakartaSans(
@@ -916,7 +942,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
         children: [
           const Padding(
             padding: EdgeInsets.only(left: 14, right: 10),
-            child: Icon(Icons.search, color: Color(0xFF8C9191), size: 20),
+            child: Icon(AppIcons.search, color: Color(0xFF8C9191), size: 20),
           ),
           Expanded(
             child: TextField(
@@ -963,7 +989,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
               tooltip: 'Clear search',
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              icon: const Icon(Icons.clear, color: Color(0xFF8C9191), size: 18),
+              icon: const Icon(AppIcons.close, color: Color(0xFF8C9191), size: 18),
               onPressed: () {
                 setState(() {
                   _searchController.clear();
@@ -987,7 +1013,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
       ),
       child: Column(
         children: [
-          const Icon(Icons.search_off, size: 40, color: Color(0xFF8C9191)),
+          const Icon(AppIcons.searchOff, size: 40, color: Color(0xFF8C9191)),
           const SizedBox(height: 12),
           Text(
             'No sessions found',
@@ -1055,12 +1081,12 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
                           fit: BoxFit.cover,
                           errorWidget: Container(
                             color: const Color(0xFF252828),
-                            child: const Icon(Icons.brush, color: Color(0xFF8C9191), size: 22),
+                            child: const Icon(AppIcons.brushFilled, color: Color(0xFF8C9191), size: 22),
                           ),
                         )
                       : Container(
                           color: const Color(0xFF252828),
-                          child: const Icon(Icons.brush, color: Color(0xFF8C9191), size: 22),
+                          child: const Icon(AppIcons.brushFilled, color: Color(0xFF8C9191), size: 22),
                         ),
                 ),
               ),
@@ -1127,7 +1153,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
               ),
               const SizedBox(width: 4),
               const Icon(
-                Icons.chevron_right,
+                AppIcons.chevronRight,
                 color: Color(0xFF8C9191),
                 size: 18,
               ),
@@ -1159,6 +1185,10 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
             const SizedBox(height: 12),
             _buildEarningsTabBar(),
             if (_selectedTab == ArtistEarningsTab.overview) ...[
+              if (_liveStripeErrorMessage != null) ...[
+                _buildLiveStripeErrorBanner(_liveStripeErrorMessage!),
+                const SizedBox(height: 12),
+              ],
               _buildHeroAvailableFundsCard(),
               const SizedBox(height: 24),
               _buildUtilityActionsRow(),
@@ -1208,7 +1238,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
       leadingWidget: canGoBack
           ? IconButton(
               tooltip: 'Back',
-              icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
+              icon: const Icon(AppIcons.chevronLeft, color: Colors.white, size: 20),
               onPressed: () {
                 if (widget.onBack != null) {
                   widget.onBack!();
@@ -1221,6 +1251,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
       logoKey: const Key('earnings_tattoo_logo'),
       onLogoTap: widget.onNavigateToDashboard,
       messagesKey: const Key('earnings_messages_button'),
+      notificationsKey: const Key('earnings_notifications_button'),
       avatarKey: const Key('earnings_avatar_button'),
       onMessagesTap: () {
         FocusManager.instance.primaryFocus?.unfocus();
@@ -1238,6 +1269,51 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
       onAvatarTap: _navigateToAccountScreen,
       avatarChild: _buildAvatarWidget(radius: 18),
       artistId: widget.artist?.id ?? widget.authService?.currentUser?.uid,
+    );
+  }
+
+  /// Banner shown when fetching live Stripe Connect earnings fails.
+  Widget _buildLiveStripeErrorBanner(String message) {
+    return Container(
+      key: const Key('earnings_live_stripe_error_banner'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF2A1818),
+        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+        border: Border.all(color: const Color(0xFFEF4444).withAlpha(110)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            AppIcons.error,
+            color: Color(0xFFEF4444),
+            size: 18,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: GoogleFonts.plusJakartaSans(
+                color: const Color(0xFFFCA5A5),
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: _loadLiveStripeEarnings,
+            child: Text(
+              'Retry',
+              style: GoogleFonts.plusJakartaSans(
+                color: AppTheme.gold,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1399,7 +1475,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(
-                  Icons.account_balance_rounded,
+                  AppIcons.accountBalance,
                   color: AppTheme.gold,
                   size: 16,
                 ),
@@ -1421,7 +1497,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
             key: const Key('instant_transfer_button'),
             onPressed: () => _showInstantTransferModal(context),
             text: 'Transfer to Bank',
-            icon: Icons.bolt_rounded,
+            icon: AppIcons.flashFilled,
             backgroundColor: AppTheme.gold,
             foregroundColor: const Color(0xFF121414),
           ),
@@ -1518,7 +1594,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
         Expanded(
           child: _buildOutlinedActionButton(
             key: const Key('action_tax_docs'),
-            icon: Icons.description_outlined,
+            icon: AppIcons.document,
             label: 'Tax Docs',
             onTap: () => _showTaxDocsModal(context),
           ),
@@ -1527,7 +1603,7 @@ class _ArtistEarningsScreenState extends State<ArtistEarningsScreen> {
         Expanded(
           child: _buildOutlinedActionButton(
             key: const Key('action_bank_info'),
-            icon: Icons.account_balance_outlined,
+            icon: AppIcons.accountBalance,
             label: 'Bank Info',
             onTap: () => _showBankInfoModal(context),
           ),

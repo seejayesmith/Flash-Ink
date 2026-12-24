@@ -1,5 +1,6 @@
 import { defineSecret } from 'firebase-functions/params';
 import { onCall, HttpsError, onRequest } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import Stripe from 'stripe';
 import { admin, db } from './firebase';
 import {
@@ -36,12 +37,14 @@ const stripeSecretKey = defineSecret('STRIPE_SECRET_KEY');
 const stripeWebhookSecret = defineSecret('STRIPE_WEBHOOK_SECRET');
 
 const DEFAULT_FREE_BOOKINGS_ALLOWANCE = 2;
+export const ABANDONED_CHECKOUT_GRACE_MS = 2 * 60 * 1000; // 2-minute grace past 10-min checkout lock
 const STRIPE_WEBHOOK_EVENTS_COLLECTION = 'stripe_webhook_events';
 const TERMINAL_OR_CONFIRMED_BOOKING_STATUSES = new Set([
   'deposit_confirmed',
   'confirmed',
   'completed',
   'refunded',
+  'no_show',
   'overbooked_refund_pending',
 ]);
 const MIN_CUSTOM_DEPOSIT_FLOOR_DOLLARS = 20;
@@ -218,11 +221,28 @@ export function canConfirmBookingFromStatus(
     normalized === 'expired' ||
     normalized === 'completed' ||
     normalized === 'refunded' ||
+    normalized === 'no_show' ||
     normalized === 'overbooked_refund_pending'
   ) {
     return 'reject_stale';
   }
   return 'confirm';
+}
+
+export function isSettledTerminalBookingState(
+  statusRaw: unknown,
+  escrowStatusRaw?: unknown
+): boolean {
+  const s = String(statusRaw || '').trim().toLowerCase();
+  const e = String(escrowStatusRaw || '').trim().toLowerCase();
+  return (
+    s === 'completed' ||
+    s === 'refunded' ||
+    s === 'no_show' ||
+    e === 'released' ||
+    e === 'refunded' ||
+    e === 'forfeited_to_artist'
+  );
 }
 
 export function shouldApplyAccountUpdateEvent(
@@ -343,8 +363,8 @@ async function cleanupCheckoutLocks(params: {
   slotLockId?: string;
   flashLockId?: string;
   bookingId?: string;
-  markStatus?: 'payment_failed' | 'canceled';
-}): Promise<void> {
+  markStatus?: 'payment_failed' | 'canceled' | 'expired';
+}): Promise<boolean> {
   const { dayLockId, slotLockId, flashLockId, bookingId, markStatus } = params;
   const cleanBookingId = (bookingId || '').trim();
   const effectiveDayLockId = (dayLockId || '').trim();
@@ -360,7 +380,7 @@ async function cleanupCheckoutLocks(params: {
     !legacySlotLockId &&
     !cleanFlashLockId
   ) {
-    return;
+    return false;
   }
 
   const bookingRef = cleanBookingId
@@ -376,7 +396,7 @@ async function cleanupCheckoutLocks(params: {
     ? db.collection(CHECKOUT_LOCKS_COLLECTION).doc(cleanFlashLockId)
     : null;
 
-  await db.runTransaction(async (tx) => {
+  return db.runTransaction(async (tx) => {
     const nowMs = Date.now();
     const nowTs = admin.firestore.Timestamp.fromMillis(nowMs);
 
@@ -391,10 +411,19 @@ async function cleanupCheckoutLocks(params: {
     const bookingData = (
       bookingSnap && bookingSnap.exists ? bookingSnap.data() : {}
     ) as Record<string, unknown>;
+    const normalizedCurrentStatus = String(bookingData.status || '')
+      .trim()
+      .toLowerCase();
     const canMarkFailure =
       bookingSnap !== null &&
       bookingSnap.exists &&
-      canTransitionBookingToFailure(bookingData.status);
+      (markStatus === 'expired'
+        ? normalizedCurrentStatus === 'pending_payment'
+        : canTransitionBookingToFailure(bookingData.status));
+
+    if (markStatus === 'expired' && !canMarkFailure) {
+      return false;
+    }
 
     let inferredDayLockRef: FirebaseFirestore.DocumentReference | null = null;
     let inferredDayLockSnap: FirebaseFirestore.DocumentSnapshot | null = null;
@@ -464,6 +493,8 @@ async function cleanupCheckoutLocks(params: {
         { merge: true }
       );
     }
+
+    return Boolean(bookingRef && canMarkFailure && markStatus);
   });
 }
 
@@ -495,11 +526,13 @@ export function resolveStripeConnectRedirectBaseUrl(): string {
   return `https://${region}-${projectId}.cloudfunctions.net/stripeConnectRedirect`;
 }
 
-async function persistStripeAccountState(
-  uid: string,
-  account: Stripe.Account,
-  eventCreated?: number
-): Promise<PersistedStripeStatus> {
+function extractStripeAccountSummary(account: Stripe.Account): {
+  isReady: boolean;
+  externalAccountLabel: string;
+  externalAccountLast4: string;
+  externalAccountType: string;
+  currentlyDue: string[];
+} {
   const isReady =
     account.details_submitted === true &&
     account.charges_enabled === true &&
@@ -523,6 +556,63 @@ async function persistStripeAccountState(
   }
 
   const currentlyDue = account.requirements?.currently_due || [];
+  return {
+    isReady,
+    externalAccountLabel,
+    externalAccountLast4,
+    externalAccountType,
+    currentlyDue,
+  };
+}
+
+function writeStripeAccountStateInTx(params: {
+  tx: FirebaseFirestore.Transaction;
+  financialsRef: FirebaseFirestore.DocumentReference;
+  artistRef: FirebaseFirestore.DocumentReference;
+  account: Stripe.Account;
+  summary: ReturnType<typeof extractStripeAccountSummary>;
+  eventCreated?: number;
+}): void {
+  const { tx, financialsRef, artistRef, account, summary, eventCreated } = params;
+  tx.set(
+    financialsRef,
+    {
+      stripeAccountId: account.id,
+      payoutsEnabled: account.payouts_enabled === true,
+      chargesEnabled: account.charges_enabled === true,
+      detailsSubmitted: account.details_submitted === true,
+      requirementsCurrentlyDue: summary.currentlyDue,
+      ...(typeof eventCreated === 'number' && Number.isFinite(eventCreated)
+        ? { lastStripeAccountEventCreated: eventCreated }
+        : {}),
+      ...(summary.externalAccountLabel
+        ? {
+            externalAccountLabel: summary.externalAccountLabel,
+            externalAccountLast4: summary.externalAccountLast4,
+            externalAccountType: summary.externalAccountType,
+          }
+        : {}),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    },
+    { merge: true }
+  );
+  tx.set(
+    artistRef,
+    {
+      stripePayoutsReady: summary.isReady,
+      ...(!summary.isReady ? { isBooksOpen: false } : {}),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+async function persistStripeAccountState(
+  uid: string,
+  account: Stripe.Account,
+  eventCreated?: number
+): Promise<PersistedStripeStatus> {
+  const summary = extractStripeAccountSummary(account);
   const financialsRef = db
     .collection('artists')
     .doc(uid)
@@ -530,34 +620,63 @@ async function persistStripeAccountState(
     .doc('financials');
   const artistRef = db.collection('artists').doc(uid);
 
-  if (typeof eventCreated === 'number' && Number.isFinite(eventCreated)) {
-    const preSnap = await financialsRef.get();
-    const lastCreated = preSnap.exists
-      ? preSnap.data()?.lastStripeAccountEventCreated
+  const txResult = await db.runTransaction(async (tx) => {
+    const finSnap = await tx.get(financialsRef);
+    const lastCreated = finSnap.exists
+      ? finSnap.data()?.lastStripeAccountEventCreated
       : undefined;
     if (!shouldApplyAccountUpdateEvent(lastCreated, eventCreated)) {
-      const existingData = (preSnap.data() || {}) as Record<string, unknown>;
+      const existingData = (finSnap.exists ? finSnap.data() : {}) as Record<
+        string,
+        unknown
+      >;
       return {
-        hasAccount: true,
-        stripeAccountId: String(existingData.stripeAccountId || account.id),
-        stripePayoutsReady:
-          existingData.payoutsEnabled === true &&
-          existingData.chargesEnabled === true &&
-          existingData.detailsSubmitted === true,
-        payoutsEnabled: existingData.payoutsEnabled === true,
-        chargesEnabled: existingData.chargesEnabled === true,
-        detailsSubmitted: existingData.detailsSubmitted === true,
-        currentlyDue: Array.isArray(existingData.requirementsCurrentlyDue)
-          ? (existingData.requirementsCurrentlyDue as string[])
-          : currentlyDue,
-        externalAccountLabel: String(
-          existingData.externalAccountLabel || externalAccountLabel
-        ),
+        applied: false as const,
+        status: {
+          hasAccount: true,
+          stripeAccountId: String(existingData.stripeAccountId || account.id),
+          stripePayoutsReady:
+            existingData.payoutsEnabled === true &&
+            existingData.chargesEnabled === true &&
+            existingData.detailsSubmitted === true,
+          payoutsEnabled: existingData.payoutsEnabled === true,
+          chargesEnabled: existingData.chargesEnabled === true,
+          detailsSubmitted: existingData.detailsSubmitted === true,
+          currentlyDue: Array.isArray(existingData.requirementsCurrentlyDue)
+            ? (existingData.requirementsCurrentlyDue as string[])
+            : summary.currentlyDue,
+          externalAccountLabel: String(
+            existingData.externalAccountLabel || summary.externalAccountLabel
+          ),
+        },
       };
     }
-  }
 
-  if (isReady) {
+    writeStripeAccountStateInTx({
+      tx,
+      financialsRef,
+      artistRef,
+      account,
+      summary,
+      eventCreated,
+    });
+
+    return {
+      applied: true as const,
+      status: {
+        hasAccount: true,
+        stripeAccountId: account.id,
+        stripePayoutsReady: summary.isReady,
+        payoutsEnabled: account.payouts_enabled === true,
+        chargesEnabled: account.charges_enabled === true,
+        detailsSubmitted: account.details_submitted === true,
+        currentlyDue: summary.currentlyDue,
+        externalAccountLabel: summary.externalAccountLabel,
+      },
+    };
+  });
+
+  if (txResult.applied && summary.isReady) {
     await mergeCustomUserClaims(uid, {
       role: 'artist',
       isArtist: true,
@@ -567,58 +686,7 @@ async function persistStripeAccountState(
     });
   }
 
-  await db.runTransaction(async (tx) => {
-    const finSnap = await tx.get(financialsRef);
-    const lastCreated = finSnap.exists
-      ? finSnap.data()?.lastStripeAccountEventCreated
-      : undefined;
-    if (!shouldApplyAccountUpdateEvent(lastCreated, eventCreated)) {
-      return;
-    }
-
-    tx.set(
-      financialsRef,
-      {
-        stripeAccountId: account.id,
-        payoutsEnabled: account.payouts_enabled === true,
-        chargesEnabled: account.charges_enabled === true,
-        detailsSubmitted: account.details_submitted === true,
-        requirementsCurrentlyDue: currentlyDue,
-        ...(typeof eventCreated === 'number' && Number.isFinite(eventCreated)
-          ? { lastStripeAccountEventCreated: eventCreated }
-          : {}),
-        ...(externalAccountLabel
-          ? {
-              externalAccountLabel,
-              externalAccountLast4,
-              externalAccountType,
-            }
-          : {}),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      },
-      { merge: true }
-    );
-    tx.set(
-      artistRef,
-      {
-        stripePayoutsReady: isReady,
-        ...(!isReady ? { isBooksOpen: false } : {}),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      },
-      { merge: true }
-    );
-  });
-
-  return {
-    hasAccount: true,
-    stripeAccountId: account.id,
-    stripePayoutsReady: isReady,
-    payoutsEnabled: account.payouts_enabled === true,
-    chargesEnabled: account.charges_enabled === true,
-    detailsSubmitted: account.details_submitted === true,
-    currentlyDue,
-    externalAccountLabel,
-  };
+  return txResult.status;
 }
 
 /**
@@ -701,30 +769,56 @@ export const createStripeConnectAccountLink = onCall(
         if (!('deleted' in retrieved && retrieved.deleted)) {
           account = retrieved as Stripe.Account;
         }
-      } catch (_) {
+      } catch (retrieveErr: unknown) {
+        const errCode =
+          retrieveErr && typeof retrieveErr === 'object' && 'code' in retrieveErr
+            ? String((retrieveErr as { code?: unknown }).code || '')
+            : '';
+        const statusCode =
+          retrieveErr && typeof retrieveErr === 'object' && 'statusCode' in retrieveErr
+            ? Number((retrieveErr as { statusCode?: unknown }).statusCode || 0)
+            : 0;
+        const msg =
+          retrieveErr instanceof Error ? retrieveErr.message : String(retrieveErr || '');
+        const isMissingAccount =
+          errCode === 'resource_missing' ||
+          errCode === 'account_invalid' ||
+          statusCode === 404 ||
+          /no such account/i.test(msg);
+        if (!isMissingAccount) {
+          throw new HttpsError(
+            'unavailable',
+            'Unable to verify your existing Stripe payout account right now. Please try again shortly.'
+          );
+        }
         account = null;
       }
     }
 
     if (!account) {
-      account = await stripe.accounts.create({
-        type: 'express',
-        country: 'US',
-        ...(resolvedEmail ? { email: resolvedEmail } : {}),
-        business_type: 'individual',
-        capabilities: {
-          card_payments: { requested: true },
-          transfers: { requested: true },
+      account = await stripe.accounts.create(
+        {
+          type: 'express',
+          country: 'US',
+          ...(resolvedEmail ? { email: resolvedEmail } : {}),
+          business_type: 'individual',
+          capabilities: {
+            card_payments: { requested: true },
+            transfers: { requested: true },
+          },
+          business_profile: {
+            ...(resolvedName ? { name: resolvedName } : {}),
+            product_description:
+              'Tattoo artistry deposits and appointments booked through Flash.Ink.',
+          },
+          metadata: {
+            firebaseUid: uid,
+          },
         },
-        business_profile: {
-          ...(resolvedName ? { name: resolvedName } : {}),
-          product_description:
-            'Tattoo artistry deposits and appointments booked through Flash.Ink.',
-        },
-        metadata: {
-          firebaseUid: uid,
-        },
-      });
+        {
+          idempotencyKey: `connect_express_${uid}_${existingAccountId || 'init'}`,
+        }
+      );
       existingAccountId = account.id;
     } else if (account.metadata?.firebaseUid !== uid) {
       account = await stripe.accounts.update(account.id, {
@@ -1151,10 +1245,7 @@ export const createPaymentIntent = onCall(
         : 'Tattoo Deposit';
     let resolvedImageUrl = '';
     let resolvedDuration = '2.0 hrs';
-    let resolvedDurationMinutes =
-      typeof data.durationMinutes === 'number' && data.durationMinutes > 0
-        ? Math.floor(data.durationMinutes)
-        : scheduleSlotDuration;
+    let resolvedDurationMinutes = scheduleSlotDuration;
     let exclusiveFlash = false;
     let isTouchUp = false;
     let parentTattooTitle = '';
@@ -1236,7 +1327,10 @@ export const createPaymentIntent = onCall(
       resolvedImageUrl =
         typeof reqData.sketchImageUrl === 'string' ? reqData.sketchImageUrl.trim() : '';
       if (typeof reqData.durationMinutes === 'number' && reqData.durationMinutes > 0) {
-        resolvedDurationMinutes = Math.floor(reqData.durationMinutes);
+        resolvedDurationMinutes = Math.max(
+          15,
+          Math.min(1440, Math.floor(reqData.durationMinutes))
+        );
       }
       const hrs = resolvedDurationMinutes / 60;
       resolvedDuration = Number.isInteger(hrs) ? `${hrs} hrs` : `${hrs.toFixed(1)} hrs`;
@@ -1786,29 +1880,73 @@ export const stripeConnectWebhook = onRequest(
       .doc(event.id);
 
     if (event.type === 'account.updated') {
-      const existingEventSnap = await eventRef.get();
-      if (
-        existingEventSnap.exists &&
-        existingEventSnap.data()?.status === 'processed'
-      ) {
+      const account = event.data.object as Stripe.Account;
+      const uid = account.metadata?.firebaseUid;
+      const summary = extractStripeAccountSummary(account);
+
+      const acctTxResult = await db.runTransaction(async (tx) => {
+        const eventSnap = await tx.get(eventRef);
+        const financialsRef = uid
+          ? db
+              .collection('artists')
+              .doc(uid)
+              .collection('private')
+              .doc('financials')
+          : null;
+        const artistRef = uid ? db.collection('artists').doc(uid) : null;
+        const finSnap = financialsRef ? await tx.get(financialsRef) : null;
+
+        if (eventSnap.exists && eventSnap.data()?.status === 'processed') {
+          return { duplicate: true as const, shouldSetClaims: false };
+        }
+
+        let appliedAccountUpdate = false;
+        if (uid && financialsRef && artistRef) {
+          const lastCreated =
+            finSnap && finSnap.exists
+              ? finSnap.data()?.lastStripeAccountEventCreated
+              : undefined;
+          if (shouldApplyAccountUpdateEvent(lastCreated, event.created)) {
+            writeStripeAccountStateInTx({
+              tx,
+              financialsRef,
+              artistRef,
+              account,
+              summary,
+              eventCreated: event.created,
+            });
+            appliedAccountUpdate = true;
+          }
+        }
+
+        tx.set(eventRef, {
+          eventId: event.id,
+          type: event.type,
+          status: 'processed',
+          created: event.created,
+          processedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+
+        return {
+          duplicate: false as const,
+          shouldSetClaims: appliedAccountUpdate && summary.isReady,
+        };
+      });
+
+      if (acctTxResult.duplicate) {
         res.status(200).json({ received: true, duplicate: true });
         return;
       }
 
-      const account = event.data.object as Stripe.Account;
-      const uid = account.metadata?.firebaseUid;
-
-      if (uid) {
-        await persistStripeAccountState(uid, account, event.created);
+      if (uid && acctTxResult.shouldSetClaims) {
+        await mergeCustomUserClaims(uid, {
+          role: 'artist',
+          isArtist: true,
+          isClient: true,
+          stripeAccountId: account.id,
+          verifiedArtist: true,
+        });
       }
-
-      await eventRef.set({
-        eventId: event.id,
-        type: event.type,
-        status: 'processed',
-        created: event.created,
-        processedAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
     } else if (event.type === 'payment_intent.succeeded') {
       const paymentIntent = event.data.object as Stripe.PaymentIntent;
       if ((paymentIntent.currency || '').toLowerCase() !== 'usd') {
@@ -1867,7 +2005,18 @@ export const stripeConnectWebhook = onRequest(
           ? db.collection(CHECKOUT_LOCKS_COLLECTION).doc(flashLockId)
           : null;
 
-        const txResult = await db.runTransaction(async (tx) => {
+        let txResult:
+          | { outcome: 'duplicate' }
+          | { outcome: 'already_confirmed' }
+          | { outcome: 'already_settled' }
+          | { outcome: 'confirmed' }
+          | {
+              outcome: 'overbooked_refund';
+              promoReserved: boolean;
+              promoRestored: boolean;
+            };
+        try {
+          txResult = await db.runTransaction(async (tx) => {
           const [
             eventSnap,
             bookingSnap,
@@ -1916,6 +2065,24 @@ export const stripeConnectWebhook = onRequest(
               processedAt: nowTs,
             });
             return { outcome: 'already_confirmed' as const };
+          }
+
+          if (
+            isSettledTerminalBookingState(
+              existingBooking.status,
+              existingBooking.escrowStatus
+            )
+          ) {
+            tx.set(eventRef, {
+              eventId: event.id,
+              type: event.type,
+              bookingId,
+              status: 'processed',
+              outcome: 'already_settled',
+              created: event.created,
+              processedAt: nowTs,
+            });
+            return { outcome: 'already_settled' as const };
           }
 
           const depositCents =
@@ -2075,7 +2242,7 @@ export const stripeConnectWebhook = onRequest(
               eventId: event.id,
               type: event.type,
               bookingId,
-              status: 'processed',
+              status: 'refund_pending',
               outcome: 'overbooked_refund',
               created: event.created,
               processedAt: nowTs,
@@ -2535,6 +2702,18 @@ export const stripeConnectWebhook = onRequest(
 
           return { outcome: 'confirmed' as const };
         });
+        } catch (txErr: unknown) {
+          console.error(
+            '[stripeConnectWebhook] payment_intent.succeeded Transaction 1 failed',
+            JSON.stringify({
+              eventId: event.id,
+              paymentIntentId: paymentIntent.id,
+              bookingId,
+              error: txErr instanceof Error ? txErr.message : String(txErr),
+            })
+          );
+          throw txErr;
+        }
 
         if (txResult.outcome === 'duplicate') {
           res.status(200).json({ received: true, duplicate: true });
@@ -2543,72 +2722,376 @@ export const stripeConnectWebhook = onRequest(
 
         if (txResult.outcome === 'overbooked_refund') {
           const stripe = getStripeClient();
-          await stripe.refunds.create(
-            {
-              payment_intent: paymentIntent.id,
-              reason: 'duplicate',
-            },
-            { idempotencyKey: `overbook_refund_${bookingId}` }
-          );
-
-          await db.runTransaction(async (tx) => {
-            const nowTs = admin.firestore.FieldValue.serverTimestamp();
-            const bSnap = await tx.get(bookingRef);
-            const bData = (bSnap.exists ? bSnap.data() : {}) as Record<
-              string,
-              unknown
-            >;
-            const shouldRestore =
-              (bData.promoReserved === true || txResult.promoReserved) &&
-              bData.promoRestored !== true;
-            const uSnap = shouldRestore ? await tx.get(userRef) : null;
-
-            tx.set(
-              bookingRef,
+          let overbookRefundId = '';
+          try {
+            const refund = await stripe.refunds.create(
               {
-                status: 'refunded',
-                escrowStatus: 'refunded',
-                ...(shouldRestore ? { promoRestored: true } : {}),
-                updatedAt: nowTs,
+                payment_intent: paymentIntent.id,
+                reason: 'duplicate',
               },
-              { merge: true }
+              { idempotencyKey: `overbook_refund_${bookingId}` }
             );
+            overbookRefundId = refund.id;
+          } catch (refundErr: unknown) {
+            const errCode =
+              refundErr && typeof refundErr === 'object' && 'code' in refundErr
+                ? String((refundErr as { code?: unknown }).code || '')
+                : '';
+            if (errCode !== 'charge_already_refunded') {
+              console.error(
+                '[stripeConnectWebhook] Overbook refund creation failed',
+                JSON.stringify({
+                  eventId: event.id,
+                  paymentIntentId: paymentIntent.id,
+                  bookingId,
+                  error:
+                    refundErr instanceof Error
+                      ? refundErr.message
+                      : String(refundErr),
+                })
+              );
+              throw refundErr;
+            }
+          }
 
-            if (uSnap) {
-              const uData = (uSnap.exists ? uSnap.data() : {}) as Record<
+          try {
+            await db.runTransaction(async (tx) => {
+              const nowTs = admin.firestore.FieldValue.serverTimestamp();
+              const bSnap = await tx.get(bookingRef);
+              const bData = (bSnap.exists ? bSnap.data() : {}) as Record<
                 string,
                 unknown
               >;
-              const currentRemaining =
-                typeof uData.free_bookings_remaining === 'number'
-                  ? Math.max(0, Math.floor(uData.free_bookings_remaining))
-                  : 0;
+              const shouldRestore =
+                (bData.promoReserved === true || txResult.promoReserved) &&
+                bData.promoRestored !== true;
+              const uSnap = shouldRestore ? await tx.get(userRef) : null;
+
               tx.set(
-                userRef,
+                bookingRef,
                 {
-                  uid: clientId,
-                  free_bookings_remaining: currentRemaining + 1,
+                  status: 'refunded',
+                  escrowStatus: 'refunded',
+                  ...(overbookRefundId ? { stripeRefundId: overbookRefundId } : {}),
+                  ...(shouldRestore ? { promoRestored: true } : {}),
                   updatedAt: nowTs,
                 },
                 { merge: true }
               );
-            }
-          });
+
+              if (uSnap) {
+                const uData = (uSnap.exists ? uSnap.data() : {}) as Record<
+                  string,
+                  unknown
+                >;
+                const currentRemaining =
+                  typeof uData.free_bookings_remaining === 'number'
+                    ? Math.max(0, Math.floor(uData.free_bookings_remaining))
+                    : 0;
+                tx.set(
+                  userRef,
+                  {
+                    uid: clientId,
+                    free_bookings_remaining: currentRemaining + 1,
+                    updatedAt: nowTs,
+                  },
+                  { merge: true }
+                );
+              }
+
+              tx.set(
+                eventRef,
+                {
+                  eventId: event.id,
+                  type: event.type,
+                  bookingId,
+                  status: 'processed',
+                  outcome: 'overbooked_refund',
+                  ...(overbookRefundId ? { stripeRefundId: overbookRefundId } : {}),
+                  created: event.created,
+                  processedAt: nowTs,
+                },
+                { merge: true }
+              );
+            });
+          } catch (tx2Err: unknown) {
+            console.error(
+              '[stripeConnectWebhook] SPLIT_BRAIN_OVERBOOK_FINALIZE_FAILED: Stripe refund succeeded but Firestore update failed',
+              JSON.stringify({
+                eventId: event.id,
+                paymentIntentId: paymentIntent.id,
+                bookingId,
+                refundId: overbookRefundId,
+                error: tx2Err instanceof Error ? tx2Err.message : String(tx2Err),
+              })
+            );
+            throw tx2Err;
+          }
         }
+      } else {
+        console.error(
+          '[stripeConnectWebhook] SPLIT_BRAIN_MISSING_METADATA: Paid PaymentIntent missing booking_id/client_id/artist_id',
+          JSON.stringify({
+            eventId: event.id,
+            paymentIntentId: paymentIntent.id,
+            amount: paymentIntent.amount,
+            amountReceived: paymentIntent.amount_received,
+            metadata,
+          })
+        );
+        try {
+          await db
+            .collection('payment_reconciliation_queue')
+            .doc(paymentIntent.id || event.id)
+            .set(
+              {
+                eventId: event.id,
+                paymentIntentId: paymentIntent.id,
+                amount: paymentIntent.amount,
+                amountReceived: paymentIntent.amount_received,
+                reason: 'missing_metadata',
+                metadata,
+                createdAt: admin.firestore.FieldValue.serverTimestamp(),
+              },
+              { merge: true }
+            );
+        } catch (_) {}
+      }
+    } else if (event.type === 'charge.refunded') {
+      const charge = event.data.object as Stripe.Charge;
+      const metadata = charge.metadata || {};
+      const paymentIntentId =
+        typeof charge.payment_intent === 'string'
+          ? charge.payment_intent.trim()
+          : (charge.payment_intent?.id || '').trim();
+      let bookingId = String(metadata.booking_id || '').trim();
+
+      if (!bookingId && paymentIntentId) {
+        const bookingQuerySnap = await db
+          .collection('bookings')
+          .where('stripePaymentIntentId', '==', paymentIntentId)
+          .get();
+        if (!bookingQuerySnap.empty) {
+          bookingId = bookingQuerySnap.docs[0].id;
+        }
+      }
+
+      const isFullRefund =
+        charge.refunded === true ||
+        (typeof charge.amount === 'number' &&
+          charge.amount > 0 &&
+          typeof charge.amount_refunded === 'number' &&
+          charge.amount_refunded >= charge.amount);
+
+      const refundTxResult = await db.runTransaction(async (tx) => {
+        const eventSnap = await tx.get(eventRef);
+        if (eventSnap.exists && eventSnap.data()?.status === 'processed') {
+          return { duplicate: true as const };
+        }
+
+        const nowMs = Date.now();
+        const nowTs = admin.firestore.Timestamp.fromMillis(nowMs);
+        const nowIso = new Date(nowMs).toISOString();
+
+        if (bookingId && isFullRefund) {
+          const bookingRef = db.collection('bookings').doc(bookingId);
+          const appointmentRef = db
+            .collection('appointments')
+            .doc(`cal_${bookingId}`);
+          const bookingSnap = await tx.get(bookingRef);
+          const aptSnap = await tx.get(appointmentRef);
+
+          const existingBooking = (
+            bookingSnap.exists ? bookingSnap.data() : {}
+          ) as Record<string, unknown>;
+          const clientId = String(
+            existingBooking.clientId || metadata.client_id || ''
+          ).trim();
+          const artistId = String(
+            existingBooking.artistId || metadata.artist_id || ''
+          ).trim();
+          const dateKey =
+            extractDateKey(existingBooking.selectedDateKey) ||
+            extractDateKey(existingBooking.selectedDate) ||
+            extractDateKey(metadata.selected_date);
+
+          const rawDayOrSlotLockId = String(
+            existingBooking.dayLockId ||
+              existingBooking.slotLockId ||
+              metadata.day_lock_id ||
+              metadata.slot_lock_id ||
+              ''
+          ).trim();
+          const dayLockId = rawDayOrSlotLockId.startsWith('day_')
+            ? rawDayOrSlotLockId
+            : dateKey && artistId
+              ? buildDayLockId(artistId, dateKey)
+              : '';
+          const legacySlotLockId = rawDayOrSlotLockId.startsWith('slot_')
+            ? rawDayOrSlotLockId
+            : '';
+          const flashLockId = String(
+            existingBooking.flashLockId || metadata.flash_lock_id || ''
+          ).trim();
+
+          const dayLockRef = dayLockId
+            ? db.collection(CHECKOUT_LOCKS_COLLECTION).doc(dayLockId)
+            : null;
+          const legacySlotLockRef = legacySlotLockId
+            ? db.collection(CHECKOUT_LOCKS_COLLECTION).doc(legacySlotLockId)
+            : null;
+          const flashLockRef = flashLockId
+            ? db.collection(CHECKOUT_LOCKS_COLLECTION).doc(flashLockId)
+            : null;
+          const scheduleRef = artistId
+            ? db.collection('artist_schedules').doc(artistId)
+            : null;
+          const shouldRestorePromo =
+            existingBooking.promoReserved === true &&
+            existingBooking.promoRestored !== true &&
+            clientId.length > 0;
+          const userRef = shouldRestorePromo
+            ? db.collection('users').doc(clientId)
+            : null;
+
+          const [
+            dayLockSnap,
+            legacySlotLockSnap,
+            flashLockSnap,
+            schedSnap,
+            userSnap,
+          ] = await Promise.all([
+            dayLockRef ? tx.get(dayLockRef) : Promise.resolve(null),
+            legacySlotLockRef ? tx.get(legacySlotLockRef) : Promise.resolve(null),
+            flashLockRef ? tx.get(flashLockRef) : Promise.resolve(null),
+            scheduleRef ? tx.get(scheduleRef) : Promise.resolve(null),
+            userRef ? tx.get(userRef) : Promise.resolve(null),
+          ]);
+
+          tx.set(
+            bookingRef,
+            {
+              id: bookingId,
+              bookingId,
+              ...(clientId ? { clientId } : {}),
+              ...(artistId ? { artistId } : {}),
+              status: 'refunded',
+              escrowStatus: 'refunded',
+              ...(paymentIntentId
+                ? {
+                    paymentIntentId,
+                    stripePaymentIntentId: paymentIntentId,
+                  }
+                : {}),
+              ...(charge.id ? { chargeId: charge.id } : {}),
+              ...(shouldRestorePromo ? { promoRestored: true } : {}),
+              updatedAt: nowTs,
+            },
+            { merge: true }
+          );
+
+          if (aptSnap.exists) {
+            tx.set(
+              appointmentRef,
+              {
+                status: 'cancelled',
+                escrowStatus: 'refunded',
+                updatedAt: nowIso,
+              },
+              { merge: true }
+            );
+          }
+
+          if (schedSnap && schedSnap.exists && dateKey) {
+            const schedData = (schedSnap.data() || {}) as Record<string, unknown>;
+            const existingSlots = Array.isArray(schedData.bookedSlots)
+              ? schedData.bookedSlots
+              : [];
+            const bookingStart =
+              typeof existingBooking.startMinutes === 'number'
+                ? Math.floor(existingBooking.startMinutes)
+                : parseTimeLabelToMinutes(
+                    existingBooking.selectedTimeSlot || metadata.selected_time_slot
+                  );
+            if (bookingStart !== null && existingSlots.length > 0) {
+              const filteredSlots = existingSlots.filter((slot) => {
+                if (!slot || typeof slot !== 'object') return true;
+                const rec = slot as Record<string, unknown>;
+                const recDate = extractDateKey(rec.date ?? rec.dateKey);
+                const recStart =
+                  typeof rec.startMinutes === 'number'
+                    ? Math.floor(rec.startMinutes)
+                    : parseTimeLabelToMinutes(rec.time ?? rec.timeSlot);
+                return !(recDate === dateKey && recStart === bookingStart);
+              });
+              if (filteredSlots.length !== existingSlots.length && scheduleRef) {
+                tx.set(
+                  scheduleRef,
+                  {
+                    bookedSlots: filteredSlots,
+                    updatedAt: nowIso,
+                  },
+                  { merge: true }
+                );
+              }
+            }
+          }
+
+          applyLockReleaseWritesInTx({
+            tx,
+            nowMs,
+            nowTs,
+            bookingId,
+            dayLockRef,
+            dayLockSnap,
+            legacySlotLockRef,
+            legacySlotLockSnap,
+            flashLockRef,
+            flashLockSnap,
+          });
+
+          if (userRef && userSnap && shouldRestorePromo) {
+            const uData = (userSnap.exists ? userSnap.data() : {}) as Record<
+              string,
+              unknown
+            >;
+            const currentRemaining =
+              typeof uData.free_bookings_remaining === 'number'
+                ? Math.max(0, Math.floor(uData.free_bookings_remaining))
+                : 0;
+            tx.set(
+              userRef,
+              {
+                uid: clientId,
+                free_bookings_remaining: currentRemaining + 1,
+                updatedAt: nowTs,
+              },
+              { merge: true }
+            );
+          }
+        }
+
+        tx.set(eventRef, {
+          eventId: event.id,
+          type: event.type,
+          bookingId,
+          status: 'processed',
+          outcome: isFullRefund ? 'charge_refunded' : 'partial_refund_ignored',
+          created: event.created,
+          processedAt: nowTs,
+        });
+
+        return { duplicate: false as const };
+      });
+
+      if (refundTxResult.duplicate) {
+        res.status(200).json({ received: true, duplicate: true });
+        return;
       }
     } else if (
       event.type === 'payment_intent.payment_failed' ||
       event.type === 'payment_intent.canceled'
     ) {
-      const existingEventSnap = await eventRef.get();
-      if (
-        existingEventSnap.exists &&
-        existingEventSnap.data()?.status === 'processed'
-      ) {
-        res.status(200).json({ received: true, duplicate: true });
-        return;
-      }
-
       const paymentIntent = event.data.object as Stripe.PaymentIntent;
       const metadata = paymentIntent.metadata || {};
       const bookingId = (metadata.booking_id || '').trim();
@@ -2631,27 +3114,265 @@ export const stripeConnectWebhook = onRequest(
       const markStatus =
         event.type === 'payment_intent.canceled' ? 'canceled' : 'payment_failed';
 
-      if (bookingId || dayLockId || legacySlotLockId || flashLockId) {
-        await cleanupCheckoutLocks({
-          dayLockId: dayLockId || undefined,
-          slotLockId: legacySlotLockId || undefined,
-          flashLockId: flashLockId || undefined,
-          bookingId: bookingId || undefined,
-          markStatus,
+      const claimOutcome = await db.runTransaction(async (tx) => {
+        const existingEventSnap = await tx.get(eventRef);
+        const existingStatus = String(
+          existingEventSnap.data()?.status || ''
+        ).trim();
+        if (
+          existingEventSnap.exists &&
+          (existingStatus === 'processed' || existingStatus === 'processing')
+        ) {
+          return 'duplicate' as const;
+        }
+        tx.set(eventRef, {
+          eventId: event.id,
+          type: event.type,
+          bookingId,
+          status: 'processing',
+          outcome: markStatus,
+          created: event.created,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
+        return 'claimed' as const;
+      });
+
+      if (claimOutcome === 'duplicate') {
+        res.status(200).json({ received: true, duplicate: true });
+        return;
       }
 
-      await eventRef.set({
-        eventId: event.id,
-        type: event.type,
-        bookingId,
-        status: 'processed',
-        outcome: markStatus,
-        created: event.created,
-        processedAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
+      try {
+        if (bookingId || dayLockId || legacySlotLockId || flashLockId) {
+          await cleanupCheckoutLocks({
+            dayLockId: dayLockId || undefined,
+            slotLockId: legacySlotLockId || undefined,
+            flashLockId: flashLockId || undefined,
+            bookingId: bookingId || undefined,
+            markStatus,
+          });
+        }
+
+        await eventRef.set(
+          {
+            eventId: event.id,
+            type: event.type,
+            bookingId,
+            status: 'processed',
+            outcome: markStatus,
+            created: event.created,
+            processedAt: admin.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        );
+      } catch (cleanupErr: unknown) {
+        await eventRef
+          .set(
+            {
+              status: 'failed',
+              updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+          )
+          .catch(() => undefined);
+        throw cleanupErr;
+      }
     }
 
     res.status(200).json({ received: true });
+  }
+);
+
+export interface AbandonedCheckoutCleanupSummary {
+  scanned: number;
+  expiredCount: number;
+  skippedActive: number;
+  skippedAlreadyPaid: number;
+  errors: number;
+}
+
+/**
+ * Sweeps unpaid `pending_payment` bookings whose 10-minute checkout lock + grace window
+ * has elapsed (for example, when a user force-closed the app before finishing payment).
+ *
+ * Cancels the abandoned Stripe PaymentIntent (unless Stripe reports it already succeeded
+ * or is actively processing), marks the booking `expired`, clears any lingering lock
+ * entries, and atomically restores any reserved free-booking promo credit.
+ */
+export async function executeCleanupAbandonedCheckouts(options?: {
+  nowMs?: number;
+  graceMs?: number;
+  stripeClient?: Stripe;
+}): Promise<AbandonedCheckoutCleanupSummary> {
+  const nowMs = options?.nowMs ?? Date.now();
+  const graceMs = options?.graceMs ?? ABANDONED_CHECKOUT_GRACE_MS;
+
+  const snap = await db
+    .collection('bookings')
+    .where('status', '==', 'pending_payment')
+    .get();
+
+  const summary: AbandonedCheckoutCleanupSummary = {
+    scanned: snap.docs.length,
+    expiredCount: 0,
+    skippedActive: 0,
+    skippedAlreadyPaid: 0,
+    errors: 0,
+  };
+
+  if (snap.empty) {
+    return summary;
+  }
+
+  let stripe: Stripe | null = options?.stripeClient ?? null;
+  const resolveStripe = (): Stripe => {
+    if (!stripe) {
+      stripe = getStripeClient();
+    }
+    return stripe;
+  };
+
+  for (const doc of snap.docs) {
+    const bookingId = doc.id;
+    const data = (doc.data() || {}) as Record<string, unknown>;
+
+    const explicitLockExpMs = readTimestampMillis(data.lockExpiresAt);
+    const createdAtMs = readTimestampMillis(data.createdAt);
+    const effectiveLockExpMs =
+      explicitLockExpMs > 0
+        ? explicitLockExpMs
+        : createdAtMs > 0
+          ? createdAtMs + CHECKOUT_LOCK_TTL_MS
+          : 0;
+
+    if (effectiveLockExpMs === 0 || effectiveLockExpMs + graceMs > nowMs) {
+      summary.skippedActive += 1;
+      continue;
+    }
+
+    const paymentIntentId = String(
+      data.stripePaymentIntentId || data.paymentIntentId || ''
+    ).trim();
+
+    if (paymentIntentId.startsWith('pi_')) {
+      try {
+        await resolveStripe().paymentIntents.cancel(paymentIntentId, {
+          cancellation_reason: 'abandoned',
+        });
+      } catch (cancelErr: unknown) {
+        const errCode =
+          cancelErr && typeof cancelErr === 'object' && 'code' in cancelErr
+            ? String((cancelErr as { code?: unknown }).code || '')
+            : '';
+
+        if (errCode === 'resource_missing') {
+          // Already absent on Stripe; safe to clean up locally.
+        } else if (errCode === 'payment_intent_unexpected_state') {
+          try {
+            const existingPi =
+              await resolveStripe().paymentIntents.retrieve(paymentIntentId);
+            const piStatus = String(existingPi.status || '').trim().toLowerCase();
+            if (piStatus === 'succeeded' || piStatus === 'processing') {
+              summary.skippedAlreadyPaid += 1;
+              continue;
+            }
+            if (piStatus !== 'canceled') {
+              summary.errors += 1;
+              continue;
+            }
+          } catch (retrieveErr: unknown) {
+            console.error(
+              '[cleanupAbandonedCheckouts] Failed to verify PaymentIntent state',
+              JSON.stringify({
+                bookingId,
+                paymentIntentId,
+                error:
+                  retrieveErr instanceof Error
+                    ? retrieveErr.message
+                    : String(retrieveErr),
+              })
+            );
+            summary.errors += 1;
+            continue;
+          }
+        } else {
+          console.error(
+            '[cleanupAbandonedCheckouts] Failed to cancel abandoned PaymentIntent',
+            JSON.stringify({
+              bookingId,
+              paymentIntentId,
+              error:
+                cancelErr instanceof Error
+                  ? cancelErr.message
+                  : String(cancelErr),
+            })
+          );
+          summary.errors += 1;
+          continue;
+        }
+      }
+    }
+
+    const rawDayOrSlotLockId = String(
+      data.dayLockId || data.slotLockId || ''
+    ).trim();
+    const dayLockId = rawDayOrSlotLockId.startsWith('day_')
+      ? rawDayOrSlotLockId
+      : undefined;
+    const slotLockId = rawDayOrSlotLockId.startsWith('slot_')
+      ? rawDayOrSlotLockId
+      : undefined;
+    const flashLockId =
+      typeof data.flashLockId === 'string' && data.flashLockId.trim().length > 0
+        ? data.flashLockId.trim()
+        : undefined;
+
+    try {
+      const expired = await cleanupCheckoutLocks({
+        dayLockId,
+        slotLockId,
+        flashLockId,
+        bookingId,
+        markStatus: 'expired',
+      });
+      if (expired) {
+        summary.expiredCount += 1;
+      } else {
+        summary.skippedAlreadyPaid += 1;
+      }
+    } catch (cleanupErr: unknown) {
+      console.error(
+        '[cleanupAbandonedCheckouts] Failed to clean up Firestore booking locks',
+        JSON.stringify({
+          bookingId,
+          error:
+            cleanupErr instanceof Error
+              ? cleanupErr.message
+              : String(cleanupErr),
+        })
+      );
+      summary.errors += 1;
+    }
+  }
+
+  return summary;
+}
+
+/**
+ * Scheduled Cloud Function: Abandoned Unpaid Checkout Cleanup
+ *
+ * Runs every 15 minutes to cancel expired `pending_payment` Stripe PaymentIntents,
+ * release stale checkout locks, and restore reserved free-booking promo credits.
+ */
+export const cleanupAbandonedCheckouts = onSchedule(
+  {
+    schedule: 'every 15 minutes',
+    secrets: [stripeSecretKey],
+  },
+  async () => {
+    const summary = await executeCleanupAbandonedCheckouts();
+    if (summary.expiredCount > 0 || summary.errors > 0) {
+      console.log('[cleanupAbandonedCheckouts]', JSON.stringify(summary));
+    }
   }
 );

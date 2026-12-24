@@ -9,6 +9,8 @@ const stripeSecretKey = defineSecret('STRIPE_SECRET_KEY');
 export const CHECK_IN_CODE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 export const MAX_CHECK_IN_ATTEMPTS = 5;
 
+const activeEscrowReleasesInFlight = new Set<string>();
+
 /**
  * Strips any `cal_` calendar-appointment prefix to resolve the underlying booking ID.
  */
@@ -316,7 +318,7 @@ export const releaseEscrowPayout = onCall(
       );
     }
 
-    // If the artist is initiating release, require and verify the client's 6-digit code.
+    // If the artist is initiating release, require and verify the client's 6-digit code atomically.
     if (isArtistCaller) {
       const candidateCode =
         typeof data.checkInCode === 'string' ? data.checkInCode.trim() : '';
@@ -327,39 +329,57 @@ export const releaseEscrowPayout = onCall(
         );
       }
 
-      const checkInSnap = await checkInRef.get();
-      if (!checkInSnap.exists) {
+      const checkInOutcome = await db.runTransaction(async (tx) => {
+        const checkInSnap = await tx.get(checkInRef);
+        if (!checkInSnap.exists) {
+          return { status: 'missing' as const };
+        }
+
+        const checkInData = (checkInSnap.data() || {}) as Record<string, unknown>;
+        const attempts =
+          typeof checkInData.attempts === 'number' ? checkInData.attempts : 0;
+        if (attempts >= MAX_CHECK_IN_ATTEMPTS) {
+          return { status: 'exhausted' as const };
+        }
+        if (isCheckInCodeExpired(checkInData.expiresAtMs)) {
+          return { status: 'expired' as const };
+        }
+
+        const expectedHash = String(checkInData.codeHash || '').trim();
+        if (!verifyCheckInCodeHash(bookingId, candidateCode, expectedHash)) {
+          tx.set(
+            checkInRef,
+            {
+              attempts: attempts + 1,
+              lastFailedAttemptAt: admin.firestore.FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+          );
+          return { status: 'invalid' as const };
+        }
+
+        return { status: 'valid' as const };
+      });
+
+      if (checkInOutcome.status === 'missing') {
         throw new HttpsError(
           'failed-precondition',
           'Ask your client to open their appointment and tap "Show Check-In Code" first.'
         );
       }
-
-      const checkInData = (checkInSnap.data() || {}) as Record<string, unknown>;
-      const attempts =
-        typeof checkInData.attempts === 'number' ? checkInData.attempts : 0;
-      if (attempts >= MAX_CHECK_IN_ATTEMPTS) {
+      if (checkInOutcome.status === 'exhausted') {
         throw new HttpsError(
           'resource-exhausted',
           'Too many incorrect code attempts. Ask your client to generate a new check-in code.'
         );
       }
-      if (isCheckInCodeExpired(checkInData.expiresAtMs)) {
+      if (checkInOutcome.status === 'expired') {
         throw new HttpsError(
           'deadline-exceeded',
           'That check-in code has expired. Ask your client to generate a fresh code.'
         );
       }
-
-      const expectedHash = String(checkInData.codeHash || '').trim();
-      if (!verifyCheckInCodeHash(bookingId, candidateCode, expectedHash)) {
-        await checkInRef.set(
-          {
-            attempts: admin.firestore.FieldValue.increment(1),
-            lastFailedAttemptAt: admin.firestore.FieldValue.serverTimestamp(),
-          },
-          { merge: true }
-        );
+      if (checkInOutcome.status === 'invalid') {
         throw new HttpsError(
           'permission-denied',
           'Incorrect check-in code. Please double-check the 6 digits on your client\'s screen.'
@@ -375,9 +395,7 @@ export const releaseEscrowPayout = onCall(
       .doc('financials')
       .get();
     const financialsData = (financialsSnap.data() || {}) as Record<string, unknown>;
-    const artistStripeAccountId = String(
-      financialsData.stripeAccountId || preBookingData.artistStripeAccountId || ''
-    ).trim();
+    const artistStripeAccountId = String(financialsData.stripeAccountId || '').trim();
 
     if (!artistStripeAccountId.startsWith('acct_')) {
       throw new HttpsError(
@@ -386,32 +404,79 @@ export const releaseEscrowPayout = onCall(
       );
     }
 
-    // Atomically lock escrow state to `releasing` so concurrent calls cannot double-transfer.
-    const claimResult = await db.runTransaction(async (tx) => {
-      const snap = await tx.get(bookingRef);
-      if (!snap.exists) {
-        throw new HttpsError('not-found', 'Booking not found.');
-      }
-      const bData = (snap.data() || {}) as Record<string, unknown>;
-      const payoutCents =
-        typeof bData.artistPayoutCents === 'number'
-          ? Math.round(bData.artistPayoutCents)
-          : typeof bData.depositPaidCents === 'number'
-            ? Math.round(bData.depositPaidCents)
-            : typeof bData.depositAmountCents === 'number'
-              ? Math.round(bData.depositAmountCents)
-              : 0;
+    const isLocalConcurrentInFlight = activeEscrowReleasesInFlight.has(bookingId);
+    activeEscrowReleasesInFlight.add(bookingId);
 
-      const guard = canReleaseEscrowFromState({
-        escrowStatus: bData.escrowStatus,
-        bookingStatus: bData.status,
-        artistPayoutCents: payoutCents,
-      });
+    try {
+      // Atomically lock escrow state to `releasing` so concurrent calls cannot double-transfer.
+      const claimResult = await db.runTransaction(async (tx) => {
+        const snap = await tx.get(bookingRef);
+        if (!snap.exists) {
+          throw new HttpsError('not-found', 'Booking not found.');
+        }
+        const bData = (snap.data() || {}) as Record<string, unknown>;
+        const payoutCents =
+          typeof bData.artistPayoutCents === 'number'
+            ? Math.round(bData.artistPayoutCents)
+            : typeof bData.depositPaidCents === 'number'
+              ? Math.round(bData.depositPaidCents)
+              : typeof bData.depositAmountCents === 'number'
+                ? Math.round(bData.depositAmountCents)
+                : 0;
 
-      if (guard === 'already_released') {
+        const guard = canReleaseEscrowFromState({
+          escrowStatus: bData.escrowStatus,
+          bookingStatus: bData.status,
+          artistPayoutCents: payoutCents,
+        });
+
+        if (guard === 'already_released') {
+          return {
+            alreadyReleased: true as const,
+            transferId: String(bData.stripeTransferId || '').trim(),
+            amountCents: payoutCents,
+            transferGroup: String(bData.transferGroup || `booking_${bookingId}`),
+            chargeId: String(bData.chargeId || '').trim(),
+            flashTitle: String(bData.flashTitle || 'Tattoo Session').trim(),
+            clientName: String(bData.clientName || 'Client').trim(),
+            artistName: String(bData.artistName || 'Artist').trim(),
+          };
+        }
+
+        if (guard === 'releasing_in_progress') {
+          if (isLocalConcurrentInFlight || payoutCents <= 0) {
+            throw new HttpsError(
+              'aborted',
+              'Deposit release is already in progress. Please wait a moment.'
+            );
+          }
+          // Reclaim an orphaned `releasing` lock from a crashed/split-brain prior attempt;
+          // Stripe's idempotencyKey returns the existing transfer safely without double-paying.
+        } else if (guard === 'no_payout') {
+          throw new HttpsError(
+            'failed-precondition',
+            'This booking has no deposit amount eligible for payout.'
+          );
+        } else if (guard !== 'release') {
+          throw new HttpsError(
+            'failed-precondition',
+            'This deposit is not currently held in escrow and cannot be released.'
+          );
+        }
+
+        tx.set(
+          bookingRef,
+          {
+            escrowStatus: 'releasing',
+            escrowReleaseStartedAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        );
+
         return {
-          alreadyReleased: true as const,
-          transferId: String(bData.stripeTransferId || '').trim(),
+          alreadyReleased: false as const,
+          transferId: '',
           amountCents: payoutCents,
           transferGroup: String(bData.transferGroup || `booking_${bookingId}`),
           chargeId: String(bData.chargeId || '').trim(),
@@ -419,199 +484,179 @@ export const releaseEscrowPayout = onCall(
           clientName: String(bData.clientName || 'Client').trim(),
           artistName: String(bData.artistName || 'Artist').trim(),
         };
-      }
+      });
 
-      if (guard === 'releasing_in_progress') {
-        throw new HttpsError(
-          'aborted',
-          'Deposit release is already in progress. Please wait a moment.'
-        );
-      }
-      if (guard === 'no_payout') {
-        throw new HttpsError(
-          'failed-precondition',
-          'This booking has no deposit amount eligible for payout.'
-        );
-      }
-      if (guard !== 'release') {
-        throw new HttpsError(
-          'failed-precondition',
-          'This deposit is not currently held in escrow and cannot be released.'
-        );
-      }
-
-      tx.set(
-        bookingRef,
-        {
-          escrowStatus: 'releasing',
-          escrowReleaseStartedAt: admin.firestore.FieldValue.serverTimestamp(),
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      );
-
-      return {
-        alreadyReleased: false as const,
-        transferId: '',
-        amountCents: payoutCents,
-        transferGroup: String(bData.transferGroup || `booking_${bookingId}`),
-        chargeId: String(bData.chargeId || '').trim(),
-        flashTitle: String(bData.flashTitle || 'Tattoo Session').trim(),
-        clientName: String(bData.clientName || 'Client').trim(),
-        artistName: String(bData.artistName || 'Artist').trim(),
-      };
-    });
-
-    if (claimResult.alreadyReleased) {
-      return {
-        released: true,
-        alreadyReleased: true,
-        bookingId,
-        transferId: claimResult.transferId,
-        amountCents: claimResult.amountCents,
-        escrowStatus: 'released',
-      };
-    }
-
-    // Execute Stripe Separate Charges & Transfers payout to the artist's connected account.
-    let transferId = '';
-    try {
-      const stripe = getStripeClient();
-      const transfer = await stripe.transfers.create(
-        {
-          amount: claimResult.amountCents,
-          currency: 'usd',
-          destination: artistStripeAccountId,
-          transfer_group: claimResult.transferGroup,
-          ...(claimResult.chargeId
-            ? { source_transaction: claimResult.chargeId }
-            : {}),
-          description: `Flash.Ink Deposit Release: ${claimResult.flashTitle}`,
-          metadata: {
-            booking_id: bookingId,
-            appointment_id: `cal_${bookingId}`,
-            artist_id: artistId,
-            client_id: clientId,
-            released_by_uid: callerUid,
-            released_by_role: isArtistCaller ? 'artist' : 'client',
-          },
-        },
-        { idempotencyKey: `escrow_release_${bookingId}` }
-      );
-      transferId = transfer.id;
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : 'Stripe transfer failed.';
-      // Roll escrowStatus back to `held` so the artist or client can safely retry.
-      await bookingRef.set(
-        {
-          escrowStatus: 'held',
-          lastEscrowReleaseError: message,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      );
-      if (err instanceof HttpsError) throw err;
-      throw new HttpsError(
-        'internal',
-        `Unable to transfer deposit to Stripe right now: ${message}`
-      );
-    }
-
-    // Finalize Firestore booking, appointment, check-in record, and notifications.
-    const nowIso = new Date().toISOString();
-    const depositDisplay = formatUsdFromCents(claimResult.amountCents);
-
-    await db.runTransaction(async (tx) => {
-      const nowTs = admin.firestore.FieldValue.serverTimestamp();
-      const aptSnap = await tx.get(appointmentRef);
-
-      tx.set(
-        bookingRef,
-        {
-          status: 'completed',
+      if (claimResult.alreadyReleased) {
+        return {
+          released: true,
+          alreadyReleased: true,
+          bookingId,
+          transferId: claimResult.transferId,
+          amountCents: claimResult.amountCents,
           escrowStatus: 'released',
-          stripeTransferId: transferId,
-          escrowReleasedAt: nowTs,
-          checkedInAt: nowTs,
-          releasedByUid: callerUid,
-          releasedByRole: isArtistCaller ? 'artist' : 'client',
-          lastEscrowReleaseError: admin.firestore.FieldValue.delete(),
-          updatedAt: nowTs,
-        },
-        { merge: true }
-      );
+        };
+      }
 
-      if (aptSnap.exists) {
-        tx.set(
-          appointmentRef,
+      // Execute Stripe Separate Charges & Transfers payout to the artist's connected account.
+      let transferId = '';
+      try {
+        const stripe = getStripeClient();
+        const transfer = await stripe.transfers.create(
           {
-            status: 'completed',
-            escrowStatus: 'released',
-            stripeTransferId: transferId,
-            checkedInAt: nowIso,
-            updatedAt: nowIso,
+            amount: claimResult.amountCents,
+            currency: 'usd',
+            destination: artistStripeAccountId,
+            transfer_group: claimResult.transferGroup,
+            ...(claimResult.chargeId
+              ? { source_transaction: claimResult.chargeId }
+              : {}),
+            description: `Flash.Ink Deposit Release: ${claimResult.flashTitle}`,
+            metadata: {
+              booking_id: bookingId,
+              appointment_id: `cal_${bookingId}`,
+              artist_id: artistId,
+              client_id: clientId,
+              released_by_uid: callerUid,
+              released_by_role: isArtistCaller ? 'artist' : 'client',
+            },
+          },
+          { idempotencyKey: `escrow_release_${bookingId}` }
+        );
+        transferId = transfer.id;
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error ? err.message : 'Stripe transfer failed.';
+        // Roll escrowStatus back to `held` so the artist or client can safely retry.
+        await bookingRef.set(
+          {
+            escrowStatus: 'held',
+            lastEscrowReleaseError: message,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
           },
           { merge: true }
         );
+        if (err instanceof HttpsError) throw err;
+        throw new HttpsError(
+          'internal',
+          `Unable to transfer deposit to Stripe right now: ${message}`
+        );
       }
 
-      tx.set(
-        checkInRef,
-        {
-          usedAt: nowTs,
-          releasedByUid: callerUid,
-          stripeTransferId: transferId,
-        },
-        { merge: true }
-      );
+      // Finalize Firestore booking, appointment, check-in record, and notifications.
+      const nowIso = new Date().toISOString();
+      const depositDisplay = formatUsdFromCents(claimResult.amountCents);
 
-      const artistNotifId = `notif_escrow_artist_${bookingId}`;
-      tx.set(
-        db.collection('notifications').doc(artistNotifId),
-        {
-          id: artistNotifId,
-          senderId: clientId,
-          recipientId: artistId,
-          category: 'payout_released',
-          type: 'payout_released',
-          title: 'Deposit Released!',
-          body: `$${depositDisplay} for "${claimResult.flashTitle}" with ${claimResult.clientName} has been transferred to your Stripe account.`,
-          message: `$${depositDisplay} deposit transferred to your Stripe account.`,
-          appointmentId: `cal_${bookingId}`,
-          bookingId,
-          createdAt: nowIso,
-        },
-        { merge: true }
-      );
+      try {
+        await db.runTransaction(async (tx) => {
+          const nowTs = admin.firestore.FieldValue.serverTimestamp();
+          const aptSnap = await tx.get(appointmentRef);
 
-      const clientNotifId = `notif_escrow_client_${bookingId}`;
-      tx.set(
-        db.collection('notifications').doc(clientNotifId),
-        {
-          id: clientNotifId,
-          senderId: artistId,
-          recipientId: clientId,
-          category: 'checkin_confirmed',
-          type: 'checkin_confirmed',
-          title: 'Checked In!',
-          body: `Your $${depositDisplay} deposit for "${claimResult.flashTitle}" has been released to ${claimResult.artistName}. Have a great session!`,
-          message: `Checked in! $${depositDisplay} deposit released to ${claimResult.artistName}.`,
-          appointmentId: `cal_${bookingId}`,
-          bookingId,
-          createdAt: nowIso,
-        },
-        { merge: true }
-      );
-    });
+          tx.set(
+            bookingRef,
+            {
+              status: 'completed',
+              escrowStatus: 'released',
+              stripeTransferId: transferId,
+              escrowReleasedAt: nowTs,
+              checkedInAt: nowTs,
+              releasedByUid: callerUid,
+              releasedByRole: isArtistCaller ? 'artist' : 'client',
+              lastEscrowReleaseError: admin.firestore.FieldValue.delete(),
+              updatedAt: nowTs,
+            },
+            { merge: true }
+          );
 
-    return {
-      released: true,
-      alreadyReleased: false,
-      bookingId,
-      transferId,
-      amountCents: claimResult.amountCents,
-      escrowStatus: 'released',
-    };
+          if (aptSnap.exists) {
+            tx.set(
+              appointmentRef,
+              {
+                status: 'completed',
+                escrowStatus: 'released',
+                stripeTransferId: transferId,
+                checkedInAt: nowIso,
+                updatedAt: nowIso,
+              },
+              { merge: true }
+            );
+          }
+
+          tx.set(
+            checkInRef,
+            {
+              usedAt: nowTs,
+              releasedByUid: callerUid,
+              stripeTransferId: transferId,
+            },
+            { merge: true }
+          );
+
+          const artistNotifId = `notif_escrow_artist_${bookingId}`;
+          tx.set(
+            db.collection('notifications').doc(artistNotifId),
+            {
+              id: artistNotifId,
+              senderId: clientId,
+              recipientId: artistId,
+              category: 'payout_released',
+              type: 'payout_released',
+              title: 'Deposit Released!',
+              body: `$${depositDisplay} for "${claimResult.flashTitle}" with ${claimResult.clientName} has been transferred to your Stripe account.`,
+              message: `$${depositDisplay} deposit transferred to your Stripe account.`,
+              appointmentId: `cal_${bookingId}`,
+              bookingId,
+              createdAt: nowIso,
+            },
+            { merge: true }
+          );
+
+          const clientNotifId = `notif_escrow_client_${bookingId}`;
+          tx.set(
+            db.collection('notifications').doc(clientNotifId),
+            {
+              id: clientNotifId,
+              senderId: artistId,
+              recipientId: clientId,
+              category: 'checkin_confirmed',
+              type: 'checkin_confirmed',
+              title: 'Checked In!',
+              body: `Your $${depositDisplay} deposit for "${claimResult.flashTitle}" has been released to ${claimResult.artistName}. Have a great session!`,
+              message: `Checked in! $${depositDisplay} deposit released to ${claimResult.artistName}.`,
+              appointmentId: `cal_${bookingId}`,
+              bookingId,
+              createdAt: nowIso,
+            },
+            { merge: true }
+          );
+        });
+      } catch (finalizeErr: unknown) {
+        console.error(
+          '[releaseEscrowPayout] SPLIT_BRAIN_FINALIZE_FAILED: Stripe transfer succeeded but Firestore finalization failed',
+          JSON.stringify({
+            bookingId,
+            transferId,
+            amountCents: claimResult.amountCents,
+            artistId,
+            clientId,
+            error:
+              finalizeErr instanceof Error
+                ? finalizeErr.message
+                : String(finalizeErr),
+          })
+        );
+        throw finalizeErr;
+      }
+
+      return {
+        released: true,
+        alreadyReleased: false,
+        bookingId,
+        transferId,
+        amountCents: claimResult.amountCents,
+        escrowStatus: 'released',
+      };
+    } finally {
+      activeEscrowReleasesInFlight.delete(bookingId);
+    }
   }
 );

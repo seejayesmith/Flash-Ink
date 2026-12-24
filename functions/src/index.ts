@@ -5,6 +5,7 @@ export { completeArtistOnboarding, verifyDateOfBirth } from './onboarding';
 export {
   createPaymentIntent,
   releaseCheckoutLock,
+  cleanupAbandonedCheckouts,
   stripeConnectWebhook,
   createStripeConnectAccountLink,
   syncStripeConnectStatus,

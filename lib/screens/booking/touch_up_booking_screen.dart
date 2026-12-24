@@ -21,6 +21,7 @@ import '../../widgets/app_underlined_field.dart';
 import '../../widgets/flash_image.dart';
 import '../../widgets/flash_snack_bar.dart';
 import '../../widgets/pinned_bottom_action_scaffold.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Client self-booking screen for scheduling a touch-up linked to a completed tattoo.
 ///
@@ -213,6 +214,7 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
   }
 
   Future<void> _handleConfirmBooking() async {
+    if (_isSubmitting) return;
     if (_selectedDate == null || _selectedTimeSlot.isEmpty) {
       FlashSnackBar.showError(
         context,
@@ -287,7 +289,7 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
         leading: IconButton(
           tooltip: 'Back',
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
+          icon: const Icon(AppIcons.arrowBack, color: AppTheme.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -528,7 +530,7 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                 tooltip: 'Previous month',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon:
-                    const Icon(Icons.chevron_left, color: AppTheme.textPrimary),
+                    const Icon(AppIcons.chevronLeft, color: AppTheme.textPrimary),
                 onPressed: () {
                   setState(() {
                     _currentMonth = DateTime(
@@ -555,7 +557,7 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                 tooltip: 'Next month',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: const Icon(
-                  Icons.chevron_right,
+                  AppIcons.chevronRight,
                   color: AppTheme.textPrimary,
                 ),
                 onPressed: () {
@@ -807,7 +809,7 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
               key: const Key('remove_healed_photo_button'),
               tooltip: 'Remove photo',
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              icon: const Icon(Icons.close, color: AppTheme.navInactive),
+              icon: const Icon(AppIcons.close, color: AppTheme.navInactive),
               onPressed: () => setState(() {
                 _healedPhotoBytes = null;
                 _healedPhotoName = null;
@@ -844,7 +846,7 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                   key: const Key('touch_up_pick_gallery_button'),
                   onPressed: () => _pickHealedPhoto(ImageSource.gallery),
                   icon: const Icon(
-                    Icons.photo_library_outlined,
+                    AppIcons.photoLibrary,
                     size: 16,
                     color: AppTheme.gold,
                   ),
@@ -878,7 +880,7 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                   key: const Key('touch_up_pick_camera_button'),
                   onPressed: () => _pickHealedPhoto(ImageSource.camera),
                   icon: const Icon(
-                    Icons.camera_alt_outlined,
+                    AppIcons.camera,
                     size: 16,
                     color: AppTheme.gold,
                   ),
@@ -935,7 +937,7 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                   border: Border.all(color: const Color(0xFF4ADE80), width: 2),
                 ),
                 child: const Icon(
-                  Icons.check_rounded,
+                  AppIcons.check,
                   color: Color(0xFF4ADE80),
                   size: 38,
                 ),
@@ -1024,7 +1026,7 @@ class _TouchUpBookingScreenState extends State<TouchUpBookingScreen> {
                         'Touch-up session saved to your device calendar!',
                   );
                 },
-                icon: Icons.calendar_month_outlined,
+                icon: AppIcons.calendarMonth,
                 text: 'Add to Calendar',
                 borderColor: AppTheme.goldBorder,
                 foregroundColor: AppTheme.gold,

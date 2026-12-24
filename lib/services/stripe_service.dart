@@ -6,6 +6,7 @@ import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../config/dev_config.dart';
 import '../core/mock/mock_data_config.dart';
+import '../core/utils/keyboard_focus_recovery.dart';
 import '../features/appointments/domain/models/appointment_item.dart';
 import '../models/artist_dashboard/artist_dashboard_stats.dart';
 import '../models/artist_dashboard/dashboard_appointment.dart';
@@ -271,6 +272,8 @@ class StripeService {
   final bool? isStripeConfiguredOverride;
   final PaymentSheetPresenter? paymentSheetPresenter;
   final StripeUrlLauncher? urlLauncher;
+  bool _isPaymentInFlight = false;
+  bool _isPayoutInFlight = false;
 
   StripeService({
     ArtistEarningsData? initialData,
@@ -384,25 +387,40 @@ class StripeService {
     required double amount,
     String method = 'instant',
   }) async {
-    final amountCents = (amount * 100).round();
-    if (_allowSimulatedPayments && _injectedFunctions == null) {
-      await Future.delayed(const Duration(milliseconds: 300));
-      return InstantPayoutResult(
-        initiated: true,
-        payoutId: 'po_simulated_instant',
-        amountCents: amountCents,
-        method: method,
-        status: 'in_transit',
-        isSimulated: true,
+    if (_isPayoutInFlight) {
+      return const InstantPayoutResult(
+        initiated: false,
+        errorMessage: 'A transfer is already in progress.',
       );
     }
 
+    final amountCents = (amount * 100).round();
+    if (_allowSimulatedPayments && _injectedFunctions == null) {
+      _isPayoutInFlight = true;
+      try {
+        await Future.delayed(const Duration(milliseconds: 300));
+        return InstantPayoutResult(
+          initiated: true,
+          payoutId: 'po_simulated_instant',
+          amountCents: amountCents,
+          method: method,
+          status: 'in_transit',
+          isSimulated: true,
+        );
+      } finally {
+        _isPayoutInFlight = false;
+      }
+    }
+
+    _isPayoutInFlight = true;
     try {
       final callable =
           _resolveFunctions().httpsCallable('createArtistInstantPayout');
+      final bucket = DateTime.now().millisecondsSinceEpoch ~/ 15000;
       final result = await callable.call<dynamic>({
         'amountCents': amountCents,
         'method': method,
+        'idempotencyKey': 'client_payout_${amountCents}_$bucket',
       });
       final rawData = result.data;
       if (rawData is! Map) {
@@ -430,6 +448,8 @@ class StripeService {
         errorMessage:
             'Could not initiate payout right now. Check your connection and try again.',
       );
+    } finally {
+      _isPayoutInFlight = false;
     }
   }
 
@@ -458,8 +478,11 @@ class StripeService {
       final callable =
           _resolveFunctions().httpsCallable('releaseCheckoutLock');
       await callable.call<dynamic>({'bookingId': cleanBookingId});
-    } catch (_) {
+    } catch (e) {
       // Lock also auto-expires on the server after 10 minutes.
+      debugPrint(
+        '[StripeService] releaseCheckoutLock failed for $cleanBookingId: $e',
+      );
     }
   }
 
@@ -933,220 +956,234 @@ class StripeService {
     String? clientNotes,
     bool isSilentAppointment = false,
   }) async {
-    // 1. Explicit mock/sandbox shortcut (strictly non-production tests/demos only).
-    if (_allowSimulatedPayments && clientSecret == null) {
-      await Future.delayed(const Duration(milliseconds: 600));
-      final depositCents = (amountInDollars * 100).round();
-      return StripePaymentResponse(
-        status: StripePaymentStatus.success,
-        paymentIntentId: 'pi_simulated_deposit_test',
-        bookingId: bookingId,
-        isSimulated: true,
-        lockExpiresAt: DateTime.now().add(const Duration(minutes: 10)),
-        depositCents: depositCents,
-        platformFeeCents: 0,
-        totalChargeCents: depositCents,
-        promoFeeWaived: true,
-      );
-    }
-
-    // 2. Live / production fail-closed configuration check.
-    if (!_effectiveIsStripeConfigured && clientSecret == null) {
+    if (_isPaymentInFlight) {
       return const StripePaymentResponse(
-        status: StripePaymentStatus.failed,
-        errorMessage:
-            'Payments are temporarily unavailable. Please try again shortly.',
+        status: StripePaymentStatus.canceled,
+        errorMessage: 'A payment is already in progress.',
       );
     }
-
-    final resolvedArtistId = (artistId?.trim().isNotEmpty == true)
-        ? artistId!.trim()
-        : (artistStripeAccountId != null &&
-                !artistStripeAccountId.startsWith('acct_')
-            ? artistStripeAccountId.trim()
-            : '');
-
-    String? effectiveClientSecret = clientSecret;
-    String? effectiveBookingId = bookingId;
-    String? intentId;
-    DateTime? lockExpiresAt;
-    int? depositCents;
-    int? platformFeeCents;
-    int? totalChargeCents;
-    bool promoFeeWaived = false;
-    int? freeBookingsRemaining;
-
-    // 3. Create server-authoritative PaymentIntent & acquire 10-min checkout lock.
-    if (effectiveClientSecret == null) {
-      final payload = <String, dynamic>{
-        'currency': 'usd',
-        'artistId': resolvedArtistId,
-        if (flashId != null && flashId.trim().isNotEmpty)
-          'flashId': flashId.trim(),
-        if (customRequestId != null && customRequestId.trim().isNotEmpty)
-          'customRequestId': customRequestId.trim(),
-        if (parentAppointmentId != null &&
-            parentAppointmentId.trim().isNotEmpty)
-          'parentAppointmentId': parentAppointmentId.trim(),
-        if (healedPhotoUrl != null && healedPhotoUrl.trim().isNotEmpty)
-          'healedPhotoUrl': healedPhotoUrl.trim(),
-        if (threadId != null && threadId.trim().isNotEmpty)
-          'threadId': threadId.trim(),
-        'flashTitle': flashTitle,
-        'customerEmail': customerEmail,
-        'customerName': customerName,
-        if (customerPhone != null && customerPhone.trim().isNotEmpty)
-          'customerPhone': customerPhone.trim(),
-        'bookingId': bookingId,
-        'selectedDate': selectedDate,
-        'selectedTimeSlot': selectedTimeSlot,
-        'startMinutes': ?startMinutes,
-        'durationMinutes': ?durationMinutes,
-        'bufferMinutes': ?bufferMinutes,
-        if (holdId != null && holdId.trim().isNotEmpty) 'holdId': holdId.trim(),
-        'placement': placement,
-        if (clientNotes != null && clientNotes.trim().isNotEmpty)
-          'clientNotes': clientNotes.trim(),
-        'isSilentAppointment': isSilentAppointment,
-      };
-
-      try {
-        final callable =
-            _resolveFunctions().httpsCallable('createPaymentIntent');
-        final result = await callable.call<dynamic>(payload);
-        final rawData = result.data;
-        if (rawData is! Map) {
-          return const StripePaymentResponse(
-            status: StripePaymentStatus.failed,
-            errorMessage:
-                'Unexpected response from the payment server. Please try again.',
-          );
-        }
-
-        final data = Map<String, dynamic>.from(rawData);
-        effectiveClientSecret = data['clientSecret']?.toString();
-        intentId = data['id']?.toString();
-        final serverBookingId = data['bookingId']?.toString().trim();
-        if (serverBookingId != null && serverBookingId.isNotEmpty) {
-          effectiveBookingId = serverBookingId;
-        }
-        if (data['lockExpiresAt'] is String) {
-          lockExpiresAt = DateTime.tryParse(data['lockExpiresAt'] as String);
-        }
-        if (data['depositCents'] is num) {
-          depositCents = (data['depositCents'] as num).toInt();
-        }
-        if (data['platformFeeCents'] is num) {
-          platformFeeCents = (data['platformFeeCents'] as num).toInt();
-        }
-        if (data['totalChargeCents'] is num) {
-          totalChargeCents = (data['totalChargeCents'] as num).toInt();
-        }
-        promoFeeWaived = data['promoFeeWaived'] == true;
-        if (data['freeBookingsRemaining'] is num) {
-          freeBookingsRemaining =
-              (data['freeBookingsRemaining'] as num).toInt();
-        }
-      } on FirebaseFunctionsException catch (e) {
-        final detailsCode =
-            e.details is Map ? (e.details as Map)['code']?.toString() : null;
-        final isConflict = e.code == 'already-exists' ||
-            detailsCode == 'TIME_SLOT_CONFLICT' ||
-            (e.message?.contains('TIME_SLOT_CONFLICT') ?? false);
+    _isPaymentInFlight = true;
+    try {
+      // 1. Explicit mock/sandbox shortcut (strictly non-production tests/demos only).
+      if (_allowSimulatedPayments && clientSecret == null) {
+        await Future.delayed(const Duration(milliseconds: 600));
+        final depositCents = (amountInDollars * 100).round();
         return StripePaymentResponse(
-          status: StripePaymentStatus.failed,
-          isSlotConflict: isConflict,
-          errorMessage: _mapFunctionsPaymentError(e),
+          status: StripePaymentStatus.success,
+          paymentIntentId: 'pi_simulated_deposit_test',
+          bookingId: bookingId,
+          isSimulated: true,
+          lockExpiresAt: DateTime.now().add(const Duration(minutes: 10)),
+          depositCents: depositCents,
+          platformFeeCents: 0,
+          totalChargeCents: depositCents,
+          promoFeeWaived: true,
         );
-      } catch (_) {
+      }
+
+      // 2. Live / production fail-closed configuration check.
+      if (!_effectiveIsStripeConfigured && clientSecret == null) {
         return const StripePaymentResponse(
           status: StripePaymentStatus.failed,
           errorMessage:
-              'Could not reach the payment server. Please check your connection and try again.',
+              'Payments are temporarily unavailable. Please try again shortly.',
         );
       }
-    }
 
-    if (effectiveClientSecret == null || effectiveClientSecret.isEmpty) {
-      return const StripePaymentResponse(
-        status: StripePaymentStatus.failed,
-        errorMessage:
-            'Unable to initialize secure checkout. Please try again.',
-      );
-    }
+      final resolvedArtistId = (artistId?.trim().isNotEmpty == true)
+          ? artistId!.trim()
+          : (artistStripeAccountId != null &&
+                  !artistStripeAccountId.startsWith('acct_')
+              ? artistStripeAccountId.trim()
+              : '');
 
-    // 4. Present the native Stripe PaymentSheet (Apple Pay, Google Pay, Card).
-    try {
-      if (paymentSheetPresenter != null) {
-        await paymentSheetPresenter!(
-          clientSecret: effectiveClientSecret,
-          customerEmail: customerEmail,
-          customerName: customerName,
+      String? effectiveClientSecret = clientSecret;
+      String? effectiveBookingId = bookingId;
+      String? intentId;
+      DateTime? lockExpiresAt;
+      int? depositCents;
+      int? platformFeeCents;
+      int? totalChargeCents;
+      bool promoFeeWaived = false;
+      int? freeBookingsRemaining;
+
+      // 3. Create server-authoritative PaymentIntent & acquire 10-min checkout lock.
+      if (effectiveClientSecret == null) {
+        final payload = <String, dynamic>{
+          'currency': 'usd',
+          'artistId': resolvedArtistId,
+          if (flashId != null && flashId.trim().isNotEmpty)
+            'flashId': flashId.trim(),
+          if (customRequestId != null && customRequestId.trim().isNotEmpty)
+            'customRequestId': customRequestId.trim(),
+          if (parentAppointmentId != null &&
+              parentAppointmentId.trim().isNotEmpty)
+            'parentAppointmentId': parentAppointmentId.trim(),
+          if (healedPhotoUrl != null && healedPhotoUrl.trim().isNotEmpty)
+            'healedPhotoUrl': healedPhotoUrl.trim(),
+          if (threadId != null && threadId.trim().isNotEmpty)
+            'threadId': threadId.trim(),
+          'flashTitle': flashTitle,
+          'customerEmail': customerEmail,
+          'customerName': customerName,
+          if (customerPhone != null && customerPhone.trim().isNotEmpty)
+            'customerPhone': customerPhone.trim(),
+          'bookingId': bookingId,
+          'selectedDate': selectedDate,
+          'selectedTimeSlot': selectedTimeSlot,
+          'startMinutes': ?startMinutes,
+          'durationMinutes': ?durationMinutes,
+          'bufferMinutes': ?bufferMinutes,
+          if (holdId != null && holdId.trim().isNotEmpty) 'holdId': holdId.trim(),
+          'placement': placement,
+          if (clientNotes != null && clientNotes.trim().isNotEmpty)
+            'clientNotes': clientNotes.trim(),
+          'isSilentAppointment': isSilentAppointment,
+        };
+
+        try {
+          final callable =
+              _resolveFunctions().httpsCallable('createPaymentIntent');
+          final result = await callable.call<dynamic>(payload);
+          final rawData = result.data;
+          if (rawData is! Map) {
+            return const StripePaymentResponse(
+              status: StripePaymentStatus.failed,
+              errorMessage:
+                  'Unexpected response from the payment server. Please try again.',
+            );
+          }
+
+          final data = Map<String, dynamic>.from(rawData);
+          effectiveClientSecret = data['clientSecret']?.toString();
+          intentId = data['id']?.toString();
+          final serverBookingId = data['bookingId']?.toString().trim();
+          if (serverBookingId != null && serverBookingId.isNotEmpty) {
+            effectiveBookingId = serverBookingId;
+          }
+          if (data['lockExpiresAt'] is String) {
+            lockExpiresAt = DateTime.tryParse(data['lockExpiresAt'] as String);
+          }
+          if (data['depositCents'] is num) {
+            depositCents = (data['depositCents'] as num).toInt();
+          }
+          if (data['platformFeeCents'] is num) {
+            platformFeeCents = (data['platformFeeCents'] as num).toInt();
+          }
+          if (data['totalChargeCents'] is num) {
+            totalChargeCents = (data['totalChargeCents'] as num).toInt();
+          }
+          promoFeeWaived = data['promoFeeWaived'] == true;
+          if (data['freeBookingsRemaining'] is num) {
+            freeBookingsRemaining =
+                (data['freeBookingsRemaining'] as num).toInt();
+          }
+        } on FirebaseFunctionsException catch (e) {
+          final detailsCode =
+              e.details is Map ? (e.details as Map)['code']?.toString() : null;
+          final isConflict = e.code == 'already-exists' ||
+              detailsCode == 'TIME_SLOT_CONFLICT' ||
+              (e.message?.contains('TIME_SLOT_CONFLICT') ?? false);
+          return StripePaymentResponse(
+            status: StripePaymentStatus.failed,
+            isSlotConflict: isConflict,
+            errorMessage: _mapFunctionsPaymentError(e),
+          );
+        } catch (_) {
+          return const StripePaymentResponse(
+            status: StripePaymentStatus.failed,
+            errorMessage:
+                'Could not reach the payment server. Please check your connection and try again.',
+          );
+        }
+      }
+
+      if (effectiveClientSecret == null || effectiveClientSecret.isEmpty) {
+        return const StripePaymentResponse(
+          status: StripePaymentStatus.failed,
+          errorMessage:
+              'Unable to initialize secure checkout. Please try again.',
         );
-      } else {
-        await Stripe.instance.initPaymentSheet(
-          paymentSheetParameters: SetupPaymentSheetParameters(
-            paymentIntentClientSecret: effectiveClientSecret,
-            merchantDisplayName: 'Flash.Ink',
-            style: ThemeMode.dark,
-            applePay: const PaymentSheetApplePay(
-              merchantCountryCode: 'US',
-            ),
-            appearance: const PaymentSheetAppearance(
-              colors: PaymentSheetAppearanceColors(
-                primary: Color(0xFFEEC200),
-                background: Color(0xFF171A1A),
-                componentBackground: Color(0xFF1E2020),
-                componentText: Color(0xFFF9FAFA),
-                primaryText: Color(0xFFF9FAFA),
-                secondaryText: Color(0xFF919696),
+      }
+
+      // 4. Present the native Stripe PaymentSheet (Apple Pay, Google Pay, Card).
+      KeyboardFocusRecovery.prepareForNativeModal();
+      try {
+        if (paymentSheetPresenter != null) {
+          await paymentSheetPresenter!(
+            clientSecret: effectiveClientSecret,
+            customerEmail: customerEmail,
+            customerName: customerName,
+          );
+        } else {
+          await Stripe.instance.initPaymentSheet(
+            paymentSheetParameters: SetupPaymentSheetParameters(
+              paymentIntentClientSecret: effectiveClientSecret,
+              merchantDisplayName: 'Flash.Ink',
+              style: ThemeMode.dark,
+              applePay: const PaymentSheetApplePay(
+                merchantCountryCode: 'US',
+              ),
+              appearance: const PaymentSheetAppearance(
+                colors: PaymentSheetAppearanceColors(
+                  primary: Color(0xFFEEC200),
+                  background: Color(0xFF171A1A),
+                  componentBackground: Color(0xFF1E2020),
+                  componentText: Color(0xFFF9FAFA),
+                  primaryText: Color(0xFFF9FAFA),
+                  secondaryText: Color(0xFF919696),
+                ),
+              ),
+              billingDetails: BillingDetails(
+                email: customerEmail,
+                name: customerName,
               ),
             ),
-            billingDetails: BillingDetails(
-              email: customerEmail,
-              name: customerName,
-            ),
-          ),
+          );
+
+          await Stripe.instance.presentPaymentSheet();
+        }
+
+        return StripePaymentResponse(
+          status: StripePaymentStatus.success,
+          paymentIntentId: intentId,
+          bookingId: effectiveBookingId,
+          lockExpiresAt: lockExpiresAt,
+          depositCents: depositCents,
+          platformFeeCents: platformFeeCents,
+          totalChargeCents: totalChargeCents,
+          promoFeeWaived: promoFeeWaived,
+          freeBookingsRemaining: freeBookingsRemaining,
         );
-
-        await Stripe.instance.presentPaymentSheet();
-      }
-
-      return StripePaymentResponse(
-        status: StripePaymentStatus.success,
-        paymentIntentId: intentId,
-        bookingId: effectiveBookingId,
-        lockExpiresAt: lockExpiresAt,
-        depositCents: depositCents,
-        platformFeeCents: platformFeeCents,
-        totalChargeCents: totalChargeCents,
-        promoFeeWaived: promoFeeWaived,
-        freeBookingsRemaining: freeBookingsRemaining,
-      );
-    } on StripeException catch (e) {
-      if (effectiveBookingId != null && effectiveBookingId.trim().isNotEmpty) {
-        await releaseCheckoutLock(bookingId: effectiveBookingId);
-      }
-      if (e.error.code == FailureCode.Canceled) {
+      } on StripeException catch (e) {
+        if (effectiveBookingId != null && effectiveBookingId.trim().isNotEmpty) {
+          await releaseCheckoutLock(bookingId: effectiveBookingId);
+        }
+        if (e.error.code == FailureCode.Canceled) {
+          return const StripePaymentResponse(
+            status: StripePaymentStatus.canceled,
+            errorMessage: 'Payment canceled.',
+          );
+        }
+        return StripePaymentResponse(
+          status: StripePaymentStatus.failed,
+          errorMessage:
+              e.error.localizedMessage ?? e.error.message ?? 'Payment failed.',
+        );
+      } catch (e) {
+        if (effectiveBookingId != null && effectiveBookingId.trim().isNotEmpty) {
+          await releaseCheckoutLock(bookingId: effectiveBookingId);
+        }
         return const StripePaymentResponse(
-          status: StripePaymentStatus.canceled,
-          errorMessage: 'Payment canceled.',
+          status: StripePaymentStatus.failed,
+          errorMessage:
+              'Secure checkout could not be opened on this device. Please try again.',
         );
+      } finally {
+        await KeyboardFocusRecovery.recoverAfterNativeModal();
       }
-      return StripePaymentResponse(
-        status: StripePaymentStatus.failed,
-        errorMessage:
-            e.error.localizedMessage ?? e.error.message ?? 'Payment failed.',
-      );
-    } catch (e) {
-      if (effectiveBookingId != null && effectiveBookingId.trim().isNotEmpty) {
-        await releaseCheckoutLock(bookingId: effectiveBookingId);
-      }
-      return const StripePaymentResponse(
-        status: StripePaymentStatus.failed,
-        errorMessage:
-            'Secure checkout could not be opened on this device. Please try again.',
-      );
+    } finally {
+      _isPaymentInFlight = false;
     }
   }
 

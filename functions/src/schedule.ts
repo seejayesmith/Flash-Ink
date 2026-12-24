@@ -25,6 +25,8 @@ const EXCLUDED_APPOINTMENT_STATUSES = new Set([
   'payment_failed',
   'expired',
   'refunded',
+  'overbooked_refund_pending',
+  'no_show',
 ]);
 
 export const CHECKOUT_LOCKS_COLLECTION = 'checkout_locks';
@@ -390,132 +392,137 @@ async function recomputeArtistBookedSlots(artistId: string): Promise<void> {
   const cutoffDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const cutoffKey = cutoffDate.toISOString().slice(0, 10);
 
-  const [scheduleSnap, aptSnap, bookingSnap] = await Promise.all([
-    db.collection('artist_schedules').doc(cleanArtistId).get(),
-    db.collection('appointments').where('artistId', '==', cleanArtistId).get(),
-    db.collection('bookings').where('artistId', '==', cleanArtistId).get(),
-  ]);
+  const scheduleRef = db.collection('artist_schedules').doc(cleanArtistId);
+  const artistRef = db.collection('artists').doc(cleanArtistId);
 
-  const scheduleData = scheduleSnap.exists
-    ? ((scheduleSnap.data() || {}) as Record<string, unknown>)
-    : undefined;
-  const fallbackDuration =
-    scheduleData &&
-    typeof scheduleData.slotDurationMinutes === 'number' &&
-    scheduleData.slotDurationMinutes > 0
-      ? Math.floor(scheduleData.slotDurationMinutes)
-      : DEFAULT_FALLBACK_DURATION_MINUTES;
-  const fallbackBuffer =
-    scheduleData &&
-    typeof scheduleData.bufferDurationMinutes === 'number' &&
-    scheduleData.bufferDurationMinutes >= 0
-      ? Math.floor(scheduleData.bufferDurationMinutes)
-      : DEFAULT_FALLBACK_BUFFER_MINUTES;
+  await db.runTransaction(async (tx) => {
+    const [txScheduleSnap, txAptSnap, txBookingSnap] = await Promise.all([
+      tx.get(scheduleRef),
+      tx.get(db.collection('appointments').where('artistId', '==', cleanArtistId)),
+      tx.get(db.collection('bookings').where('artistId', '==', cleanArtistId)),
+    ]);
 
-  const deduped = new Map<string, IntervalSlotRecord>();
-  const addSlot = (params: {
-    dateRaw: unknown;
-    timeRaw: unknown;
-    statusRaw: unknown;
-    defaultStatus: string;
-    startMinutesRaw?: unknown;
-    durationMinutesRaw?: unknown;
-    durationLabelRaw?: unknown;
-    bufferMinutesRaw?: unknown;
-  }) => {
-    const status = String(params.statusRaw || params.defaultStatus)
-      .trim()
-      .toLowerCase();
-    if (EXCLUDED_APPOINTMENT_STATUSES.has(status)) return;
+    const txScheduleData = txScheduleSnap.exists
+      ? ((txScheduleSnap.data() || {}) as Record<string, unknown>)
+      : undefined;
+    const txFallbackDuration =
+      txScheduleData &&
+      typeof txScheduleData.slotDurationMinutes === 'number' &&
+      txScheduleData.slotDurationMinutes > 0
+        ? Math.floor(txScheduleData.slotDurationMinutes)
+        : DEFAULT_FALLBACK_DURATION_MINUTES;
+    const txFallbackBuffer =
+      txScheduleData &&
+      typeof txScheduleData.bufferDurationMinutes === 'number' &&
+      txScheduleData.bufferDurationMinutes >= 0
+        ? Math.floor(txScheduleData.bufferDurationMinutes)
+        : DEFAULT_FALLBACK_BUFFER_MINUTES;
 
-    const dateKey = extractDateKey(params.dateRaw);
-    if (!dateKey || dateKey < cutoffKey) return;
+    const txDeduped = new Map<string, IntervalSlotRecord>();
+    const pushSlot = (params: {
+      dateRaw: unknown;
+      timeRaw: unknown;
+      statusRaw: unknown;
+      defaultStatus: string;
+      startMinutesRaw?: unknown;
+      durationMinutesRaw?: unknown;
+      durationLabelRaw?: unknown;
+      bufferMinutesRaw?: unknown;
+    }) => {
+      const status = String(params.statusRaw || params.defaultStatus)
+        .trim()
+        .toLowerCase();
+      if (EXCLUDED_APPOINTMENT_STATUSES.has(status)) return;
 
-    const rawTime = String(params.timeRaw || '').split('(')[0].trim();
-    const startMinutes =
-      typeof params.startMinutesRaw === 'number' &&
-      Number.isFinite(params.startMinutesRaw)
-        ? Math.floor(params.startMinutesRaw)
-        : parseTimeLabelToMinutes(rawTime);
-    if (startMinutes === null) return;
+      const dateKey = extractDateKey(params.dateRaw);
+      if (!dateKey || dateKey < cutoffKey) return;
 
-    const durationMinutes =
-      typeof params.durationMinutesRaw === 'number' &&
-      params.durationMinutesRaw > 0
-        ? Math.floor(params.durationMinutesRaw)
-        : parseDurationStringMinutes(params.durationLabelRaw, fallbackDuration);
-    const bufferMinutes =
-      typeof params.bufferMinutesRaw === 'number' && params.bufferMinutesRaw >= 0
-        ? Math.floor(params.bufferMinutesRaw)
-        : fallbackBuffer;
-    const endMinutes = startMinutes + durationMinutes + bufferMinutes;
-    const formattedTime = rawTime || formatMinutesToTimeLabel(startMinutes);
+      const rawTime = String(params.timeRaw || '').split('(')[0].trim();
+      const startMinutes =
+        typeof params.startMinutesRaw === 'number' &&
+        Number.isFinite(params.startMinutesRaw)
+          ? Math.floor(params.startMinutesRaw)
+          : parseTimeLabelToMinutes(rawTime);
+      if (startMinutes === null) return;
 
-    const mapKey = `${dateKey}__${startMinutes}__${endMinutes}`;
-    if (!deduped.has(mapKey)) {
-      deduped.set(mapKey, {
-        date: dateKey,
-        time: formattedTime,
-        startMinutes,
-        durationMinutes,
-        bufferMinutes,
-        endMinutes,
+      const durationMinutes =
+        typeof params.durationMinutesRaw === 'number' &&
+        params.durationMinutesRaw > 0
+          ? Math.floor(params.durationMinutesRaw)
+          : parseDurationStringMinutes(params.durationLabelRaw, txFallbackDuration);
+      const bufferMinutes =
+        typeof params.bufferMinutesRaw === 'number' && params.bufferMinutesRaw >= 0
+          ? Math.floor(params.bufferMinutesRaw)
+          : txFallbackBuffer;
+      const endMinutes = startMinutes + durationMinutes + bufferMinutes;
+      const formattedTime = rawTime || formatMinutesToTimeLabel(startMinutes);
+
+      const mapKey = `${dateKey}__${startMinutes}__${endMinutes}`;
+      if (!txDeduped.has(mapKey)) {
+        txDeduped.set(mapKey, {
+          date: dateKey,
+          time: formattedTime,
+          startMinutes,
+          durationMinutes,
+          bufferMinutes,
+          endMinutes,
+        });
+      }
+    };
+
+    for (const doc of txAptSnap.docs) {
+      const data = doc.data();
+      pushSlot({
+        dateRaw: data.scheduledDate,
+        timeRaw: data.time,
+        statusRaw: data.status,
+        defaultStatus: 'confirmed',
+        startMinutesRaw: data.startMinutes,
+        durationMinutesRaw: data.durationMinutes,
+        durationLabelRaw: data.duration,
+        bufferMinutesRaw: data.bufferMinutes,
       });
     }
-  };
 
-  for (const doc of aptSnap.docs) {
-    const data = doc.data();
-    addSlot({
-      dateRaw: data.scheduledDate,
-      timeRaw: data.time,
-      statusRaw: data.status,
-      defaultStatus: 'confirmed',
-      startMinutesRaw: data.startMinutes,
-      durationMinutesRaw: data.durationMinutes,
-      durationLabelRaw: data.duration,
-      bufferMinutesRaw: data.bufferMinutes,
-    });
-  }
+    for (const doc of txBookingSnap.docs) {
+      const data = doc.data();
+      pushSlot({
+        dateRaw: data.selectedDate,
+        timeRaw: data.selectedTimeSlot,
+        statusRaw: data.status,
+        defaultStatus: 'pending',
+        startMinutesRaw: data.startMinutes,
+        durationMinutesRaw: data.durationMinutes,
+        durationLabelRaw: data.duration ?? data.estimatedTime,
+        bufferMinutesRaw: data.bufferMinutes,
+      });
+    }
 
-  for (const doc of bookingSnap.docs) {
-    const data = doc.data();
-    addSlot({
-      dateRaw: data.selectedDate,
-      timeRaw: data.selectedTimeSlot,
-      statusRaw: data.status,
-      defaultStatus: 'pending',
-      startMinutesRaw: data.startMinutes,
-      durationMinutesRaw: data.durationMinutes,
-      durationLabelRaw: data.duration ?? data.estimatedTime,
-      bufferMinutesRaw: data.bufferMinutes,
-    });
-  }
+    const bookedSlots = Array.from(txDeduped.values()).sort((a, b) =>
+      a.date === b.date
+        ? a.startMinutes - b.startMinutes
+        : a.date.localeCompare(b.date)
+    );
+    const nowIso = new Date().toISOString();
 
-  const bookedSlots = Array.from(deduped.values()).sort((a, b) =>
-    a.date === b.date
-      ? a.startMinutes - b.startMinutes
-      : a.date.localeCompare(b.date)
-  );
-  const nowIso = new Date().toISOString();
-
-  await Promise.all([
-    db.collection('artist_schedules').doc(cleanArtistId).set(
+    tx.set(
+      scheduleRef,
       {
         artistId: cleanArtistId,
         bookedSlots,
         updatedAt: nowIso,
       },
       { merge: true }
-    ),
-    db.collection('artists').doc(cleanArtistId).set(
+    );
+    tx.set(
+      artistRef,
       {
         booksSchedule: { bookedSlots },
         updatedAt: nowIso,
       },
       { merge: true }
-    ),
-  ]);
+    );
+  });
 }
 
 async function syncBookedSlotsForChangedArtists(

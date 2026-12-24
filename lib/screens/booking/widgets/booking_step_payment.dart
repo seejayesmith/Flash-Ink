@@ -5,6 +5,7 @@ import '../../../theme/app_radius.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/flash_image.dart';
 import 'booking_progress_stepper.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Step 3 of the flash booking flow: appointment recap, deposit breakdown,
 /// and Stripe checkout security notice.
@@ -182,7 +183,7 @@ class BookingStepPayment extends StatelessWidget {
                       borderRadius: BorderRadius.circular(AppRadius.radiusSm),
                     ),
                     child: const Icon(
-                      Icons.shield_outlined,
+                      AppIcons.shield,
                       color: AppTheme.gold,
                       size: 20,
                     ),
@@ -213,7 +214,7 @@ class BookingStepPayment extends StatelessWidget {
                     ),
                   ),
                   const Icon(
-                    Icons.lock_outline,
+                    AppIcons.lock,
                     color: Color(0xFF22C55E),
                     size: 18,
                   ),
@@ -224,7 +225,7 @@ class BookingStepPayment extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(
-                    Icons.verified_user_outlined,
+                    AppIcons.verifiedUser,
                     color: AppTheme.gold,
                     size: 16,
                   ),
@@ -246,7 +247,7 @@ class BookingStepPayment extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(
-                    Icons.timer_outlined,
+                    AppIcons.timer,
                     color: AppTheme.gold,
                     size: 16,
                   ),
@@ -268,7 +269,7 @@ class BookingStepPayment extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(
-                    Icons.info_outline,
+                    AppIcons.info,
                     color: AppTheme.navInactive,
                     size: 16,
                   ),
@@ -301,14 +302,17 @@ class BookingStepPayment extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(
-          'Platform Booking Fee',
-          style: GoogleFonts.plusJakartaSans(
-            color: const Color(0xFFC0C5C5),
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
+        Expanded(
+          child: Text(
+            'Platform Booking Fee',
+            style: GoogleFonts.plusJakartaSans(
+              color: const Color(0xFFC0C5C5),
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
+        const SizedBox(width: 8),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -367,7 +371,7 @@ class BookingStepPayment extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             const Icon(
-              Icons.check_rounded,
+              AppIcons.check,
               color: AppTheme.success,
               size: 16,
             ),

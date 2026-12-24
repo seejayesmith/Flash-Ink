@@ -10,7 +10,6 @@ import '../../core/mock/mock_data_config.dart';
 import '../../core/utils/calendar_event_launcher.dart';
 import '../../features/appointments/domain/models/appointment_item.dart';
 import '../../features/messages/domain/models/message_thread.dart';
-import '../../features/referrals/domain/models/client_referral_summary.dart';
 import '../../models/artist.dart';
 import '../../models/artist_dashboard/artist_books_schedule.dart';
 import '../../models/artist_dashboard/book_drop.dart';
@@ -36,6 +35,7 @@ import 'widgets/booking_step_details.dart';
 import 'widgets/booking_step_payment.dart';
 import 'widgets/booking_step_schedule.dart';
 import 'widgets/placement_selection_bottom_sheet.dart';
+import 'package:flash_ink/theme/app_icons.dart';
 
 /// Full-flow booking screen for claiming a flash artwork piece.
 ///
@@ -107,7 +107,7 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
   // Step 3 State: Payment
   final String _selectedPaymentMethod = 'Stripe';
   int _freeBookingsRemaining = 2;
-  int _standardPlatformFeeDollars = 0;
+  final int _standardPlatformFeeDollars = 0;
   bool _isProcessingPayment = false;
 
   // Step 4 State: Confirmation
@@ -352,31 +352,6 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
         }
       }
     } catch (_) {}
-
-    if (firestore != null) {
-      try {
-        final configSnap =
-            await firestore.collection('core_config').doc('payments').get();
-        if (configSnap.exists && configSnap.data() != null && mounted) {
-          final cfg = configSnap.data()!;
-          final feePercent = cfg['platformFeePercent'] is num
-              ? (cfg['platformFeePercent'] as num).toDouble()
-              : 0.0;
-          final feeFlatCents = cfg['platformFeeFlatCents'] is num
-              ? (cfg['platformFeeFlatCents'] as num).round()
-              : 0;
-          final feeDollars =
-              ClientReferralSummary.computeStandardPlatformFeeDollars(
-            depositDollars: widget.flash.deposit,
-            feePercent: feePercent,
-            feeFlatCents: feeFlatCents,
-          );
-          setState(() {
-            _standardPlatformFeeDollars = feeDollars;
-          });
-        }
-      } catch (_) {}
-    }
   }
 
   void _showVerifiedPhoneRequiredSheet() {
@@ -401,7 +376,7 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
                   border: Border.all(color: AppTheme.gold, width: 1.5),
                 ),
                 child: const Icon(
-                  Icons.phone_iphone_outlined,
+                  AppIcons.phoneMobile,
                   color: AppTheme.gold,
                   size: 24,
                 ),
@@ -588,6 +563,7 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
   }
 
   void _processPaymentAndConfirm() async {
+    if (_isProcessingPayment) return;
     setState(() {
       _isProcessingPayment = true;
     });
@@ -848,6 +824,7 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
         firestore: widget.firestore,
         timeout: const Duration(milliseconds: 800),
       );
+      if (!mounted) return;
       final bookingMessages = <ChatMessage>[
         receiptMessage,
         if (confirmationSettings.shouldSend)
@@ -954,7 +931,7 @@ class _FlashBookingScreenState extends State<FlashBookingScreen> {
         tooltip: _currentStep == 3 ? 'Close' : 'Back',
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         icon: Icon(
-          _currentStep == 3 ? Icons.close : Icons.arrow_back,
+          _currentStep == 3 ? AppIcons.close : AppIcons.arrowBack,
           color: AppTheme.textPrimary,
         ),
         onPressed: () {

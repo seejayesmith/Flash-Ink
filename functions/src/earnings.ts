@@ -214,6 +214,7 @@ export const createArtistInstantPayout = onCall(
     const data = (request.data || {}) as {
       amountCents?: number;
       method?: string;
+      idempotencyKey?: string;
     };
 
     const financialsSnap = await db
@@ -270,6 +271,14 @@ export const createArtistInstantPayout = onCall(
     const method: Stripe.PayoutCreateParams['method'] =
       data.method === 'standard' ? 'standard' : 'instant';
 
+    const rawClientKey =
+      typeof data.idempotencyKey === 'string'
+        ? data.idempotencyKey.trim().replace(/[^A-Za-z0-9_-]+/g, '_')
+        : '';
+    const resolvedIdempotencyKey = rawClientKey
+      ? `payout_${uid}_${rawClientKey.slice(0, 64)}`
+      : `payout_${uid}_${method}_${requestedCents}_${Math.floor(Date.now() / 30000)}`;
+
     try {
       const payout = await stripe.payouts.create(
         {
@@ -281,7 +290,10 @@ export const createArtistInstantPayout = onCall(
             artist_id: uid,
           },
         },
-        { stripeAccount: stripeAccountId }
+        {
+          stripeAccount: stripeAccountId,
+          idempotencyKey: resolvedIdempotencyKey,
+        }
       );
 
       return {

@@ -469,17 +469,19 @@ class ChatCloudSync {
       threadMap['clientName'] = clientName;
     }
 
-    // Mutable-only payload (omits immutable keys: participants, clientId, artistId, bookingId, createdAt).
+    // Mutable-only payload (omits immutable keys: participants, clientId, artistId, bookingId, createdAt, depositConfirmed, status).
     final mutablePayload = Map<String, dynamic>.from(threadMap)
       ..remove('participants')
       ..remove('clientId')
       ..remove('artistId')
       ..remove('bookingId')
-      ..remove('createdAt');
+      ..remove('createdAt')
+      ..remove('depositConfirmed')
+      ..remove('status');
     mutablePayload['updatedAt'] = nowIso;
 
     final createPayload = <String, dynamic>{
-      ...mutablePayload,
+      ...threadMap,
       'clientId': effectiveClientId,
       'artistId': effectiveArtistId,
       'participants': participants,
