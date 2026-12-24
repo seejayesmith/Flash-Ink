@@ -12,9 +12,11 @@ for (const [k, v] of Object.entries(process.env)) {
 
 const TEST_STRIPE_SECRET = 'sk_test_flash_ink_audit_local_only_0000';
 const TEST_WEBHOOK_SECRET = 'whsec_test_flash_ink_audit_local_only_0000';
+const TEST_CONNECT_WEBHOOK_SECRET = 'whsec_test_connect_flash_ink_audit_local_only_0000';
 
 process.env.STRIPE_SECRET_KEY = TEST_STRIPE_SECRET;
 process.env.STRIPE_WEBHOOK_SECRET = TEST_WEBHOOK_SECRET;
+process.env.STRIPE_CONNECT_WEBHOOK_SECRET = TEST_CONNECT_WEBHOOK_SECRET;
 
 const firebaseMod = require('../../lib/firebase');
 const { admin } = firebaseMod;
@@ -709,6 +711,7 @@ module.exports = {
   assert,
   TEST_STRIPE_SECRET,
   TEST_WEBHOOK_SECRET,
+  TEST_CONNECT_WEBHOOK_SECRET,
   InMemoryFirestore,
   StatefulFakeStripe,
   buildSignedWebhookRequest,

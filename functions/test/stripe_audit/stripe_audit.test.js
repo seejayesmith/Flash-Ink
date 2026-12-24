@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
+  TEST_CONNECT_WEBHOOK_SECRET,
   buildSignedWebhookRequest,
   createMockResponse,
   setupAuditEnv,
@@ -349,6 +350,145 @@ test('Scenario 2b: Concurrent replay of signed account.updated event deduplicate
       env.authClaimsUpdates.length,
       1,
       'Auth custom claims update must run only once across concurrent replays (F-08)'
+    );
+  } finally {
+    env.restore();
+  }
+});
+
+test('Scenario 2c: Connected-accounts webhook verifies STRIPE_CONNECT_WEBHOOK_SECRET, enforces scope isolation, and prevents cross-account overwrite', async () => {
+  const env = setupAuditEnv();
+  try {
+    env.seedStandardMarketplace({
+      artistId: 'artist_1',
+      clientId: 'client_1',
+      flashId: 'flash_1',
+      depositDollars: 75,
+      artistStripeAccountId: 'acct_artist_verified_01',
+    });
+
+    // Create a pending_payment checkout while artist payouts are still active.
+    const piRes = await env.paymentsMod.createPaymentIntent.run({
+      auth: makeAuth('client_1'),
+      data: {
+        currency: 'usd',
+        artistId: 'artist_1',
+        flashId: 'flash_1',
+        selectedDate: '2027-01-26',
+        selectedTimeSlot: '11:00 AM',
+        startMinutes: 660,
+      },
+    });
+    const bookingId = piRes.bookingId;
+
+    // 1. Connected-accounts account.updated disables payouts & closes books when requirements become due.
+    const pausedConnectEvent = {
+      id: 'evt_audit_connect_paused_001',
+      object: 'event',
+      type: 'account.updated',
+      account: 'acct_artist_verified_01',
+      created: Math.floor(Date.now() / 1000),
+      data: {
+        object: {
+          id: 'acct_artist_verified_01',
+          object: 'account',
+          details_submitted: true,
+          charges_enabled: true,
+          payouts_enabled: false,
+          metadata: { firebaseUid: 'artist_1' },
+          requirements: { currently_due: ['individual.verification.document'] },
+          external_accounts: { data: [] },
+        },
+      },
+    };
+    const pauseRes = createMockResponse();
+    await env.paymentsMod.stripeConnectWebhook(
+      buildSignedWebhookRequest(pausedConnectEvent, {
+        secret: TEST_CONNECT_WEBHOOK_SECRET,
+      }),
+      pauseRes
+    );
+    assert.equal(pauseRes.statusCode, 200);
+    assert.equal(env.db.readRaw('artists/artist_1')?.stripePayoutsReady, false);
+    assert.equal(env.db.readRaw('artists/artist_1')?.isBooksOpen, false);
+    assert.deepEqual(
+      env.db.readRaw('artists/artist_1/private/financials')?.requirementsCurrentlyDue,
+      ['individual.verification.document']
+    );
+
+    // 2. Non-account.updated event signed with Connect secret is ignored safely and cannot confirm bookings.
+    const spoofedPiEvent = {
+      id: 'evt_audit_connect_spoof_pi_001',
+      object: 'event',
+      type: 'payment_intent.succeeded',
+      account: 'acct_artist_verified_01',
+      created: Math.floor(Date.now() / 1000) + 1,
+      data: {
+        object: {
+          id: piRes.id,
+          object: 'payment_intent',
+          currency: 'usd',
+          amount: 7500,
+          metadata: {
+            booking_id: bookingId,
+            client_id: 'client_1',
+            artist_id: 'artist_1',
+          },
+        },
+      },
+    };
+    const spoofRes = createMockResponse();
+    await env.paymentsMod.stripeConnectWebhook(
+      buildSignedWebhookRequest(spoofedPiEvent, {
+        secret: TEST_CONNECT_WEBHOOK_SECRET,
+      }),
+      spoofRes
+    );
+    assert.equal(spoofRes.statusCode, 200);
+    assert.equal(spoofRes.body?.ignoredConnectedEvent, true);
+    assert.equal(
+      env.db.readRaw(`bookings/${bookingId}`)?.status,
+      'pending_payment',
+      'Connected-account webhooks must never confirm platform bookings'
+    );
+
+    // 3. Account mismatch on account.updated must NOT overwrite an already-linked Stripe account ID.
+    const mismatchedAccountEvent = {
+      id: 'evt_audit_connect_mismatch_001',
+      object: 'event',
+      type: 'account.updated',
+      account: 'acct_impostor_99',
+      created: Math.floor(Date.now() / 1000) + 2,
+      data: {
+        object: {
+          id: 'acct_impostor_99',
+          object: 'account',
+          details_submitted: true,
+          charges_enabled: true,
+          payouts_enabled: true,
+          metadata: { firebaseUid: 'artist_1' },
+          requirements: { currently_due: [] },
+          external_accounts: { data: [] },
+        },
+      },
+    };
+    const mismatchRes = createMockResponse();
+    await env.paymentsMod.stripeConnectWebhook(
+      buildSignedWebhookRequest(mismatchedAccountEvent, {
+        secret: TEST_CONNECT_WEBHOOK_SECRET,
+      }),
+      mismatchRes
+    );
+    assert.equal(mismatchRes.statusCode, 200);
+    assert.equal(
+      env.db.readRaw('artists/artist_1/private/financials')?.stripeAccountId,
+      'acct_artist_verified_01',
+      'Mismatched account.updated must not overwrite linked stripeAccountId'
+    );
+    assert.equal(
+      env.db.readRaw('artists/artist_1')?.stripePayoutsReady,
+      false,
+      'Mismatched account.updated must not re-enable artist payouts'
     );
   } finally {
     env.restore();

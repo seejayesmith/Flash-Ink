@@ -35,6 +35,7 @@ export { generateServerBookingId } from './schedule';
 
 const stripeSecretKey = defineSecret('STRIPE_SECRET_KEY');
 const stripeWebhookSecret = defineSecret('STRIPE_WEBHOOK_SECRET');
+const stripeConnectWebhookSecret = defineSecret('STRIPE_CONNECT_WEBHOOK_SECRET');
 
 const DEFAULT_FREE_BOOKINGS_ALLOWANCE = 2;
 export const ABANDONED_CHECKOUT_GRACE_MS = 2 * 60 * 1000; // 2-minute grace past 10-min checkout lock
@@ -1854,24 +1855,71 @@ function buildCanonicalThreadId(clientId: string, artistId: string): string {
  * - `payment_intent.payment_failed` / `payment_intent.canceled`: Releases 10-min checkout locks.
  */
 export const stripeConnectWebhook = onRequest(
-  { secrets: [stripeSecretKey, stripeWebhookSecret] },
+  {
+    secrets: [
+      stripeSecretKey,
+      stripeWebhookSecret,
+      stripeConnectWebhookSecret,
+    ],
+  },
   async (req, res) => {
     const sig = req.headers['stripe-signature'];
-    const webhookSecret =
-      stripeWebhookSecret.value() || process.env.STRIPE_WEBHOOK_SECRET || '';
+    const platformSecret = (
+      stripeWebhookSecret.value() ||
+      process.env.STRIPE_WEBHOOK_SECRET ||
+      ''
+    ).trim();
+    const connectSecret = (
+      process.env.STRIPE_CONNECT_WEBHOOK_SECRET !== undefined
+        ? stripeConnectWebhookSecret.value() ||
+          process.env.STRIPE_CONNECT_WEBHOOK_SECRET ||
+          ''
+        : ''
+    ).trim();
 
-    if (!sig || !webhookSecret) {
+    if (!sig || (!platformSecret && !connectSecret)) {
       res.status(400).send('Missing Stripe signature or webhook secret.');
       return;
     }
 
-    let event: Stripe.Event;
-    try {
-      const stripe = getStripeClient();
-      event = stripe.webhooks.constructEvent(req.rawBody, sig, webhookSecret);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Unknown webhook error';
+    let event: Stripe.Event | null = null;
+    let verifiedSource: 'platform' | 'connect' = 'platform';
+    let lastVerifyError: unknown = null;
+    const stripe = getStripeClient();
+
+    if (platformSecret) {
+      try {
+        event = stripe.webhooks.constructEvent(req.rawBody, sig, platformSecret);
+        verifiedSource = 'platform';
+      } catch (err: unknown) {
+        lastVerifyError = err;
+      }
+    }
+
+    if (!event && connectSecret && connectSecret !== platformSecret) {
+      try {
+        event = stripe.webhooks.constructEvent(req.rawBody, sig, connectSecret);
+        verifiedSource = 'connect';
+      } catch (err: unknown) {
+        lastVerifyError = err;
+      }
+    }
+
+    if (!event) {
+      const message =
+        lastVerifyError instanceof Error
+          ? lastVerifyError.message
+          : 'Unknown webhook error';
       res.status(400).send(`Webhook Error: ${message}`);
+      return;
+    }
+
+    // Connected-account destinations may only mutate artist Connect status via account.updated.
+    const isConnectedAccountEvent =
+      verifiedSource === 'connect' ||
+      (typeof event.account === 'string' && event.account.trim().length > 0);
+    if (isConnectedAccountEvent && event.type !== 'account.updated') {
+      res.status(200).json({ received: true, ignoredConnectedEvent: true });
       return;
     }
 
@@ -1902,11 +1950,20 @@ export const stripeConnectWebhook = onRequest(
 
         let appliedAccountUpdate = false;
         if (uid && financialsRef && artistRef) {
+          const existingStripeAccountId =
+            finSnap && finSnap.exists
+              ? String(finSnap.data()?.stripeAccountId || '').trim()
+              : '';
+          const matchesLinkedAccount =
+            !existingStripeAccountId || existingStripeAccountId === account.id;
           const lastCreated =
             finSnap && finSnap.exists
               ? finSnap.data()?.lastStripeAccountEventCreated
               : undefined;
-          if (shouldApplyAccountUpdateEvent(lastCreated, event.created)) {
+          if (
+            matchesLinkedAccount &&
+            shouldApplyAccountUpdateEvent(lastCreated, event.created)
+          ) {
             writeStripeAccountStateInTx({
               tx,
               financialsRef,
