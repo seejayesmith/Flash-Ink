@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
+  computeUnreadBadgeCount,
   detectBooksOpenTransition,
   isNotificationCategoryEnabled,
   normalizeWaitlistStatus,
@@ -153,4 +154,14 @@ test('isNotificationCategoryEnabled: respects booksOpenAlerts and onboarding not
     isNotificationCategoryEnabled('books_early_access', { booksOpenAlerts: false }, true),
     false
   );
+});
+
+test('computeUnreadBadgeCount: counts unread notifications and defaults to 0 when all read', () => {
+  assert.equal(computeUnreadBadgeCount([], true), 0);
+  assert.equal(computeUnreadBadgeCount([{ isRead: true }, { isRead: true }], true), 0);
+  assert.equal(
+    computeUnreadBadgeCount([{ isRead: false }, { isRead: true }, { title: 'Legacy unread' }], false),
+    2
+  );
+  assert.equal(computeUnreadBadgeCount([], false), 1);
 });

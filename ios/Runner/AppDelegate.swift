@@ -105,6 +105,92 @@ class NativeVisualEffectView: NSObject, FlutterPlatformView {
         }
       }
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AppBadgePlugin") {
+      let channel = FlutterMethodChannel(
+        name: "flash_ink/app_badge",
+        binaryMessenger: registrar.messenger()
+      )
+      channel.setMethodCallHandler { call, result in
+        switch call.method {
+        case "setBadgeCount":
+          let args = call.arguments as? [String: Any]
+          let rawCount = (args?["count"] as? NSNumber)?.intValue ?? 0
+          let count = max(0, rawCount)
+          let clearDelivered = (args?["clearDelivered"] as? Bool) ?? (count == 0)
+          DispatchQueue.main.async {
+            if clearDelivered {
+              UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+            }
+            if #available(iOS 16.0, *) {
+              UNUserNotificationCenter.current().setBadgeCount(count) { _ in
+                result(nil)
+              }
+            } else {
+              UIApplication.shared.applicationIconBadgeNumber = count
+              result(nil)
+            }
+          }
+        case "clearBadge":
+          DispatchQueue.main.async {
+            UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+            if #available(iOS 16.0, *) {
+              UNUserNotificationCenter.current().setBadgeCount(0) { _ in
+                result(nil)
+              }
+            } else {
+              UIApplication.shared.applicationIconBadgeNumber = 0
+              result(nil)
+            }
+          }
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "WindowFocusRecoveryPlugin") {
+      let channel = FlutterMethodChannel(
+        name: "flash_ink/window_focus",
+        binaryMessenger: registrar.messenger()
+      )
+      channel.setMethodCallHandler { [weak self] call, result in
+        switch call.method {
+        case "restoreKeyWindow":
+          DispatchQueue.main.async {
+            self?.restoreFlutterKeyWindow(endEditing: true)
+            result(nil)
+          }
+        case "ensureKeyWindow":
+          DispatchQueue.main.async {
+            self?.restoreFlutterKeyWindow(endEditing: false)
+            result(nil)
+          }
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
+    }
+  }
+
+  private func restoreFlutterKeyWindow(endEditing: Bool) {
+    guard let window = flutterWindow() ?? activeKeyWindow() else { return }
+    if endEditing {
+      window.endEditing(true)
+    }
+    if !window.isKeyWindow {
+      window.makeKeyAndVisible()
+    }
+  }
+
+  private func flutterWindow() -> UIWindow? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let foregroundScenes = scenes.filter { $0.activationState == .foregroundActive }
+    let orderedScenes = foregroundScenes.isEmpty ? scenes : foregroundScenes
+    for scene in orderedScenes {
+      if let match = scene.windows.first(where: { $0.rootViewController is FlutterViewController }) {
+        return match
+      }
+    }
+    return nil
   }
 
   private func activeKeyWindow() -> UIWindow? {

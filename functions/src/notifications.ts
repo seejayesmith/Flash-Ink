@@ -203,6 +203,21 @@ export const detectBooksOpenTransition = (
 };
 
 /**
+ * Pure helper computing the recipient's active unread notification badge count
+ * for APNs payloads based on their `notifications` documents.
+ */
+export const computeUnreadBadgeCount = (
+  docs: Array<Record<string, unknown>>,
+  currentPayloadIsRead = false
+): number => {
+  const unread = docs.reduce(
+    (count, doc) => (doc.isRead === true ? count : count + 1),
+    0
+  );
+  return currentPayloadIsRead ? unread : Math.max(1, unread);
+};
+
+/**
  * Firestore Trigger: Dispatch Push Notifications via FCM
  *
  * Fires whenever a document is created in `notifications/{notificationId}`,
@@ -279,6 +294,20 @@ export const dispatchPushNotification = onDocumentCreated(
       return;
     }
 
+    let badgeCount = payload.isRead === true ? 0 : 1;
+    try {
+      const notifSnap = await db
+        .collection('notifications')
+        .where('recipientId', '==', recipientId)
+        .get();
+      badgeCount = computeUnreadBadgeCount(
+        notifSnap.docs.map((doc) => doc.data() as Record<string, unknown>),
+        payload.isRead === true
+      );
+    } catch (_) {
+      badgeCount = payload.isRead === true ? 0 : 1;
+    }
+
     const response = await admin.messaging().sendEachForMulticast({
       tokens,
       notification: { title, body },
@@ -300,7 +329,7 @@ export const dispatchPushNotification = onDocumentCreated(
         payload: {
           aps: {
             sound: 'default',
-            badge: 1,
+            badge: badgeCount,
           },
         },
       },
@@ -441,6 +470,7 @@ export const onChatMessageCreated = onDocumentCreated(
           message: body,
           threadId,
           ...(bookingId ? { appointmentId: bookingId } : {}),
+          isRead: false,
           createdAt: nowIso,
         },
         { merge: true }
@@ -569,6 +599,7 @@ export const onArtistFlashDrop = onDocumentUpdated(
             title: `New Flash Drop from ${artistName}`,
             body,
             message: body,
+            isRead: false,
             createdAt: nowIso,
           },
           { merge: true }
@@ -696,6 +727,7 @@ export const onArtistBooksOpened = onDocumentUpdated(
             title,
             body,
             message: body,
+            isRead: false,
             createdAt: nowIso,
           },
           { merge: true }
